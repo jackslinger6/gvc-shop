@@ -233,9 +233,10 @@ GVC.on("autoTodos",out=>{ try{ if(isAdmin()){ const w=by("review"); if(w.length)
 /* ================= hardware inventory (Inventory -> Hardware) ================= */
 let HW=[], hwLoaded=false, hwQ="", hwKind="", hwVendor="", hwLow=false, hwMax=150, hwMeta=null;
 const KINDS=["Bolts & screws","Nuts","Washers","Lights & electrical","Hydraulic","Hardware","Shop supplies","Safety","Grill parts"];
+const HW_MOVED=["Drill Bits","Sanding Disks","Safety","Nylon Zip Ties"];   // Nov 28: counted on the Consumables list now (Robin's sheet still has them)
 async function loadHw(){
   const r=await sb.from("gvc_hardware").select("*").eq("in_sheet",true).order("sort");
-  if(!r.error){ HW=r.data||[]; } hwLoaded=true;
+  if(!r.error){ HW=(r.data||[]).filter(h=>!HW_MOVED.includes(h.grp)); } hwLoaded=true;
   try{ const m=await sb.from("gvc_meta").select("value").eq("key","hardware_sync").maybeSingle(); hwMeta=m.data&&m.data.value; }catch(e){}
   if(cur==="inv"||cur==="home") render();
 }
