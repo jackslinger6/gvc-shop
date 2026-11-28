@@ -203,7 +203,7 @@ const svg=(k,c="currentColor",s=24,w=1.8)=>`<svg width="${s}" height="${s}" view
 const SECT=v=>v==="home"||v==="today"&&window.ME&&ME.role==="crew"?"home":v==="purchasing"?"purchasing":v==="today"?"today":v==="porders"&&window.ME&&ME.role==="parts"?"orders":v==="inv"&&window.ME&&ME.role==="parts"?"inv":["overview","pipeline","ordering","build","archive"].includes(v)?"jobs":v==="crew"?"crew":"more";
 const go=v=>{ cur=v; try{history.replaceState(null,"","#"+v)}catch(e){} render(); window.scrollTo({top:0,behavior:"smooth"}); };
 window.shellGo=go;
-const lastJobs=()=>{ try{ const v=localStorage.getItem("gvc_last_jobs"); return ["pipeline","ordering","build"].includes(v)?v:"ordering"; }catch(e){ return "ordering"; } };
+const lastJobs=()=>{ try{ const v=localStorage.getItem("gvc_last_jobs"); return ["pipeline","build"].includes(v)?v:"pipeline"; }catch(e){ return "pipeline"; } };
 const jobNum=n=>window.jobNum?window.jobNum(n):"";
 const jname=id=>{ const j=jobs.find(x=>x.id===id); return j?j.name:""; };
 
@@ -222,7 +222,7 @@ nav.innerHTML=`<button class="ni" type="button" data-n="home">${svg("home")}Home
   <button class="ni" type="button" data-n="more">${svg("more")}More<span class="bd" id="shMoreN" hidden></span></button>
   <div class="cw railcrew" id="railCrew" aria-label="The crew"></div>`;
 document.body.appendChild(nav);
-nav.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{ const n=b.dataset.n; if(n==="more") return moreMenu(); if(n==="inv") return go("inv"); if(n==="orders") return window.pordersGo?window.pordersGo("active"):go("porders"); go(n==="jobs"?((window.ME&&(ME.role==="crew"||ME.role==="parts"))?"build":"overview"):n); });   // Jobs always opens the Overview (review, Nov 15)
+nav.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{ const n=b.dataset.n; if(n==="more") return moreMenu(); if(n==="inv") return go("inv"); if(n==="orders") return window.pordersGo?window.pordersGo("active"):go("porders"); go(n==="jobs"?((window.ME&&(ME.role==="crew"||ME.role==="parts"))?"build":"pipeline"):n); });   // Jobs always opens the Overview (review, Nov 15)
 top.querySelector("#shChat").onclick=()=>openChat();
 /* "+" lives in the top bar on phones (usability pass, Nov 15): a plain labelled list of the same quick actions the
    wheel had - no hold-and-slide gesture needed. The wheel stays on the desktop rail. */

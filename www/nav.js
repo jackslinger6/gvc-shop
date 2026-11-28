@@ -34,7 +34,7 @@ GVC.on("render:after",()=>{
   T.querySelectorAll(".tab").forEach(b=>{ info[b.dataset.b]={ct:(b.querySelector(".ct")||{}).textContent||"",at:(b.querySelector(".at")||{}).outerHTML||"",atN:parseInt(((b.querySelector(".at")||{}).textContent||"0"))||0}; });
   const sec=SECT[cur]||"jobs"; if(sec==="jobs"&&lastJobs!==cur){ lastJobs=cur; ls.set("gvc_last_jobs",cur); }
   const ncrN=num("ncrBtn"), revN=num("revBtn"), archN=num("archBtn");
-  const jobsAttn=["pipeline","ordering","build"].reduce((a,k)=>a+((info[k]||{}).atN||0),0)+((info.crew||{}).atN||0)+ncrN+revN;
+  const jobsAttn=["pipeline","build"].reduce((a,k)=>a+((info[k]||{}).atN||0),0)+((info.crew||{}).atN||0)+ncrN+revN;
   const invLow=(window.invMode?window.invMode.low():0);
   const top=[
     ["todo","To do","#ffd28a",(info.todo||{}).ct,(info.todo||{}).at],
@@ -53,7 +53,7 @@ GVC.on("render:after",()=>{
   if(sec==="jobs"){
     const sn=(k,t,c,ct,at)=>`<button class="sn ${cur===k?"on":""}" style="--c:${c}" type="button" data-sv="${k}">${t}${ct!==""&&ct!=null?`<span class="ct">${ct}</span>`:""}${at||""}</button>`;
     const i=k=>info[k]||{};
-    h=sn("overview","Overview","#e9e6e1",jobs.filter(j=>!j.archived&&j.stage!=="done").length,"")+`<span class="sep"></span>`+sn("pipeline","Pipeline","var(--pipe)",i("pipeline").ct,i("pipeline").at)+sn("ordering","Orders","var(--order)",i("ordering").ct,i("ordering").at)+sn("build","Shop floor","var(--build)",i("build").ct,i("build").at)
+    h=sn("pipeline","Pipeline","var(--pipe)",i("pipeline").ct,i("pipeline").at)+sn("build","Shop floor","var(--build)",i("build").ct,i("build").at)
       +`<span class="sep"></span>`+sn("crew","Crew & week plan","#e9e6e1",i("crew").ct,i("crew").at)
       +`<span class="sep"></span>`+sn("ncr","NCRs","#e5483b","",ncrN?`<span class="at">${ncrN} open</span>`:"")+sn("revs","Revisions","#2f8ff0","",revN?`<span class="at">${revN}</span>`:"")
       +`<span class="grow"></span>`+sn("archive","Finished jobs","#6c727a",archN||"","");

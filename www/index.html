@@ -823,16 +823,20 @@ function renderCore(){
   const crewAsm=crewItems();
   const tdCount=liveAuto().length+liveMine().length, sgNew=suggs.filter(x=>x.status==="new").length;
   $("#tabs").innerHTML=`<button class="tab ${cur==="todo"?"on":""}" style="--c:#ffd28a" role="tab" aria-selected="${cur==="todo"}" data-b="todo">To do<span class="ct">${tdCount}</span>${sgNew?`<span class="at">${sgNew} to review</span>`:""}</button>`+BOARDS.map(b=>{
-    const js=b.k==="ordering"?jobs.filter(onOrdersBoard):jobs.filter(j=>!ONGOING(j)&&stOf(j).board===b.k); const at=js.filter(needsAttention).length;
+    const js=b.k==="ordering"?jobs.filter(onOrdersBoard):b.k==="build"?jobs.filter(j=>!ONGOING(j)&&!j.archived&&["build","ordering"].includes(stOf(j).board)):jobs.filter(j=>!ONGOING(j)&&stOf(j).board===b.k); const at=js.filter(needsAttention).length;
     return `<button class="tab ${cur===b.k?"on":""}" style="--c:${b.c}" role="tab" aria-selected="${cur===b.k}" data-b="${b.k}">${b.t}<span class="ct" title="${js.length} job${js.length===1?"":"s"}">${js.length}</span>${at?`<span class="at soft" title="${at} need you">${at} need you</span>`:""}</button>`;
   }).join("")+`<button class="tab ${cur==="crew"?"on":""}" style="--c:#e9e6e1" role="tab" aria-selected="${cur==="crew"}" data-b="crew">Crew<span class="ct">${crewAsm.filter(x=>x.a.status!=="done").length}</span>${liveAuto().some(t=>/^Assign \d+ assembl/.test(t.text))&&crewAsm.filter(x=>!whoList(x.a).length&&x.a.status!=="done"&&!finalLocked(x.j,x.a)).length?`<span class="at">${crewAsm.filter(x=>!whoList(x.a).length&&x.a.status!=="done"&&!finalLocked(x.j,x.a)).length} unassigned</span>`:""}</button>`+(window.timeTab?window.timeTab():"")+`<button class="tab ${cur==="inv"?"on":""}" style="--c:#9fb3c8" role="tab" aria-selected="${cur==="inv"}" data-b="inv">Inventory<span class="ct">${parts.length||""}</span>${parts.some(p=>p.stock_flat>0)&&liveAuto().some(t=>/sitting flat/.test(t.text))?`<span class="at" style="background:#e04fa0">${parts.reduce((a,p)=>a+(p.stock_flat||0),0)} flat</span>`:""}</button>`;
   $("#tabs").querySelectorAll(".tab").forEach(t=>t.onclick=()=>{cur=t.dataset.b;try{history.replaceState(null,"","#"+cur)}catch(e){}render();});
   { const L=document.querySelector("section.list"); if(L) L.style.display=cur==="inv"?"none":""; }
   if(cur==="todo"){ renderTodo(); } else if(cur==="time"){ if(window.renderTime) window.renderTime(); } else if(cur==="ncr"){ if(window.renderNcr) window.renderNcr(); } else if(cur==="ideas"){ if(window.renderIdeas) window.renderIdeas(); } else if(cur==="archive"){ if(window.renderArchive) window.renderArchive(); } else if(cur==="revs"){ if(window.renderRevs) window.renderRevs(); } else if(cur==="inv"){ renderInv(); } else if(window.extraViews&&window.extraViews[cur]){ window.extraViews[cur](); } else if(cur==="crew"){ renderCrew(crewAsm); } else {
-  const B=BOARDS.find(b=>b.k===cur); if(!B) return;   // e.g. "home" before the shell has loaded
+  /* Nov 28 (Kyle): orders live in Purchasing only - the old Jobs > Orders board opens Purchasing's board instead;
+     Shop floor starts with an "Orders" column showing each job's order status */
+  if(cur==="ordering"){ cur="purchasing"; window.purBoard&&window.purBoard(true); try{history.replaceState(null,"","#purchasing")}catch(e){} return render(); }
+  let B=BOARDS.find(b=>b.k===cur); if(!B) return;   // e.g. "home" before the shell has loaded
+  if(B.k==="build") B={...B,stages:[{k:"_ordering",t:"Orders",c:"var(--order)"},...B.stages]};   // Shop floor starts with the trucks waiting on orders (Kyle, Nov 28)
   const ORD=B.k==="ordering";
   // what's in each column (same rules as before) - worked out first so the stage picker can show the counts
-  const COLS=B.stages.map(s=>{ const list=jobs.filter(j=>inCol(j,s.k)&&!(s.k==="recv"&&recvStale(j))).sort((x,y)=>(x.order||0)-(y.order||0));
+  const COLS=B.stages.map(s=>{ const list=(s.k==="_ordering"?jobs.filter(j=>!j.archived&&!ONGOING(j)&&stOf(j).board==="ordering"):jobs.filter(j=>inCol(j,s.k)&&!(s.k==="recv"&&recvStale(j)))).sort((x,y)=>(x.order||0)-(y.order||0));
     const extra=ORD?jobs.filter(j=>offOrders(j).some(x=>SUP_COL[x.status]===s.k)).sort((x,y)=>(x.order||0)-(y.order||0)):[];
     const att=[...list,...extra].filter(needsAttention).length;
     const needs=ORD?ordNeeds(list.map(j=>({j,rows:j.suppliers||[],s})).concat(extra.map(j=>({j,rows:offOrders(j).filter(x=>SUP_COL[x.status]===s.k),s:{k:"_"}})))):"";
@@ -848,9 +852,9 @@ function renderCore(){
         ${FAB_STAGES.includes(s.k)&&(j.stage!==s.k||alsoIn(j).length)?`<div class="offtag">Also in ${[j.stage,...alsoIn(j)].filter(k=>k!==s.k).map(k=>STAGES[SIDX[k]].t).join(" + ")}</div>`:""}
         ${j.summary?`<div class="tx">${esc(j.summary)}</div>`:""}
         ${(j.assemblies||[]).length?`<div class="cprog"><div class="prog"><div style="width:${Math.round(asmDone(j)/j.assemblies.length*100)}%"></div></div><span>${Math.round(asmDone(j)/j.assemblies.length*100)}% · ${asmDone(j)} of ${j.assemblies.length} tasks</span></div>`:""}
-        ${B.k==="ordering"&&(j.suppliers||[]).length?`<div class="sups">${j.suppliers.map(x=>supLine(x,j.stage)).join("")}</div>`:""}
+        ${B.k==="ordering"&&(j.suppliers||[]).filter(x=>ACTIVE(x)&&x.status!=="received").length?`<div class="sups">${j.suppliers.filter(x=>ACTIVE(x)&&x.status!=="received").map(x=>supLine(x,j.stage)).join("")}</div>`:""}
         ${B.k==="build"&&(j.suppliers||[]).filter(x=>ACTIVE(x)&&x.status!=="received").length?`<div class="sups">${j.suppliers.filter(x=>ACTIVE(x)&&x.status!=="received").map(x=>supLine(x,j.stage)).join("")}</div>`:""}
-        ${B.k==="build"?etaStrip(j):""}
+        ${B.k==="build"&&s.k!=="_ordering"?etaStrip(j):""}
         ${flags(j).join("")}${s.k==="arrived"||s.k==="pickup"?(j.suppliers||[]).filter(x=>ACTIVE(x)&&(x.status==="arrived"||x.status==="ready")).map(x=>`<span class="cntb" role="button" tabindex="0" data-cntc="${esc(j.id)}|${esc(x.id)}">☑ Count ${esc(first(x.name))}</span>`).join("")||((j.suppliers||[]).filter(ACTIVE)[0]?`<span class="cntb" role="button" tabindex="0" data-cntc="${esc(j.id)}|${esc((j.suppliers||[]).filter(ACTIVE)[0].id)}">☑ Count it</span>`:""):""}</button>`).join("")}${extra.map(j=>{const os=offOrders(j).filter(x=>SUP_COL[x.status]===s.k);return `<button class="card offo" type="button" style="--c:${s.c}" data-id="${esc(j.id)}">
         ${cardTitle(j)}<div class="offtag">${ONGOING(j)?"Ongoing job · order":`${esc(stOf(j).bt)} · ${esc(stOf(j).t)} - extra order`}</div>
         <div class="sups">${os.map(x=>supLine(x,"quote")).join("")}</div>
@@ -1417,8 +1421,8 @@ $("#addJob").onclick=()=>{
 };
 
 /* Jobs → Overview (review, Nov 15): the All jobs list on its own (Active / Planned / Shop / Completed), no board above it */
-window.extraViews=Object.assign(window.extraViews||{},{overview:()=>{ const B=$("#board"); B.className="ovw"; B.style.gridTemplateColumns=""; B.innerHTML="";
-  const L=$("#allJobs"); if(L&&L.classList.contains("closed")) $("#allJobsHead").click(); drawTrack(); }});
+/* Overview dropped (Kyle, Nov 28): Pipeline + Shop floor + the All jobs list underneath cover it - old links land on Pipeline */
+window.extraViews=Object.assign(window.extraViews||{},{overview:()=>{ cur="pipeline"; try{history.replaceState(null,"","#pipeline")}catch(e){} render(); }});
 GVC.on("render:after",()=>{ const t=$("#toList"); if(t) t.style.display=cur==="overview"?"none":""; document.body.classList.toggle("ovwv",cur==="overview"); });
 /* jump from the top of a board straight to the All jobs list (opens it if folded) - stage 6 review */
 { const b=$("#toList"); if(b) b.onclick=()=>{ const L=$("#allJobs"); if(!L) return; if(L.classList.contains("closed")) $("#allJobsHead").click();

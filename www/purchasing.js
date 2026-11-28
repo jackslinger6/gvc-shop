@@ -11,6 +11,13 @@
 const role=()=>window.ME&&ME.role;
 const isAdmin=()=>!role()||role()==="admin";
 let view="action", q="";
+/* List | Board (Kyle, Nov 28): the board replaces Jobs > Orders - one card per RFQ/PO (RFQ-1008 is one card for 3 trucks) */
+let mode=(()=>{ try{ return localStorage.getItem("gvc_pur_mode")==="board"?"board":"list"; }catch(e){ return "list"; } })();
+window.purBoard=on=>{ mode=on?"board":"list"; try{ localStorage.setItem("gvc_pur_mode",mode); }catch(e){} };
+const BCOLS=[["req","Shop requests","#9b7bff"],["rfq","RFQ sent","#8e96a3"],["quote","Quote in","#ff8a2a"],["ordered","Ordered","#9b4dff"],["ready","Ready to pick up","#22c3e6"],["arrived","Arrived - count it","#f5b041"]];
+const stgOf=r=>{ if(r.kind==="req") return /Ordered/.test(r.lab)?"ordered":"req"; const l=r.lab||"";
+  if(/count it|Delivered/i.test(l)) return "arrived"; if(/pick up/i.test(l)) return "ready"; if(/Quote in|Comparing|replied/i.test(l)) return "quote";
+  if(/Ordered|Being made|On order|On its way|Needs a PO/i.test(l)) return "ordered"; return "rfq"; };
 const css=document.createElement("style");
 css.textContent=`
 .pur{max-width:1100px;display:flex;flex-direction:column;gap:12px}
@@ -42,6 +49,16 @@ css.textContent=`
 .pur details.pprac>summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--muted);font:600 14px var(--font-ui,Inter,sans-serif)}
 .pur details.pprac>summary::-webkit-details-marker{display:none}
 .pur .pnote{font-size:13px;color:var(--muted)}
+.pur .pmode{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.pur .pmode button{min-height:40px;padding:0 14px;background:none;border:0;color:var(--muted);font:600 14px var(--font-ui,Inter,sans-serif);cursor:pointer}.pur .pmode button[aria-pressed=true]{background:rgba(255,138,42,.12);color:var(--accent,#ff8a2a)}
+.pur.wide{max-width:none}
+.pboard{display:grid;grid-template-columns:repeat(6,minmax(170px,1fr));gap:10px;overflow-x:auto;align-items:start}
+.pboard .pbc{background:rgba(255,255,255,.02);border:1px solid var(--line);border-top:3px solid var(--c);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:8px;min-height:80px}
+.pboard .pbh{display:flex;justify-content:space-between;align-items:center;font:700 14px var(--font-ui,Inter,sans-serif);padding:2px 4px}.pboard .pbh span{color:var(--muted);font-weight:600;font-size:12.5px}
+.pboard .pbk{text-align:left;background:var(--panel2,#1a1d21);border:1px solid var(--line);border-radius:10px;padding:9px 10px;color:var(--text);font:inherit;cursor:pointer;display:flex;flex-direction:column;gap:3px}
+.pboard .pbk:hover{background:var(--panel3,#22262b)}.pboard .pbk b{font-size:14.5px}.pboard .pbk .v{font-weight:600}.pboard .pbk small{color:var(--muted);font-size:12.5px;line-height:1.3}
+.pboard .pbk .jj{display:flex;gap:4px;flex-wrap:wrap}.pboard .pbk .jj i{font-style:normal;font:600 11.5px var(--font-ui,Inter,sans-serif);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+.pboard .pbk .na{align-self:flex-start;font:700 11.5px var(--font-ui,Inter,sans-serif);color:#111;background:var(--accent,#ff8a2a);border-radius:999px;padding:2px 8px}
+.pboard .pnone{color:var(--muted);font-size:13px;padding:6px 4px}
 @media (max-width:600px){ .pur .prow{grid-template-columns:4px minmax(0,1fr)} .pur .prow .pr{grid-column:2;justify-self:start} }
 `;
 document.head.appendChild(css);
@@ -112,7 +129,14 @@ function rowHtml(r,i){
       <div class="pref">${r.jobs.length?`<span>Job: ${r.jobs.map(j=>esc(jnum(j)||j.name)).join(", ")}</span>`:""}${r.refs.length?`<span>Supplier ref: ${r.refs.map(esc).join(", ")}</span>`:""}${r.sub?`<span>${esc(r.sub)}</span>`:""}${r.lines>1?`<span>${r.lines} job lines</span>`:""}</div></span>
     <span class="pr"><span class="pst">${esc(r.lab)}</span>${r.need?`<span class="pna">Needs action</span>`:""}</span></button>`;
 }
-let ROWS=[];
+let ROWS=[], BROWS=[];
+function boardHtml(rows){ BROWS=rows;
+  return `<div class="pboard">${BCOLS.map(([k,t,c])=>{ const L=rows.map((r,i)=>({r,i})).filter(({r})=>stgOf(r)===k);
+    return `<section class="pbc" style="--c:${c}"><div class="pbh">${t}<span>${L.length}</span></div>${L.map(({r,i})=>`<button type="button" class="pbk" data-pbk="${i}">
+      <span>${r.no?`<b>${esc(r.no)}</b> `:""}<span class="v">${esc(r.vendor||r.kl)}</span></span>
+      ${r.title?`<small>${esc(r.title.length>90?r.title.slice(0,88)+"…":r.title)}</small>`:""}
+      ${r.jobs.length?`<span class="jj">${r.jobs.map(j=>`<i>${esc(jnum(j)||j.name)}</i>`).join("")}</span>`:r.kind==="stock"?`<span class="jj"><i>Stock</i></span>`:""}
+      <small>${esc(r.lab)}${r.refs.length?" · ref "+esc(r.refs.join(", ")):""}</small>${r.need?`<span class="na">Needs action</span>`:""}</button>`).join("")||`<div class="pnone">None</div>`}</section>`; }).join("")}</div>`; }
 function render(){
   const B=$("#board"); B.className="home"; B.style.gridTemplateColumns="";
   const {rows,prac,loaded}=build();
@@ -122,19 +146,21 @@ function render(){
   ROWS=rows.filter(V[2]).filter(r=>words.every(w=>hay(r).includes(w)));
   const purchases=rows.filter(r=>r.kind!=="req");
   const nJob=purchases.filter(r=>r.kind==="job"||r.kind==="line").length, nStock=purchases.filter(r=>r.kind==="stock").length, nReq=rows.length-purchases.length;
-  B.innerHTML=`<div class="pur shanim">
+  B.innerHTML=`<div class="pur shanim${mode==="board"?" wide":""}">
     <div class="phd"><div><h2 class="pt">Purchasing</h2>
       <div class="psum">${loaded?`${nJob} open job order${nJob===1?"":"s"} · ${nStock} stock order${nStock===1?"":"s"} · ${nReq} request${nReq===1?"":"s"}`:"Loading orders…"}</div></div>
-      ${isAdmin()?`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" data-pgo="pos">RFQs &amp; POs</button><button class="btn" type="button" data-pgo="ordering">Orders board</button></div>`:
+      ${isAdmin()?`<div style="display:flex;gap:8px;flex-wrap:wrap"><span class="pmode" role="group" aria-label="View"><button type="button" data-pmode="list" aria-pressed="${mode==="list"}">List</button><button type="button" data-pmode="board" aria-pressed="${mode==="board"}">Board</button></span><button class="btn" type="button" data-pgo="pos">RFQs &amp; POs</button></div>`:
         `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" data-pgo="porders">My order tracker</button></div>`}</div>
-    <div class="pvs" role="group" aria-label="Show">${VIEWS.map(([k,t,f])=>`<button type="button" data-pv="${k}" aria-pressed="${view===k}">${t} <b>${rows.filter(f).length}</b></button>`).join("")}</div>
+    ${mode==="board"?"":`<div class="pvs" role="group" aria-label="Show">${VIEWS.map(([k,t,f])=>`<button type="button" data-pv="${k}" aria-pressed="${view===k}">${t} <b>${rows.filter(f).length}</b></button>`).join("")}</div>`}
     <input type="search" id="purQ" placeholder="Find an order - number, supplier, job, supplier ref…" value="${esc(q)}" aria-label="Find an order">
     <details class="pnote"><summary style="cursor:pointer;min-height:32px">How these are counted</summary>Each row is one purchase: an RFQ/PO and the job lines that carry its number count once. Counts are open items only; requests aren't purchases until they're ordered; practice orders are never counted. RFQ-/PO- are our numbers - supplier quote and order-ack numbers show as "Supplier ref".</details>
-    <div class="plist" style="display:flex;flex-direction:column;gap:8px">${ROWS.map(rowHtml).join("")||`<div class="pempty">${words.length?"Nothing matches.":view==="action"?"Nothing needs action right now.":"Nothing here."}</div>`}</div>
+    ${mode==="board"?boardHtml(rows.filter(r=>words.every(w=>hay(r).includes(w)))):`<div class="plist" style="display:flex;flex-direction:column;gap:8px">${ROWS.map(rowHtml).join("")||`<div class="pempty">${words.length?"Nothing matches.":view==="action"?"Nothing needs action right now.":"Nothing here."}</div>`}</div>`}
     ${prac.length?`<details class="pprac"><summary>Practice orders · ${prac.length} · not real, not counted ▸</summary><div style="display:flex;flex-direction:column;gap:8px">${prac.map(r=>`<div class="prow" style="--c:#6c727a;cursor:default;opacity:.75"><span class="pc"></span><span class="pm"><span class="pn"><span class="kind">Practice</span><b>${esc(r.no)}</b> ${esc(r.vendor)}</span><div class="pdsc">${esc(r.title)}</div></span></div>`).join("")}</div></details>`:""}
   </div>`;
   B.querySelectorAll("[data-pv]").forEach(b=>b.onclick=()=>{ view=b.dataset.pv; render(); const n=B.querySelector(`[data-pv="${view}"]`); if(n) n.focus(); });
   B.querySelectorAll("[data-pr]").forEach(b=>b.onclick=()=>{ const r=ROWS[+b.dataset.pr]; if(r&&r.open) r.open(); });
+  B.querySelectorAll("[data-pbk]").forEach(b=>b.onclick=()=>{ const r=BROWS[+b.dataset.pbk]; if(r&&r.open) r.open(); });
+  B.querySelectorAll("[data-pmode]").forEach(b=>b.onclick=()=>{ window.purBoard(b.dataset.pmode==="board"); render(); });
   B.querySelectorAll("[data-pgo]").forEach(b=>b.onclick=()=>{ const g=b.dataset.pgo; if(g==="porders"&&window.pordersGo) pordersGo("active"); else shellGo(g); });
   const qi=B.querySelector("#purQ"); qi.oninput=()=>{ q=qi.value; const p=qi.selectionStart; render(); const n=$("#purQ"); n.focus(); n.setSelectionRange(p,p); };
 }
