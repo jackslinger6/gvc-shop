@@ -19,6 +19,8 @@ const L=[
     close:e=>{ if(e.classList.contains("a3v")&&window.__v3dBack&&window.__v3dBack()) return; click(e.querySelector("#v3x")); } },   // assembly viewer: menu / drawing / measure / phone panel close first
   { k:"cfp",   el:()=>$("#gFlat .cfp"), open:e=>!!e, box:e=>e.querySelector(".cfpa")?e:e, name:"Unconfirmed count", alert:true,
     close:()=>click($("#gFlat .cfp [data-k]")) },
+  { k:"bcf",   el:()=>$(".bcf"), open:e=>!!e, box:e=>e.querySelector(".bcfb")||e, name:"Confirm bent", alert:true,
+    close:()=>click($(".bcf [data-x]")) },   // Mark bent confirm (jobparts.js) - above the parts list
   { k:"flat",  el:()=>$("#gFlat"), open:e=>!!e, box:e=>e, name:"Drawing", close:()=>click($("#gfX")) },
   { k:"chat",  el:()=>$("#chatP"), open:e=>!!e&&e.classList.contains("on"), box:e=>e, name:"Ask Claude", close:()=>click($("#chatX")) },
   { k:"sheet", multi:true, el:()=>[...document.querySelectorAll(".shov.on")], open:e=>!!e, box:e=>e.querySelector(".shsheet")||e, name:"Menu",
