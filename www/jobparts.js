@@ -179,7 +179,7 @@ function draw(jobNo,jobName,allRows){
   const fsum=[ordf==="no"?"Not ordered yet":ordf==="yes"?"Ordered":"",mk,th,flt==="bent"?"Needs bending":flt==="flat"?"Flat":""].filter(Boolean);
   D.innerHTML=`<div class="jp">
     <div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">${esc(jobNo)} · Parts & drawings</h3><button class="btn ghost" type="button" id="jpBack">${origin?"Close":"Back to job"}</button></div>
-    <div class="sum">${rows.length-nNo} parts · ${bent} with bends · ${rows.length-nNo-bent} flat parts${rows.length?` · ${rows.filter(p=>!p.not_ordered).reduce((a,p)=>a+(p.qty||0),0)} pcs`:""}${nNo?` · <button type="button" class="linkb" id="jpNo">${nNo} from the model not ordered yet</button>`:""}</div>
+    <div class="sum">${station==="saw"?`${rows.length} saw cuts · ${rows.reduce((a,p)=>a+(p.qty||0),0)} pcs${nNo?` · ${nNo} not ordered yet`:""}`:""}${station==="saw"?"":`${rows.length-nNo} parts · ${bent} with bends · ${rows.length-nNo-bent} flat parts${rows.length?` · ${rows.filter(p=>!p.not_ordered).reduce((a,p)=>a+(p.qty||0),0)} pcs`:""}${nNo?` · <button type="button" class="linkb" id="jpNo">${nNo} from the model not ordered yet</button>`:""}`}</div>
     ${nSaw?`<div class="jptabs"><button type="button" class="btn sm${station==="laser"?" primary":""}" data-st="laser">Laser &amp; bend</button><button type="button" class="btn sm${station==="saw"?" primary":""}" data-st="saw">Saw cut &amp; prep (${nSaw})</button></div>`:""}
     <div class="jpbar"><input id="jpQ" type="search" placeholder="Search part number, name, assembly, material…" value="${esc(q)}">
       <button class="btn sm${nF?" primary":""}" type="button" id="jpF" aria-haspopup="dialog">Filter${nF?` · ${nF}`:""}</button>
