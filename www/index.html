@@ -392,6 +392,7 @@ td select.who{padding:5px 7px;font-size:12.5px;min-width:110px}
 .sgdl{margin-top:8px;font-size:13px;display:grid;gap:4px}.sgdl b{font-size:12px;letter-spacing:.08em;color:var(--muted)}
 .sgedit{margin-top:8px}
 @media (max-width:600px){ .sgrp>summary{grid-template-columns:1fr auto} .sgno{grid-column:1/-1} }
+.txe{font-size:13px;color:var(--text);background:rgba(255,255,255,.04);border-left:3px solid var(--orange,#ff8a2a);border-radius:6px;padding:7px 10px;margin:6px 0;line-height:1.4}.txe b{display:block;font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
 </style>
 <link rel="stylesheet" href="ui.css" id="gvcUi">
 </head>
@@ -1805,14 +1806,14 @@ function autoTodosCore(){
       a.filter(x=>x.status==="sent"&&days(askedAt(x))>=2).forEach(x=>add(`Follow up with ${first(x.name)} - ${j.name} (no reply ${days(askedAt(x))}d)`,"var(--red)",{job:j.id,sup:x.id}));
     }
     if(j.stage==="pickup") add(`Pick up ${j.name}${a[0]?" at "+first(a[0].name):""}`,"var(--cyan)",{job:j.id,sup:a[0]?a[0].id:null});
-    if(j.stage==="arrived"){ const cs=a.find(x=>x.status==="arrived")||a.find(x=>x.status!=="received")||a[0]; add(`Count & check: ${j.name}`,"var(--amber)",{job:j.id,count:cs?cs.id:null}); }
+    if(j.stage==="arrived"){ const cs=a.find(x=>x.status==="arrived")||a.find(x=>x.status!=="received")||a[0]; add(`Count & check${cs&&(cs.po||cs.rfq)?" "+(cs.po||cs.rfq):""}: ${j.name}`,"var(--amber)",{job:j.id,count:cs?cs.id:null,sup:cs?cs.id:null,subline:cs?[cs.name,cs.scope,cs.quoteNo?"Supplier ref "+cs.quoteNo:""].filter(Boolean).join(" · "):""}); }
     if(j.stage==="bending"||alsoIn(j).includes("bending")) add(`Bend parts: ${j.name}`,"var(--pink)",{job:j.id});
     }
     offOrders(j).forEach(x=>{
       if(x.status==="quote") add(`Review ${first(x.name)}'s quote${x.quoteNo?" #"+x.quoteNo:""} - ${j.name}`,"var(--orange)",{job:j.id,sup:x.id});
       else if(x.status==="sent"&&days(askedAt(x))>=2) add(`Follow up with ${first(x.name)} - ${j.name} (no reply ${days(askedAt(x))}d)`,"var(--red)",{job:j.id,sup:x.id});
       else if(x.status==="ready") add(`Pick up at ${first(x.name)} - ${j.name}`,"var(--cyan)",{job:j.id,sup:x.id});
-      else if(x.status==="arrived") add(`Count & check ${first(x.name)} order - ${j.name}`,"var(--amber)",{job:j.id,count:x.id});
+      else if(x.status==="arrived") add(`Count & check ${first(x.name)} ${x.po||x.rfq||"order"} - ${j.name}`,"var(--amber)",{job:j.id,count:x.id,sup:x.id,subline:[x.scope,x.quoteNo?"Supplier ref "+x.quoteNo:"",x.sent?"ordered "+new Date(x.sent).toLocaleDateString("en-CA",{month:"short",day:"numeric"}):""].filter(Boolean).join(" · ")});
     });
   });
   const items=crewItems().filter(x=>x.a.status!=="done");
@@ -1959,12 +1960,16 @@ function todoGroupsHTML(items){
           return `<div class="tgnext"><span class="tgnl">Next</span></div>${todoRow(top)}${g.rows.length>1?`<button type="button" class="tgmore" data-tgj="${esc(g.key)}">${g.rows.length-1} more ▸</button>`:""}`; })()
         :heads.map(h=>`<div class="tgah">${esc(h)}</div>${g.rows.filter(r=>r.head===h).sort((a,b)=>b.late-a.late).map(todoRow).join("")}`).join("")}</div>`; }).join("");
 }
+const TDINFO={};
 function todoRow(o){
+  if(o.info) TDINFO[o.key]=o.info;
   const js=tdJobs(o.text,o.job), act=tdAction(o), open=todoOpen.has(o.key);
   const nums=js.map(j=>window.jobNum?window.jobNum(j.name):"").filter(Boolean);
   const jb=nums.length?nums.join(" · "):(act==="Time"?"Shop":"General");
   const j0=js[0]; const jcol=j0&&window.jobColor?window.jobColor(j0.id):"#6c727a";
   const btns=[];
+  const inf=o.info||{};
+  if(inf.show&&inf.show.job&&window.gvcShowOnTruck) btns.push(`<button class="btn sm primary" type="button" data-show3="${esc(o.key)}">Show me on the truck</button>`);
   if(o.count&&window.openCount) btns.push(`<button class="btn sm primary" type="button" data-cnt="${esc(o.job)}|${esc(o.count)}">Count it</button>`);
   if(o.sup&&o.job&&window.openOrderLine) btns.push(`<button class="btn sm" type="button" data-tdo="${esc(o.job)}|${esc(o.sup)}">Open order</button>`);
   if(o.ncr&&o.job) btns.push(`<button class="btn sm" type="button" data-tdn="${esc(o.job)}">Open NCR</button>`);
@@ -1976,7 +1981,7 @@ function todoRow(o){
     <div class="body"><button type="button" class="txh" data-tdk="${esc(o.key)}" aria-expanded="${open}">
       ${o.grouped?"":`<span class="txb"><span class="tjb" style="--jc:${jcol}">${esc(jb)}</span><span class="tact">${esc(act)}</span></span>`}${o.late?`<span class="tlate">Overdue</span>`:""}
       <span class="tt">${esc(tdShort(o.text,js))}</span><span class="tch" aria-hidden="true">${open?"▴":"▾"}</span></button>
-      ${open?`<div class="txd"><div class="txf">${esc(o.text)}</div>
+      ${open?`<div class="txd"><div class="txf">${esc(o.text)}</div>${(o.info&&o.info.explain)?`<div class="txe"><b>What this is about</b>${esc(o.info.explain)}</div>`:""}${o.subline?`<div class="txe">${esc(o.subline)}</div>`:""}
         <div class="meta">${[esc(o.src||""),o.at?"added "+fmt(o.at):""].filter(Boolean).join(" · ")}</div>
         <div class="txa">${btns.join("")}<span style="flex:1"></span><button class="btn sm ghost later" type="button" ${o.later} title="Not now - move to Later">Later</button></div></div>`:""}
     </div></div>`;
@@ -1991,8 +1996,8 @@ function renderTodo(){
   const jn=id=>{const j=jobs.find(x=>x.id===id);return j?j.name:"";};
   B.innerHTML=`<section class="tbox"><h3>To do <span class="n">${auto.length+mine.length}</span></h3>
     <div class="addtodo"><input id="tdNew" placeholder="Add a to-do…" aria-label="New to-do"><button class="btn" type="button" id="tdAdd">Add</button></div>
-    ${todoGroupsHTML([...mine.map(t=>({key:"m:"+t.id,text:t.text,job:t.job_id,c:"#ffd28a",src:t.from_name||"You",at:t.created_at,done:`data-done="${t.id}"`,later:`data-snz="${t.id}"`})),
-      ...auto.map((t,i)=>({key:"a:"+t.text,text:t.text,job:t.job,sup:t.sup,count:t.count,ncr:t.ncr,view:t.view,c:t.c,src:"From the board",auto:true,done:`data-auto="${i}"`,later:`data-snza="${i}"`}))])}
+    ${todoGroupsHTML([...mine.map(t=>({key:"m:"+t.id,text:t.text,info:t.info||null,job:t.job_id,c:"#ffd28a",src:t.from_name||"You",at:t.created_at,done:`data-done="${t.id}"`,later:`data-snz="${t.id}"`})),
+      ...auto.map((t,i)=>({key:"a:"+t.text,text:t.text,info:t.info||null,subline:t.subline||"",job:t.job,sup:t.sup,count:t.count,ncr:t.ncr,view:t.view,c:t.c,src:"From the board",auto:true,done:`data-auto="${i}"`,later:`data-snza="${i}"`}))])}
     ${!auto.length&&!mine.length?`<div class="tnote">Nothing to do. Nice.</div>`:""}
     ${later.length?`<details class="laterbox" style="margin-top:10px"><summary class="tnote" style="cursor:pointer">Later (${later.length})</summary>${later.map(t=>`<div class="ti"><span class="bar" style="--c:#6c727a"></span><div class="body"><div class="tt" style="color:var(--muted)">${esc(t.text)}</div><div class="meta">Back ${esc(snoozeLabel(t.until))}${t.auto?" · from the board":""}</div></div><div class="lw"><button class="later" type="button" data-unsnz="${esc(t.id)}">Bring back</button></div></div>`).join("")}</details>`:""}
     ${doneRecent.length?`<details style="margin-top:8px"><summary class="tnote" style="cursor:pointer">Recently done (${doneRecent.length})</summary>${doneRecent.map(t=>`<div class="ti"><button class="ck" type="button" data-undone="${t.id}" title="Not done" style="color:var(--green);border-color:var(--green)">✓</button><div class="body"><div class="tt" style="color:var(--dim);text-decoration:line-through">${esc(t.text)}</div>${t.outcome?`<div class="meta" style="color:var(--text)">Decided: ${esc(t.outcome)}</div>`:""}</div></div>`).join("")}</details>`:""}
@@ -2027,6 +2032,8 @@ function renderTodo(){
     if(it.ncr||isDecision(tx)) askOutcome({text:tx,job:it.job,ncr:it.ncr},fin); else fin(); });
   B.querySelectorAll("[data-snz]").forEach(el=>el.onclick=e=>{e.stopPropagation(); const t=todos.find(x=>x.id===el.dataset.snz); if(t) laterMenu(el,{id:t.id,text:t.text});});
   B.querySelectorAll("[data-snza]").forEach(el=>el.onclick=e=>{e.stopPropagation(); const it=auto[+el.dataset.snza]; if(it) laterMenu(el,{text:it.text,job:it.job});});
+  B.querySelectorAll("[data-show3]").forEach(el=>el.onclick=e=>{ e.stopPropagation(); const it=TDINFO[el.dataset.show3]; const sh=it&&it.show; if(!sh) return;
+    window.gvcShowOnTruck(sh.job,sh.pns||[],sh.label||"",sh.bodies||[]); });
   B.querySelectorAll("[data-cnt]").forEach(el=>el.onclick=e=>{ e.stopPropagation(); const [jid,sid]=el.dataset.cnt.split("|"); window.openCount(jid,sid); });
   B.querySelectorAll("[data-unsnz]").forEach(el=>el.onclick=()=>unsnooze({id:el.dataset.unsnz}));
   B.querySelectorAll("[data-job]").forEach(el=>el.onclick=()=>openJob(el.dataset.job));

@@ -334,6 +334,9 @@ css.textContent=`
 #v3d.a3v .a3toast{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:4;max-width:calc(100% - 16px);background:rgba(17,17,17,.92);border:1px solid var(--a3line);border-radius:10px;padding:7px 12px;font:600 13px var(--font-ui,Inter,sans-serif);color:var(--a3text);pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .15s}
 #v3d.a3v .a3toast.on{opacity:1}
 #v3d.a3v .a3hidebar{border:1px solid var(--a3acc);background:rgba(255,138,42,.1);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:8px}
+#v3d.a3v .a3focus{position:absolute;left:8px;right:8px;top:8px;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:rgba(17,17,17,.92);border:1px solid #ff8a2a;border-radius:10px;padding:8px 10px;font:600 14px var(--font-ui,Inter,sans-serif);color:#fff}
+#v3d.a3v .a3focus b{color:#ffb070}#v3d.a3v .a3focus span{color:#bbb;font-weight:500;flex:1}
+#v3d.a3v .a3focus .a3b{min-height:36px}
 `;
 document.head.appendChild(css);
 
@@ -394,6 +397,13 @@ window.openAsm3D=async function(url,title,opts){
   const topOf=mi=>{ let id=T.leafOf[mi]; let n=T.nodes.get(id); while(n&&n.parent) n=T.nodes.get(n.parent); return n?n.id:""; };
   const topMats=new Map(); T.roots.forEach((r,k)=>topMats.set(r,new THREE.MeshStandardMaterial({color:PAL[k%PAL.length],metalness:0.1,roughness:0.6,flatShading:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})));
   const selMat=new THREE.MeshStandardMaterial({color:0x3d9bff,emissive:0x0a3d7a,emissiveIntensity:0.9,metalness:0.1,roughness:0.5,flatShading:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
+  /* "Show me" focus (Nov 28): opts.focus = {pns:[part numbers], bodies:[[path,body]], label} - those bodies stay orange,
+     everything else goes see-through until "Show whole truck" */
+  const focMat=new THREE.MeshStandardMaterial({color:0xff8a2a,emissive:0x5a2500,emissiveIntensity:0.8,metalness:0.1,roughness:0.5,flatShading:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
+  const ghostMat=new THREE.MeshStandardMaterial({color:0xb9c0c8,transparent:true,opacity:0.12,depthWrite:false,flatShading:true,side:THREE.DoubleSide});
+  const FOC=new Set(); let focGhost=true;
+  if(opts.focus){ const P=new Set((opts.focus.pns||[]).filter(Boolean)), B=new Set((opts.focus.bodies||[]).map(x=>x[0]+"|"+x[1]));
+    meshes.forEach((m,i)=>{ const u=m.userData; if((u.pn&&P.has(u.pn))||B.has((u.path||"")+"|"+(u.body||""))) FOC.add(i); }); }
   let colourBy=false, edgesOn=true;
   const baseMat=m=>colourBy?topMats.get(topOf(m.userData._i))||neutral:neutral;
   meshes.forEach(m=>{ m.material=baseMat(m); });
@@ -517,7 +527,7 @@ window.openAsm3D=async function(url,title,opts){
   /* ---- selection ---- */
   const selOutline=new THREE.Group(); scene.add(selOutline);
   function paint(){ const ids=new Set(sel?T.nodes.get(sel).meshes:[]);
-    meshes.forEach((m,i)=>{ m.material=ids.has(i)?selMat:baseMat(m); });
+    meshes.forEach((m,i)=>{ m.material=ids.has(i)?selMat:FOC.has(i)?focMat:(FOC.size&&focGhost?ghostMat:baseMat(m)); });
     while(selOutline.children.length){ const c=selOutline.children.pop(); c.geometry.dispose(); }
     if(ids.size&&ids.size<=400){ const om=new THREE.LineBasicMaterial({color:0xffe066,depthTest:false,transparent:true,opacity:0.95}); ids.forEach(i=>{ const l=new THREE.LineSegments(new THREE.EdgesGeometry(meshes[i].geometry,25),om); l.matrixAutoUpdate=false; l.matrix.copy(meshes[i].matrixWorld); l.renderOrder=8; selOutline.add(l); }); }
     draw(); }
@@ -756,6 +766,15 @@ window.openAsm3D=async function(url,title,opts){
   ov.hidden=true; W.querySelectorAll(".a3top .a3b").forEach(b=>b.disabled=false);
   if(window.innerWidth>1000){ panel.hidden=false; bAsm.setAttribute("aria-expanded","true"); W.classList.add("sheet"); }
   onResize(); resetView(); applyVis(); loop();
+  if(opts.focus){ const bar=document.createElement("div"); bar.className="a3focus";
+    const list=[...FOC].map(i=>meshes[i]);
+    bar.innerHTML=FOC.size?`<b>${E(opts.focus.label||"Highlighted")}</b><span>${FOC.size} piece${FOC.size===1?"":"s"} in orange</span><button class="a3b" type="button" data-fz="zoom">Zoom to it</button><button class="a3b" type="button" data-fz="ghost">Show whole truck</button><button class="a3b" type="button" data-fz="x">Clear</button>`
+      :`<b>Couldn't find ${E(opts.focus.label||"that part")} in this model.</b><button class="a3b" type="button" data-fz="x">OK</button>`;
+    cv.appendChild(bar);
+    const zoom=()=>{ if(list.length) frame(boxOf(list).expandByScalar(150),undefined,true); };
+    bar.querySelectorAll("[data-fz]").forEach(b=>b.onclick=()=>{ const k=b.dataset.fz;
+      if(k==="zoom") zoom(); else if(k==="ghost"){ focGhost=!focGhost; b.textContent=focGhost?"Show whole truck":"See-through"; paint(); } else { FOC.clear(); bar.remove(); paint(); } });
+    paint(); if(list.length) setTimeout(zoom,60); }
   window.__a3=window.__a3test?{ctl,PREF,UP,pivot:()=>pivotFn(),applyVis:()=>applyVis(),T,VIS,meshes,setSel:id=>setSel(id),tap,cam,frame,fitVisible,hitAt:hit,state:()=>({sel,mode,mType,mA:!!mA,mB:!!mB,units}),measure:()=>mA&&mB?faceToFace(mA.F,mB.F):null,renderer,boxOf,visibleMeshes}:undefined;
 };
 /* EXPORT NOTE - exact CAD faces in the whole-assembly view

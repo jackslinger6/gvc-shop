@@ -117,7 +117,7 @@ function partRow(p){
       <div class="th" data-jv="${p.id}">${p.thumb_path&&urls[p.thumb_path]?`<img src="${urls[p.thumb_path]}" alt="" loading="lazy">`:(p.not_ordered?"not ordered":p.bends>0?"drawing":"flat part")}</div>
       <div><div class="nm">${esc(p.part_no)}${p.rev?` <span class="jprev">R${p.rev}</span>`:""}${(p.revs||[]).some(v=>v.status==="pending")?` <b class="jpno">NEW REV WAITING</b>`:""}${p.name&&p.name!==p.part_no?` <span style="font-weight:400;color:var(--muted)">· ${esc(p.name)}</span>`:""}</div>
         <div class="mt">${[grouped==="mat"&&realAsm(p.assembly)?p.assembly:"",matText(p),p.flat_w?`flat ${n3(p.flat_w)} × ${n3(p.flat_h)}`:"",p.not_ordered?"":p.bends>0?`${p.bends} bend${p.bends>1?"s":""}`:"flat",p.qty?`qty ${p.qty}`:"",p.not_ordered?`<b class="jpno">NOT ORDERED</b>`:p.order_ref?`ordered on ${esc(p.order_ref)}`:""].filter(Boolean).join(" · ")}${p.notes?`<div>${esc(p.notes)}</div>`:""}${(p.revs||[]).length?`<details class="jprevs"><summary>Revisions (${p.revs.length})</summary>${p.revs.map(v=>`<div>R${v.rev} · ${esc(String(v.at).slice(0,10))} · ${esc(v.what)}${v.source?` <span style="color:var(--muted)">(${esc(v.source)})</span>`:""}${v.status==="pending"?" · <b>waiting for Kyle</b>":""}</div>`).join("")}</details>`:""}</div>
-        <div class="bt">${p.pdf_path?`<button class="btn sm" type="button" data-jv="${p.id}">Bend drawing</button><button class="btn sm" type="button" data-jo="${esc(p.pdf_path)}" data-jn="${esc(p.part_no)}.pdf">PDF</button>`:""}${p.dxf_path?`<button class="btn sm" type="button" data-jo="${esc(p.dxf_path)}" data-jn="${esc(p.part_no)}.dxf" data-dl="1">DXF</button>`:""}${p.model_path?`<button class="btn sm" type="button" data-j3="${p.id}">3D</button>`:""}</div></div>
+        <div class="bt">${p.pdf_path?`<button class="btn sm" type="button" data-jv="${p.id}">Bend drawing</button><button class="btn sm" type="button" data-jo="${esc(p.pdf_path)}" data-jn="${esc(p.part_no)}.pdf">PDF</button>`:""}${p.dxf_path?`<button class="btn sm" type="button" data-jo="${esc(p.dxf_path)}" data-jn="${esc(p.part_no)}.dxf" data-dl="1">DXF</button>`:""}${p.model_path?`<button class="btn sm" type="button" data-j3="${p.id}">3D</button>`:""}<button class="btn sm jpot" type="button" data-ot="${esc(p.part_no)}" hidden>Show on truck</button></div></div>
     </div>`;
 }
 const realAsm=a=>!!a&&!/^\s*[\d.\/]+\s*"?\s*(?:\(|ga\b|alum|steel|ss\b|qt|stain)/i.test(a);   // flat parts come in with the material as their "assembly"
@@ -150,7 +150,7 @@ function sawBody(list){
     const open=true;
     return `<div class="grp open"><div class="gh" style="cursor:default;grid-template-columns:1fr auto"><span><div class="gn">${esc(k)}</div><div class="gs">${L.length} cut${L.length>1?"s":""} · ${pcs} pcs · ${(tot/12).toFixed(1)} ft total</div></span><span class="gc">${pcs}</span></div>
       <div class="gb">${L.map(p=>`<div class="pt sawpt" data-id="${p.id}"><div class="sawlen">${frac16(p.cut_len)}<small>x ${p.qty||1}</small></div>
-        <div><div class="nm">${esc(p.part_no)} <span style="font-weight:400;color:var(--muted)">· ${esc(p.assembly||"")}</span></div>
+        <div><div class="nm">${esc(p.part_no)} <span style="font-weight:400;color:var(--muted)">· ${esc(p.assembly||"")}</span> <button class="btn sm jpot" type="button" data-ot="${esc(p.part_no)}" hidden style="margin-left:6px;min-height:28px;padding:0 8px">Show on truck</button></div>
         <div class="mt">${[p.end_cuts&&p.end_cuts!=="square"?"Ends: "+esc(p.end_cuts):"Square ends",p.holes?"Drill: "+esc(p.holes):"",p.not_ordered?`<b class="jpno">NOT ORDERED</b>`:p.order_ref?`stock on ${esc(p.order_ref)}`:"",/CHECK/.test(p.notes||"")?`<b class="jpno">CHECK size</b>`:""].filter(Boolean).join(" · ")}</div></div></div>`).join("")}</div></div>`; }).join("");
 }
 function draw(jobNo,jobName,allRows){
@@ -238,6 +238,7 @@ function draw(jobNo,jobName,allRows){
   $("#jpImp3").onclick=()=>import3dBox(jobNo,jobName,rows);
   const openPart3D=async pn=>{ const p=rows.find(x=>x.part_no===pn); if(!p||!p.model_path){ alert("No 3D model for "+pn+" yet"); return; }
     const r=await sb.storage.from("gvc-parts").createSignedUrl(p.model_path,60*60); if(r.data&&r.data.signedUrl) open3D(r.data.signedUrl,p.part_no+" · 3D",{part:p}); };
+  asmPath(jobNo).then(path=>{ if(path) D.querySelectorAll("[data-ot]").forEach(el=>{ el.hidden=false; el.onclick=e=>{ e.stopPropagation(); window.gvcShowOnTruck(jobNo,[el.dataset.ot],el.dataset.ot); }; }); });
   asmPath(jobNo).then(path=>{ const b=$("#jpAsm"); if(!b||!path) return; b.hidden=false;
     b.onclick=async()=>{ b.disabled=true; const r=await sb.storage.from("gvc-parts").createSignedUrl(path,60*60); b.disabled=false;
       if(r.data&&r.data.signedUrl) openAsm3D(r.data.signedUrl,jobNo+" · whole assembly",{up:"y",
@@ -258,6 +259,13 @@ async function asmPath(jobNo){
   try{ const r=await sb.storage.from("gvc-parts").list(`jobs/${jobNo}/model`,{search:"_assembly"}); const f=(r.data||[]).find(x=>/^_assembly.*\.glb$/i.test(x.name));
     return asmCache[jobNo]=f?`jobs/${jobNo}/model/${f.name}`:null; }catch(e){ return null; }
 }
+/* "Show on truck" (Nov 28): open the job's whole-assembly 3D with these part numbers (or [path,body] pairs) in orange.
+   Used by the parts list and by to-dos that carry info.show = {job, pns, bodies, label}. */
+window.gvcShowOnTruck=async function(jobNo,pns,label,bodies){
+  const path=await asmPath(jobNo); if(!path){ alert("There's no whole-truck 3D for "+jobNo+" yet."); return; }
+  const r=await sb.storage.from("gvc-parts").createSignedUrl(path,60*60); if(!r.data||!r.data.signedUrl){ alert("Couldn't open the 3D model"); return; }
+  openAsm3D(r.data.signedUrl,jobNo+" · "+(label||"whole truck"),{up:"y",focus:{pns:pns||[],bodies:bodies||[],label:label||""}});
+};
 /* ---- 3D models: STEP files named <part number>.step (folded, from Fusion) -> jobs/<job>/model/, sets model_path ---- */
 function import3dBox(jobNo,jobName,rows){
   const box=$("#jpImpBox");
