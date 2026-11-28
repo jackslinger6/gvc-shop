@@ -670,7 +670,7 @@ function ajRow(j){
   const jc=worked&&window.jobColor?window.jobColor(j.id):"";
   let stg;
   if(ONGOING(j)) stg=`<span class="jlst ong">Shop</span><span class="jlsb">ongoing · punch in any time</span>`;
-  else if(!j.archived&&j.stage!=="done"&&lifeOf(j)==="planned") stg=`<span class="jlst" style="--c:#8e96a3">Planned</span><span class="jlsb">${esc(planStatus(j))}</span>`;
+  else if(!j.archived&&j.stage!=="done"&&lifeOf(j)==="planned") stg=`<span class="jlst" style="--c:${j.stage==="design"?"#6c727a":stOf(j).board==="ordering"?"var(--orange)":"#8e96a3"}">${esc(planPill(j))}</span><span class="jlsb">${esc(planStatus(j))}</span>`;
   else if(j.stage==="done"||j.archived){ const f=finAt(j); stg=`<span class="jlst" style="--c:var(--green)">Done${f?" "+new Date(f).toLocaleDateString("en-CA",{month:"short",day:"numeric"}):""}</span>${j.archived?`<span class="jlsb">archived</span>`:""}`; }
   else { const s=stOf(j); stg=`<span class="jlst" style="--c:${s.bc}">${esc([s,...alsoIn(j).map(k=>STAGES[SIDX[k]])].map(x=>x.t).join(" + "))}</span><span class="jlsb">${esc(s.bt)}</span>`; }
   const nd=ajNeeds(j); const open=ajOpen.has(j.id);
@@ -693,12 +693,22 @@ function ajRow(j){
 const PLAN_ST=["Upcoming","Waiting on release","Released to me","Getting quotes","Ready to start"];
 const lifeOf=j=>j.archived||j.stage==="done"?"done":ONGOING(j)?"shop":j.life==="active"||j.life==="planned"?j.life
   :stOf(j).board==="build"?"active":"planned";   // stage 8 review: started tasks (drawings, quoting, early purchasing) don't make a job Active - only the Shop floor or Kyle's choice
-const planStatus=j=>j.planStatus||(j.stage==="design"?"With Jessie - not released":j.stage==="released"?"Upcoming":j.stage==="drawings"?"Checking drawings":j.stage==="dxfs"?"Making DXFs":stOf(j).board==="ordering"?"Getting quotes / ordering":"Upcoming");
+/* where a planned job really is (Kyle, Nov 28): "Not released" while it's with Jessie, "RFQ sent" while a quote is out, etc. */
+const ordState=j=>{ const a=(j.suppliers||[]).filter(ACTIVE); const has=k=>a.some(x=>k.includes(x.status));
+  return has(["quote"])?"Quote in":has(["approved","production"])?"Ordered":has(["ready"])?"Ready for pickup":has(["arrived"])?"Arrived":has(["sent","replied"])?"RFQ sent":"Ordering"; };
+const planPill=j=>j.stage==="design"?"Not released":stOf(j).board==="ordering"?ordState(j):j.stage==="released"?"Released":j.stage==="drawings"?"Checking drawings":j.stage==="dxfs"?"Making DXFs":"Planned";
+const planStatus=j=>{ const p=j.partial?"Partly released · ":"";
+  if(j.planStatus) return p+j.planStatus;
+  if(j.stage==="design") return "With Jessie";
+  if(stOf(j).board==="ordering"){ const a=(j.suppliers||[]).filter(x=>ACTIVE(x)&&["sent","replied","quote"].includes(x.status));
+    return p+(a.length?a.map(x=>`${first(x.name)} ${x.rfq||x.po||""}`.trim()).join(", ")+(a.some(x=>x.status==="quote")?" - quote in":" - waiting on quote"):"ordering"); }
+  return p+(j.stage==="released"?"Released to me":j.stage==="drawings"?"Checking drawings":j.stage==="dxfs"?"Making DXFs":"Upcoming"); };
+window.planPill=planPill;
 window.lifeOf=lifeOf; window.planStatus=planStatus;
 /* the job card says whether a job is Planned or Active; Kyle switches it (stage 8) */
 function lifeRow(j){
   const L=lifeOf(j), admin=isAdminRole(); if(L!=="planned"&&L!=="active") return "";
-  if(L==="planned") return `<div class="jlife"><span class="ostat" style="--c:#8e96a3">Planned</span>${admin?`<label class="jlifel">Planning status<select id="jPlanSt">${[...new Set([planStatus(j),...PLAN_ST])].map(t=>`<option ${t===planStatus(j)?"selected":""}>${esc(t)}</option>`).join("")}</select></label><button class="btn sm primary" type="button" id="jStart">Start job - make it active</button>`:`<span class="jlsb">${esc(planStatus(j))}</span>`}</div>`;
+  if(L==="planned") return `<div class="jlife"><span class="ostat" style="--c:#8e96a3">${esc(planPill(j))}</span>${admin?`<label class="jlifel">Planning status<select id="jPlanSt">${[...new Set([planStatus(j),...PLAN_ST])].map(t=>`<option ${t===planStatus(j)?"selected":""}>${esc(t)}</option>`).join("")}</select></label><button class="btn sm primary" type="button" id="jStart">Start job - make it active</button>`:`<span class="jlsb">${esc(planStatus(j))}</span>`}</div>`;
   return `<div class="jlife"><span class="ostat" style="--c:var(--green)">Active</span><span class="jlsb">being built</span>${admin?`<span style="flex:1"></span><button class="btn sm ghost" type="button" id="jToPlan">Move back to Planned</button>`:""}</div>`;
 }
 GVC.on("drawDlg:after",()=>{ const j=job(); if(!j) return; const D=$("#dlg");
