@@ -1772,7 +1772,7 @@ function gvcPinch(box,el,getZ,resize){
 }
 function viewDrawing(src,title,flat,pdfUrl){
   openId=null; let z=1; const D=$("#dlg");
-  D.innerHTML=`<div class="row" style="justify-content:space-between;align-items:center;gap:8px"><b style="font-size:14px">${esc(title)}</b><span style="flex:1"></span><button class="btn sm" type="button" id="zOut">−</button><button class="btn sm" type="button" id="zIn">+</button><button class="btn sm" type="button" onclick="closeDlg()">Close</button></div>
+  D.innerHTML=`<div class="row" style="justify-content:space-between;align-items:center;gap:8px"><b style="font-size:14px">${esc(title)}</b><span style="flex:1"></span><span id="zPg" hidden><button class="btn sm" type="button" id="zPrev">‹</button> <b id="zPgN" style="font-size:13px"></b> <button class="btn sm" type="button" id="zNext">›</button></span><button class="btn sm" type="button" id="zOut">−</button><button class="btn sm" type="button" id="zIn">+</button><button class="btn sm" type="button" onclick="closeDlg()">Close</button></div>
     <div id="zBox" style="position:relative;overflow:auto;max-height:78vh;margin-top:8px;background:#fff;border-radius:8px;touch-action:pan-x pan-y"><img id="zImg" src="${src}" alt="${esc(title)}" style="width:100%;display:block;${flat?"padding:10px;box-sizing:border-box":""}"></div>`;
   $("#scrim").classList.add("on");
   let page=null, rT=0, rN=0;
@@ -1786,7 +1786,9 @@ function viewDrawing(src,title,flat,pdfUrl){
     const old=$("#zImg"); if(old) old.replaceWith(cv); };
   const size=n=>{ z=Math.max(1,Math.min(5,n)); $("#zImg").style.width=(z*100)+"%"; clearTimeout(rT); rT=setTimeout(render,250); };
   const set=(n,fx,fy)=>{ const b=$("#zBox"); if(b) zoomKeep(b,()=>$("#zImg"),size,n,fx,fy); else size(n); };
-  if(pdfUrl) loadPdfJs().then(lib=>lib.getDocument(pdfUrl).promise).then(doc=>doc.getPage(1)).then(pg=>{ page=pg; render(); }).catch(()=>{});   // falls back to the picture
+  let pdoc=null, pno=1;
+  const goPage=n=>{ if(!pdoc) return; pno=Math.max(1,Math.min(pdoc.numPages,n)); $("#zPgN").textContent=`Page ${pno} of ${pdoc.numPages}`; pdoc.getPage(pno).then(pg=>{ page=pg; render(); }); };
+  if(pdfUrl) loadPdfJs().then(lib=>lib.getDocument(pdfUrl).promise).then(doc=>{ pdoc=doc; if(doc.numPages>1){ $("#zPg").hidden=false; $("#zPrev").onclick=()=>goPage(pno-1); $("#zNext").onclick=()=>goPage(pno+1); } goPage(1); }).catch(()=>{});   // falls back to the picture
   $("#zIn").onclick=()=>set(z+0.75); $("#zOut").onclick=()=>set(z-0.75);
   gvcPinch($("#zBox"),()=>$("#zImg"),()=>z,size);
   $("#zImg").ondblclick=e=>set(z>1?1:2.5,e.clientX,e.clientY);
