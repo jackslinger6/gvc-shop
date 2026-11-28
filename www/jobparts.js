@@ -117,9 +117,53 @@ function partRow(p){
   return `<div class="pt" data-id="${p.id}">
       <div class="th" data-jv="${p.id}">${p.thumb_path&&urls[p.thumb_path]?`<img src="${urls[p.thumb_path]}" alt="" loading="lazy">`:(p.not_ordered?"not ordered":p.bends>0?"drawing":"flat part")}</div>
       <div><div class="nm">${esc(p.part_no)}${p.rev?` <span class="jprev">R${p.rev}</span>`:""}${(p.revs||[]).some(v=>v.status==="pending")?` <b class="jpno">NEW REV WAITING</b>`:""}${p.name&&p.name!==p.part_no?` <span style="font-weight:400;color:var(--muted)">· ${esc(p.name)}</span>`:""}</div>
-        <div class="mt">${[grouped==="mat"&&realAsm(p.assembly)?p.assembly:"",matText(p),p.flat_w?`flat ${n3(p.flat_w)} × ${n3(p.flat_h)}`:"",p.not_ordered?"":p.bends>0?`${p.bends} bend${p.bends>1?"s":""}`:"flat",p.qty?`qty ${p.qty}`:"",p.not_ordered?`<b class="jpno">NOT ORDERED</b>`:p.order_ref?`ordered on ${esc(p.order_ref)}`:"",p.bends>0&&!p.not_ordered?(isBent(p)?`<b class="jpok">BENT</b>${p.bent_by?` <span style="color:var(--muted)">(${esc(p.bent_by)}${p.bent_at&&!/before/i.test(p.bent_by)?" "+esc(String(p.bent_at).slice(5,10)):""})</span>`:""}`:`<b class="jpno">STILL FLAT</b>`):""].filter(Boolean).join(" · ")}${p.notes?`<div>${esc(p.notes)}</div>`:""}${(p.revs||[]).length?`<details class="jprevs"><summary>Revisions (${p.revs.length})</summary>${p.revs.map(v=>`<div>R${v.rev} · ${esc(String(v.at).slice(0,10))} · ${esc(v.what)}${v.source?` <span style="color:var(--muted)">(${esc(v.source)})</span>`:""}${v.status==="pending"?" · <b>waiting for Kyle</b>":""}</div>`).join("")}</details>`:""}</div>
-        <div class="bt">${p.bends>0&&!p.not_ordered?`<button class="btn sm${isBent(p)?"":" primary"}" type="button" data-bend="${p.id}">${isBent(p)?"Undo bent":"Mark bent"}</button>`:""}${p.pdf_path?`<button class="btn sm" type="button" data-jv="${p.id}">Bend drawing</button><button class="btn sm" type="button" data-jo="${esc(p.pdf_path)}" data-jn="${esc(p.part_no)}.pdf">PDF</button>`:""}${p.dxf_path?`<button class="btn sm" type="button" data-jo="${esc(p.dxf_path)}" data-jn="${esc(p.part_no)}.dxf" data-dl="1">DXF</button>`:""}${p.model_path?`<button class="btn sm" type="button" data-j3="${p.id}">3D</button>`:""}<button class="btn sm jpot" type="button" data-ot="${esc(p.part_no)}" hidden>Show on truck</button></div></div>
+        <div class="mt">${[grouped==="mat"&&realAsm(p.assembly)?p.assembly:"",matText(p),p.flat_w?`flat ${n3(p.flat_w)} × ${n3(p.flat_h)}`:"",p.not_ordered?"":p.bends>0?`${p.bends} bend${p.bends>1?"s":""}`:"flat",p.qty?`qty ${p.qty}`:"",p.not_ordered?`<b class="jpno">NOT ORDERED</b>`:p.order_ref?`ordered on ${esc(p.order_ref)}`:"",p.bends>0&&!p.not_ordered?(isBent(p)?`<b class="jpok">BENT${(p.qty||1)>1?` ${p.qty} of ${p.qty}`:""}</b>${p.bent_by?` <span style="color:var(--muted)">(${esc(p.bent_by)}${p.bent_at&&!/before/i.test(p.bent_by)?" "+esc(String(p.bent_at).slice(5,10)):""})</span>`:""}`:(p.bent_qty>0?`<b class="jpno">BENT ${p.bent_qty} of ${p.qty||1}</b>`:`<b class="jpno">STILL FLAT</b>`)):""].filter(Boolean).join(" · ")}${p.notes?`<div>${esc(p.notes)}</div>`:""}${(p.revs||[]).length?`<details class="jprevs"><summary>Revisions (${p.revs.length})</summary>${p.revs.map(v=>`<div>R${v.rev} · ${esc(String(v.at).slice(0,10))} · ${esc(v.what)}${v.source?` <span style="color:var(--muted)">(${esc(v.source)})</span>`:""}${v.status==="pending"?" · <b>waiting for Kyle</b>":""}</div>`).join("")}</details>`:""}</div>
+        <div class="bt">${p.bends>0&&!p.not_ordered?`<button class="btn sm${isBent(p)?"":" primary"}" type="button" data-bend="${p.id}">${isBent(p)?"Change / undo":"Mark bent"}</button>`:""}${p.pdf_path?`<button class="btn sm" type="button" data-jv="${p.id}">Bend drawing</button><button class="btn sm" type="button" data-jo="${esc(p.pdf_path)}" data-jn="${esc(p.part_no)}.pdf">PDF</button>`:""}${p.dxf_path?`<button class="btn sm" type="button" data-jo="${esc(p.dxf_path)}" data-jn="${esc(p.part_no)}.dxf" data-dl="1">DXF</button>`:""}${p.model_path?`<button class="btn sm" type="button" data-j3="${p.id}">3D</button>`:""}<button class="btn sm jpot" type="button" data-ot="${esc(p.part_no)}" hidden>Show on truck</button></div></div>
     </div>`;
+}
+/* Mark bent confirm (Kyle Nov 28): like the count confirm - nothing saves until Confirm, so a misclick does nothing.
+   Multiples: pick how many are bent (0..qty). 0 = set back to STILL FLAT. */
+function bendConfirm(p,after){
+  if(!document.getElementById("bcfCss")){ const st=document.createElement("style"); st.id="bcfCss"; st.textContent=`
+.bcf{position:fixed;inset:0;background:rgba(5,6,8,.6);display:flex;align-items:flex-end;justify-content:center;z-index:9999}
+.bcfb{width:min(520px,100%);background:#17191d;border:1px solid #2a2e35;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));color:#e9ebee;font-size:14px}
+.bcfb .t{font-size:17px;font-weight:700} .bcfb .s{color:#9aa0a8;margin-top:2px}
+.bcfb img{max-width:100%;max-height:22vh;display:block;margin:10px auto;background:#fff;border-radius:8px}
+.bcfn{display:flex;align-items:center;justify-content:center;gap:14px;margin:12px 0 4px}
+.bcfn button{width:56px;height:56px;border-radius:14px;border:1px solid #3a3e45;background:rgba(255,255,255,.06);color:#e9ebee;font:700 26px inherit;cursor:pointer}
+.bcfn output{font:700 30px inherit;min-width:110px;text-align:center}
+.bcfa{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.bcfa button{min-height:50px;border-radius:12px;border:1px solid #3a3e45;background:rgba(255,255,255,.06);color:#e9ebee;font:600 15px inherit;cursor:pointer}
+.bcfa .go{background:#ff8a2a;border-color:#ff8a2a;color:#1b0f05}
+.bcfa .go.flat{background:#b42318;border-color:#b42318;color:#fff}
+body.light .bcfb{background:#fff;color:#14161a;border-color:#d6d9de} body.light .bcfn button,body.light .bcfa button{background:#f2f3f5;color:#14161a;border-color:#cfd3d8} body.light .bcfa .go{background:#b84d00;border-color:#b84d00;color:#fff}`; document.head.appendChild(st); }
+  const q=p.qty||1, cur=p.bent_qty||0, full=isBent(p);
+  let n=full?0:q;            // Mark bent -> starts at all of them; Change/undo on a bent part -> starts at 0 (flat)
+  const th=p.thumb_path&&urls[p.thumb_path];
+  const box=document.createElement("div"); box.className="bcf";
+  box.innerHTML=`<div class="bcfb" role="alertdialog" aria-label="Confirm bent">
+    <div class="t">${full?"Change bent status":"Confirm bent"} · ${esc(p.part_no)}</div>
+    <div class="s">${p.bends} bend${p.bends>1?"s":""} · qty ${q} · now: ${full?"bent":cur?`${cur} of ${q} bent`:"still flat"}</div>
+    ${th?`<img src="${th}" alt="">`:""}
+    ${q>1?`<div class="s" style="text-align:center;margin-top:8px">How many are bent?</div><div class="bcfn"><button type="button" data-m>−</button><output>${n} of ${q}</output><button type="button" data-p>+</button></div>`:""}
+    <div class="bcfa"><button type="button" class="go" data-ok></button>${q>1?`<button type="button" data-all>All ${q} bent</button>`:""}<button type="button" data-x>Cancel</button></div></div>`;
+  document.body.appendChild(box);
+  const ok=box.querySelector("[data-ok]"), out=box.querySelector("output");
+  const paint=()=>{ if(out) out.textContent=`${n} of ${q}`; ok.classList.toggle("flat",n===0);
+    ok.textContent=n===0?(cur||full?"Confirm: set back to STILL FLAT":"Nothing bent - pick how many"):q>1?`Confirm ${n} of ${q} bent`:"Confirm - it's bent"; ok.disabled=n===0&&!cur&&!full; };
+  paint();
+  const close=()=>{ box.remove(); document.removeEventListener("keydown",key); };
+  const key=e=>{ if(e.key==="Escape") close(); };
+  document.addEventListener("keydown",key);
+  box.onclick=e=>{ if(e.target===box) close(); };
+  box.querySelector("[data-x]").onclick=close;
+  const m=box.querySelector("[data-m]"), pl=box.querySelector("[data-p]"), all=box.querySelector("[data-all]");
+  if(m) m.onclick=()=>{ n=Math.max(0,n-1); paint(); }; if(pl) pl.onclick=()=>{ n=Math.min(q,n+1); paint(); }; if(all) all.onclick=()=>{ n=q; paint(); };
+  ok.onclick=async()=>{ const who=(window.ME&&ME.name)||"";
+    const patch=n>0?{bent_qty:n,bent_at:new Date().toISOString(),bent_by:who}:{bent_qty:null,bent_at:null,bent_by:null};
+    ok.disabled=true; ok.textContent="Saving…"; const r=await sb.from("gvc_job_parts").update(patch).eq("id",p.id);
+    if(r.error){ ok.disabled=false; paint(); alert("Couldn't save: "+r.error.message); return; }
+    Object.assign(p,patch); close(); after&&after(); };
 }
 const realAsm=a=>!!a&&!/^\s*[\d.\/]+\s*"?\s*(?:\(|ga\b|alum|steel|ss\b|qt|stain)/i.test(a);   // flat parts come in with the material as their "assembly"
 const asmName=a=>String(a).replace(/^\d{3,5}(?:_\d+)?[A-Z]{0,2}\s*-\s*/i,"").replace(/\s*\(\d+\)$/,"").replace(/\s*_\d+_*\s*Body\s*\d+$/i,"").replace(/\s+/g," ").trim().toUpperCase();
@@ -226,11 +270,7 @@ function draw(jobNo,jobName,allRows){
   const clr=$("#jpClr"); if(clr) clr.onclick=()=>{ flt="all"; mk=""; th=""; ordf=""; redraw(); };
   const jno=$("#jpNo"); if(jno) jno.onclick=()=>{ ordf="no"; redraw(); };
   const jtb=$("#jpTb"); if(jtb) jtb.onclick=()=>{ flt="tobend"; redraw(); };
-  D.querySelectorAll("[data-bend]").forEach(b=>b.onclick=async e=>{ e.stopPropagation(); const p=allRows.find(x=>x.id===b.dataset.bend); if(!p) return;
-    const done=!isBent(p); const who=(window.ME&&ME.name)||"";
-    const patch=done?{bent_qty:p.qty||1,bent_at:new Date().toISOString(),bent_by:who}:{bent_qty:null,bent_at:null,bent_by:null};
-    b.disabled=true; const r=await sb.from("gvc_job_parts").update(patch).eq("id",p.id); b.disabled=false;
-    if(r.error){ alert("Couldn't save: "+r.error.message); return; } Object.assign(p,patch); redraw(); });
+  D.querySelectorAll("[data-bend]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); const p=allRows.find(x=>x.id===b.dataset.bend); if(p) bendConfirm(p,redraw); });
   $("#jpG").onchange=e=>{ grouped=e.target.value; openG.clear(); try{localStorage.setItem("gvc_jp_group2",grouped)}catch(x){} redraw(); };
   D.querySelectorAll(".jpmm button").forEach(b=>b.addEventListener("click",()=>{ const d=b.closest("details"); if(d) d.open=false; }));
   D.querySelectorAll("[data-jx]").forEach(b=>b.onclick=()=>{ if(openG.size) openG.clear(); else groups(list,rows).forEach(g=>openG.add(g.k)); redraw(); });
