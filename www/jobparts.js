@@ -56,7 +56,9 @@ async function load(jobNo,force){
   if(!force&&cache[jobNo]) return cache[jobNo];
   if(typeof sb==="undefined") return [];
   const r=await sb.from("gvc_job_parts").select("*").eq("job_no",jobNo).order("assembly").order("part_no");
-  cache[jobNo]=r.data||[]; return cache[jobNo];
+  const rows=r.data||[];
+  try{ const v=await sb.from("gvc_part_revs").select("part_no,rev,at,what,source,status").eq("job_no",jobNo).order("rev",{ascending:false}); const by={}; (v.data||[]).forEach(x=>{ (by[x.part_no]=by[x.part_no]||[]).push(x); }); rows.forEach(p=>{ p.revs=by[p.part_no]||[]; }); }catch(e){}
+  cache[jobNo]=rows; return cache[jobNo];
 }
 async function sign(paths){
   const need=[...new Set(paths.filter(p=>p&&!urls[p]))]; if(!need.length) return;
@@ -113,8 +115,8 @@ function backOut(jobNo){
 function partRow(p){
   return `<div class="pt" data-id="${p.id}">
       <div class="th" data-jv="${p.id}">${p.thumb_path&&urls[p.thumb_path]?`<img src="${urls[p.thumb_path]}" alt="" loading="lazy">`:(p.not_ordered?"not ordered":p.bends>0?"drawing":"flat part")}</div>
-      <div><div class="nm">${esc(p.part_no)}${p.name&&p.name!==p.part_no?` <span style="font-weight:400;color:var(--muted)">· ${esc(p.name)}</span>`:""}</div>
-        <div class="mt">${[grouped==="mat"&&realAsm(p.assembly)?p.assembly:"",matText(p),p.flat_w?`flat ${n3(p.flat_w)} × ${n3(p.flat_h)}`:"",p.not_ordered?"":p.bends>0?`${p.bends} bend${p.bends>1?"s":""}`:"flat",p.qty?`qty ${p.qty}`:"",p.not_ordered?`<b class="jpno">NOT ORDERED</b>`:p.order_ref?`ordered on ${esc(p.order_ref)}`:""].filter(Boolean).join(" · ")}${p.notes?`<div>${esc(p.notes)}</div>`:""}</div>
+      <div><div class="nm">${esc(p.part_no)}${p.rev?` <span class="jprev">R${p.rev}</span>`:""}${(p.revs||[]).some(v=>v.status==="pending")?` <b class="jpno">NEW REV WAITING</b>`:""}${p.name&&p.name!==p.part_no?` <span style="font-weight:400;color:var(--muted)">· ${esc(p.name)}</span>`:""}</div>
+        <div class="mt">${[grouped==="mat"&&realAsm(p.assembly)?p.assembly:"",matText(p),p.flat_w?`flat ${n3(p.flat_w)} × ${n3(p.flat_h)}`:"",p.not_ordered?"":p.bends>0?`${p.bends} bend${p.bends>1?"s":""}`:"flat",p.qty?`qty ${p.qty}`:"",p.not_ordered?`<b class="jpno">NOT ORDERED</b>`:p.order_ref?`ordered on ${esc(p.order_ref)}`:""].filter(Boolean).join(" · ")}${p.notes?`<div>${esc(p.notes)}</div>`:""}${(p.revs||[]).length?`<details class="jprevs"><summary>Revisions (${p.revs.length})</summary>${p.revs.map(v=>`<div>R${v.rev} · ${esc(String(v.at).slice(0,10))} · ${esc(v.what)}${v.source?` <span style="color:var(--muted)">(${esc(v.source)})</span>`:""}${v.status==="pending"?" · <b>waiting for Kyle</b>":""}</div>`).join("")}</details>`:""}</div>
         <div class="bt">${p.pdf_path?`<button class="btn sm" type="button" data-jv="${p.id}">Bend drawing</button><button class="btn sm" type="button" data-jo="${esc(p.pdf_path)}" data-jn="${esc(p.part_no)}.pdf">PDF</button>`:""}${p.dxf_path?`<button class="btn sm" type="button" data-jo="${esc(p.dxf_path)}" data-jn="${esc(p.part_no)}.dxf" data-dl="1">DXF</button>`:""}${p.model_path?`<button class="btn sm" type="button" data-j3="${p.id}">3D</button>`:""}</div></div>
     </div>`;
 }
