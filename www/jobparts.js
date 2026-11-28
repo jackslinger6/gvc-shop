@@ -112,12 +112,13 @@ function backOut(jobNo){
   const j=jobs.find(x=>jobNum(x.name)===jobNo)||archivedJobs.find(x=>jobNum(x.name)===jobNo); if(j) openJob(j.id); else closeDlg();
 }
 
+const isBent=p=>(p.bent_qty||0)>=(p.qty||1)&&p.bent_qty!=null;
 function partRow(p){
   return `<div class="pt" data-id="${p.id}">
       <div class="th" data-jv="${p.id}">${p.thumb_path&&urls[p.thumb_path]?`<img src="${urls[p.thumb_path]}" alt="" loading="lazy">`:(p.not_ordered?"not ordered":p.bends>0?"drawing":"flat part")}</div>
       <div><div class="nm">${esc(p.part_no)}${p.rev?` <span class="jprev">R${p.rev}</span>`:""}${(p.revs||[]).some(v=>v.status==="pending")?` <b class="jpno">NEW REV WAITING</b>`:""}${p.name&&p.name!==p.part_no?` <span style="font-weight:400;color:var(--muted)">· ${esc(p.name)}</span>`:""}</div>
-        <div class="mt">${[grouped==="mat"&&realAsm(p.assembly)?p.assembly:"",matText(p),p.flat_w?`flat ${n3(p.flat_w)} × ${n3(p.flat_h)}`:"",p.not_ordered?"":p.bends>0?`${p.bends} bend${p.bends>1?"s":""}`:"flat",p.qty?`qty ${p.qty}`:"",p.not_ordered?`<b class="jpno">NOT ORDERED</b>`:p.order_ref?`ordered on ${esc(p.order_ref)}`:""].filter(Boolean).join(" · ")}${p.notes?`<div>${esc(p.notes)}</div>`:""}${(p.revs||[]).length?`<details class="jprevs"><summary>Revisions (${p.revs.length})</summary>${p.revs.map(v=>`<div>R${v.rev} · ${esc(String(v.at).slice(0,10))} · ${esc(v.what)}${v.source?` <span style="color:var(--muted)">(${esc(v.source)})</span>`:""}${v.status==="pending"?" · <b>waiting for Kyle</b>":""}</div>`).join("")}</details>`:""}</div>
-        <div class="bt">${p.pdf_path?`<button class="btn sm" type="button" data-jv="${p.id}">Bend drawing</button><button class="btn sm" type="button" data-jo="${esc(p.pdf_path)}" data-jn="${esc(p.part_no)}.pdf">PDF</button>`:""}${p.dxf_path?`<button class="btn sm" type="button" data-jo="${esc(p.dxf_path)}" data-jn="${esc(p.part_no)}.dxf" data-dl="1">DXF</button>`:""}${p.model_path?`<button class="btn sm" type="button" data-j3="${p.id}">3D</button>`:""}<button class="btn sm jpot" type="button" data-ot="${esc(p.part_no)}" hidden>Show on truck</button></div></div>
+        <div class="mt">${[grouped==="mat"&&realAsm(p.assembly)?p.assembly:"",matText(p),p.flat_w?`flat ${n3(p.flat_w)} × ${n3(p.flat_h)}`:"",p.not_ordered?"":p.bends>0?`${p.bends} bend${p.bends>1?"s":""}`:"flat",p.qty?`qty ${p.qty}`:"",p.not_ordered?`<b class="jpno">NOT ORDERED</b>`:p.order_ref?`ordered on ${esc(p.order_ref)}`:"",p.bends>0&&!p.not_ordered?(isBent(p)?`<b class="jpok">BENT</b>${p.bent_by?` <span style="color:var(--muted)">(${esc(p.bent_by)}${p.bent_at&&!/before/i.test(p.bent_by)?" "+esc(String(p.bent_at).slice(5,10)):""})</span>`:""}`:`<b class="jpno">STILL FLAT</b>`):""].filter(Boolean).join(" · ")}${p.notes?`<div>${esc(p.notes)}</div>`:""}${(p.revs||[]).length?`<details class="jprevs"><summary>Revisions (${p.revs.length})</summary>${p.revs.map(v=>`<div>R${v.rev} · ${esc(String(v.at).slice(0,10))} · ${esc(v.what)}${v.source?` <span style="color:var(--muted)">(${esc(v.source)})</span>`:""}${v.status==="pending"?" · <b>waiting for Kyle</b>":""}</div>`).join("")}</details>`:""}</div>
+        <div class="bt">${p.bends>0&&!p.not_ordered?`<button class="btn sm${isBent(p)?"":" primary"}" type="button" data-bend="${p.id}">${isBent(p)?"Undo bent":"Mark bent"}</button>`:""}${p.pdf_path?`<button class="btn sm" type="button" data-jv="${p.id}">Bend drawing</button><button class="btn sm" type="button" data-jo="${esc(p.pdf_path)}" data-jn="${esc(p.part_no)}.pdf">PDF</button>`:""}${p.dxf_path?`<button class="btn sm" type="button" data-jo="${esc(p.dxf_path)}" data-jn="${esc(p.part_no)}.dxf" data-dl="1">DXF</button>`:""}${p.model_path?`<button class="btn sm" type="button" data-j3="${p.id}">3D</button>`:""}<button class="btn sm jpot" type="button" data-ot="${esc(p.part_no)}" hidden>Show on truck</button></div></div>
     </div>`;
 }
 const realAsm=a=>!!a&&!/^\s*[\d.\/]+\s*"?\s*(?:\(|ga\b|alum|steel|ss\b|qt|stain)/i.test(a);   // flat parts come in with the material as their "assembly"
@@ -162,6 +163,7 @@ function draw(jobNo,jobName,allRows){
   const pass=(p,f)=>{ f=f||{flt,mk,th,ordf};
     if(f.ordf==="yes"&&p.not_ordered) return false; if(f.ordf==="no"&&!p.not_ordered) return false;
     if(f.flt==="bent"&&!(p.bends>0)) return false; if(f.flt==="flat"&&p.bends>0) return false;
+    if(f.flt==="tobend"&&!(p.bends>0&&!p.not_ordered&&!isBent(p))) return false; if(f.flt==="done"&&!(p.bends>0&&isBent(p))) return false;
     if(f.mk&&matKind(p.material)!==f.mk) return false; if(f.th&&thick(+p.thickness,p.material)!==f.th) return false;
     return true; };
   const list=rows.filter(p=>{ if(!pass(p)) return false;
@@ -169,6 +171,7 @@ function draw(jobNo,jobName,allRows){
     return words.every(w=>hay.includes(w)); });
   const bent=rows.filter(p=>p.bends>0).length;
   const nF=(mk?1:0)+(th?1:0)+(flt!=="all"?1:0)+(ordf?1:0); const nNo=rows.filter(p=>p.not_ordered).length;
+  const nTb=rows.filter(p=>p.bends>0&&!p.not_ordered&&!isBent(p)).length;
   const narrowed=!!(words.length||nF);   // searching or filtering opens every group that still has a match
   let body="";
   if(!list.length) body=`<div class="empty" style="text-align:left">${rows.length?"Nothing matches.":"No parts loaded for this job yet. Use More → Import ZIP with a package from the bend-drawing generator."}</div>`;
@@ -178,10 +181,10 @@ function draw(jobNo,jobName,allRows){
     return `<div class="grp ${open?"open":""}"><button class="gh" type="button" data-g="${esc(g.k)}" aria-expanded="${open}"><span class="ar">▶</span><span class="gt">${th0?`<img src="${urls[th0.thumb_path]}" alt="" loading="lazy">`:""}</span>
       <span><div class="gn">${esc(g.name)}</div><div class="gs">${g.parts.length} part${g.parts.length>1?"s":""}${pcs?` · ${pcs} pcs`:""} · ${gb?`${gb} with bends`:"all flat parts"}</div></span><span class="gc">${g.parts.length}</span></button>
       <div class="gb">${open?g.parts.map(partRow).join(""):""}</div></div>`; }).join("");
-  const fsum=[ordf==="no"?"Not ordered yet":ordf==="yes"?"Ordered":"",mk,th,flt==="bent"?"Needs bending":flt==="flat"?"Flat":""].filter(Boolean);
+  const fsum=[ordf==="no"?"Not ordered yet":ordf==="yes"?"Ordered":"",mk,th,flt==="bent"?"Has bends":flt==="flat"?"Flat parts":flt==="tobend"?"Still to bend":flt==="done"?"Bent":""].filter(Boolean);
   D.innerHTML=`<div class="jp">
     <div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">${esc(jobNo)} · Parts & drawings</h3><button class="btn ghost" type="button" id="jpBack">${origin?"Close":"Back to job"}</button></div>
-    <div class="sum">${station==="saw"?`${rows.length} saw cuts · ${rows.reduce((a,p)=>a+(p.qty||0),0)} pcs${nNo?` · ${nNo} not ordered yet`:""} <button class="btn sm" type="button" id="jpSawMaster" style="margin-left:6px">Master cut list</button>`:""}${station==="saw"?"":`${rows.length-nNo} parts · ${bent} with bends · ${rows.length-nNo-bent} flat parts${rows.length?` · ${rows.filter(p=>!p.not_ordered).reduce((a,p)=>a+(p.qty||0),0)} pcs`:""}${nNo?` · <button type="button" class="linkb" id="jpNo">${nNo} from the model not ordered yet</button>`:""}`}</div>
+    <div class="sum">${station==="saw"?`${rows.length} saw cuts · ${rows.reduce((a,p)=>a+(p.qty||0),0)} pcs${nNo?` · ${nNo} not ordered yet`:""} <button class="btn sm" type="button" id="jpSawMaster" style="margin-left:6px">Master cut list</button>`:""}${station==="saw"?"":`${rows.length-nNo} parts · ${bent} with bends · ${rows.length-nNo-bent} flat parts${rows.length?` · ${rows.filter(p=>!p.not_ordered).reduce((a,p)=>a+(p.qty||0),0)} pcs`:""}${nTb?` · <button type="button" class="linkb" id="jpTb">${nTb} still to bend</button>`:""}${nNo?` · <button type="button" class="linkb" id="jpNo">${nNo} from the model not ordered yet</button>`:""}`}</div>
     ${nSaw?`<div class="jptabs"><button type="button" class="btn sm${station==="laser"?" primary":""}" data-st="laser">Laser &amp; bend</button><button type="button" class="btn sm${station==="saw"?" primary":""}" data-st="saw">Saw cut &amp; prep (${nSaw})</button></div>`:""}
     <div class="jpbar"><input id="jpQ" type="search" placeholder="Search part number, name, assembly, material…" value="${esc(q)}">
       <button class="btn sm${nF?" primary":""}" type="button" id="jpF" aria-haspopup="dialog">Filter${nF?` · ${nF}`:""}</button>
@@ -205,7 +208,7 @@ function draw(jobNo,jobName,allRows){
         <div class="jpfh">Material</div><div class="chips">${chip("mk","","Any")}${kinds.sort().map(k=>chip("mk",k,k)).join("")}</div>
         <div class="jpfh">Thickness</div>${f.mk?`<div class="chips">${chip("th","","Any")}${ths.map(t=>chip("th",t,t)).join("")}</div>`:`<div class="tnote">Pick a material first.</div>`}
         ${nNo?`<div class="jpfh">Ordering</div><div class="chips">${chip("ordf","","All")}${chip("ordf","yes","Ordered")}${chip("ordf","no","Not ordered yet")}</div>`:""}
-        <div class="jpfh">Bending</div><div class="chips">${chip("flt","all","All")}${chip("flt","bent","Needs bending")}${chip("flt","flat","Flat")}</div>
+        <div class="jpfh">Bending</div><div class="chips">${chip("flt","all","All")}${chip("flt","tobend","Still to bend")}${chip("flt","done","Bent")}${chip("flt","bent","Has bends")}${chip("flt","flat","Flat parts")}</div>
         <div class="row" style="justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn" type="button" id="jpfClr">Clear</button><button class="btn primary" type="button" id="jpfGo" style="min-height:44px">Show ${n} part${n===1?"":"s"}</button></div></div>`;
       if(!ov.classList.contains("on")) requestAnimationFrame(()=>ov.classList.add("on"));
       ov.querySelector(".shsheet").style.transform="none";
@@ -222,6 +225,12 @@ function draw(jobNo,jobName,allRows){
   D.querySelectorAll("[data-st]").forEach(b=>b.onclick=()=>{ station=b.dataset.st; flt="all"; openG.clear(); redraw(); });
   const clr=$("#jpClr"); if(clr) clr.onclick=()=>{ flt="all"; mk=""; th=""; ordf=""; redraw(); };
   const jno=$("#jpNo"); if(jno) jno.onclick=()=>{ ordf="no"; redraw(); };
+  const jtb=$("#jpTb"); if(jtb) jtb.onclick=()=>{ flt="tobend"; redraw(); };
+  D.querySelectorAll("[data-bend]").forEach(b=>b.onclick=async e=>{ e.stopPropagation(); const p=allRows.find(x=>x.id===b.dataset.bend); if(!p) return;
+    const done=!isBent(p); const who=(window.ME&&ME.name)||"";
+    const patch=done?{bent_qty:p.qty||1,bent_at:new Date().toISOString(),bent_by:who}:{bent_qty:null,bent_at:null,bent_by:null};
+    b.disabled=true; const r=await sb.from("gvc_job_parts").update(patch).eq("id",p.id); b.disabled=false;
+    if(r.error){ alert("Couldn't save: "+r.error.message); return; } Object.assign(p,patch); redraw(); });
   $("#jpG").onchange=e=>{ grouped=e.target.value; openG.clear(); try{localStorage.setItem("gvc_jp_group2",grouped)}catch(x){} redraw(); };
   D.querySelectorAll(".jpmm button").forEach(b=>b.addEventListener("click",()=>{ const d=b.closest("details"); if(d) d.open=false; }));
   D.querySelectorAll("[data-jx]").forEach(b=>b.onclick=()=>{ if(openG.size) openG.clear(); else groups(list,rows).forEach(g=>openG.add(g.k)); redraw(); });
