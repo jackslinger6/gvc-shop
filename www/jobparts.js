@@ -50,7 +50,7 @@ document.head.appendChild(css);
 
 const cache={};          // job_no -> rows
 const urls={};           // storage path -> signed url
-let q="", flt="all", mk="", th="", ordf="", grouped="asm", openG=new Set(), origin=null, scrollTo=null;   // stage 8: material kind + thickness filters, Assembly by default
+let q="", flt="all", mk="", th="", ordf="", station="laser", grouped="asm", openG=new Set(), origin=null, scrollTo=null;   // stage 8: material kind + thickness filters, Assembly by default
 
 async function load(jobNo,force){
   if(!force&&cache[jobNo]) return cache[jobNo];
@@ -140,7 +140,20 @@ function groups(list,all){
   const by={}; list.forEach(p=>{ let k=key(p); if(grouped!=="asm"&&size[k]<2) k="￿OTHER"; (by[k]=by[k]||[]).push(p); });
   return Object.keys(by).sort(natural).map(k=>({k,name:k==="￿OTHER"?"OTHER PARTS":k==="￿NONE"?"NOT IN AN ASSEMBLY":(GNAME[k]||k),parts:by[k].sort((x,y)=>natural(x.part_no,y.part_no))}));
 }
-function draw(jobNo,jobName,rows){
+const frac16=x=>{ x=+x; let w=Math.floor(x+1e-9), f=Math.round((x-w)*16); if(f===16){ w++; f=0; } if(!f) return w+'"'; let n=f,d=16; while(n%2===0){ n/=2; d/=2; } return (w?w+"-":"")+n+"/"+d+'"'; };
+/* Saw cut & prep station: structural parts (process='saw') grouped by stock profile, longest first (Kyle Nov 28) */
+function sawBody(list){
+  const by={}; list.forEach(p=>{ const k=(p.profile||p.name||"?")+(/^alum/i.test(p.material||"")?" · aluminum":""); (by[k]=by[k]||[]).push(p); });
+  return Object.keys(by).sort(natural).map(k=>{ const L=by[k].sort((a,b)=>(+b.cut_len||0)-(+a.cut_len||0)); const tot=L.reduce((a,p)=>a+(+p.cut_len||0)*(p.qty||1),0), pcs=L.reduce((a,p)=>a+(p.qty||0),0);
+    const open=true;
+    return `<div class="grp open"><div class="gh" style="cursor:default"><span class="ar"></span><span><div class="gn">${esc(k)}</div><div class="gs">${L.length} cut${L.length>1?"s":""} · ${pcs} pcs · ${(tot/12).toFixed(1)} ft total</div></span><span class="gc">${pcs}</span></div>
+      <div class="gb">${L.map(p=>`<div class="pt sawpt" data-id="${p.id}"><div class="sawlen">${frac16(p.cut_len)}<small>x ${p.qty||1}</small></div>
+        <div><div class="nm">${esc(p.part_no)} <span style="font-weight:400;color:var(--muted)">· ${esc(p.assembly||"")}</span></div>
+        <div class="mt">${[p.end_cuts&&p.end_cuts!=="square"?"Ends: "+esc(p.end_cuts):"Square ends",p.holes?"Drill: "+esc(p.holes):"",p.not_ordered?`<b class="jpno">NOT ORDERED</b>`:p.order_ref?`stock on ${esc(p.order_ref)}`:"",/CHECK/.test(p.notes||"")?`<b class="jpno">CHECK size</b>`:""].filter(Boolean).join(" · ")}</div></div></div>`).join("")}</div></div>`; }).join("");
+}
+function draw(jobNo,jobName,allRows){
+  const nSaw=allRows.filter(p=>p.process==="saw").length; if(!nSaw) station="laser";
+  const rows=allRows.filter(p=>(p.process||"laser")===station);
   const D=$("#dlg"); const words=q.toLowerCase().split(/\s+/).filter(Boolean);
   const kinds=[...new Set(rows.map(p=>matKind(p.material)).filter(Boolean))];
   if(mk&&!kinds.includes(mk)){ mk=""; th=""; }
@@ -157,6 +170,7 @@ function draw(jobNo,jobName,rows){
   const narrowed=!!(words.length||nF);   // searching or filtering opens every group that still has a match
   let body="";
   if(!list.length) body=`<div class="empty" style="text-align:left">${rows.length?"Nothing matches.":"No parts loaded for this job yet. Use More → Import ZIP with a package from the bend-drawing generator."}</div>`;
+  else if(station==="saw") body=sawBody(list);
   else body=groups(list,rows).map(g=>{ const open=narrowed||openG.has(g.k); const pcs=g.parts.reduce((a,p)=>a+(p.qty||0),0), gb=g.parts.filter(p=>p.bends>0).length;
     const th0=g.parts.find(p=>p.thumb_path&&urls[p.thumb_path]);
     return `<div class="grp ${open?"open":""}"><button class="gh" type="button" data-g="${esc(g.k)}" aria-expanded="${open}"><span class="ar">▶</span><span class="gt">${th0?`<img src="${urls[th0.thumb_path]}" alt="" loading="lazy">`:""}</span>
@@ -166,6 +180,7 @@ function draw(jobNo,jobName,rows){
   D.innerHTML=`<div class="jp">
     <div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">${esc(jobNo)} · Parts & drawings</h3><button class="btn ghost" type="button" id="jpBack">${origin?"Close":"Back to job"}</button></div>
     <div class="sum">${rows.length-nNo} parts · ${bent} with bends · ${rows.length-nNo-bent} flat parts${rows.length?` · ${rows.filter(p=>!p.not_ordered).reduce((a,p)=>a+(p.qty||0),0)} pcs`:""}${nNo?` · <button type="button" class="linkb" id="jpNo">${nNo} from the model not ordered yet</button>`:""}</div>
+    ${nSaw?`<div class="jptabs"><button type="button" class="btn sm${station==="laser"?" primary":""}" data-st="laser">Laser &amp; bend</button><button type="button" class="btn sm${station==="saw"?" primary":""}" data-st="saw">Saw cut &amp; prep (${nSaw})</button></div>`:""}
     <div class="jpbar"><input id="jpQ" type="search" placeholder="Search part number, name, assembly, material…" value="${esc(q)}">
       <button class="btn sm${nF?" primary":""}" type="button" id="jpF" aria-haspopup="dialog">Filter${nF?` · ${nF}`:""}</button>
       <label class="jpgb">Group by<select id="jpG">${[["asm","Assembly"],["mat","Material"],["name","Name"]].map(([k,t])=>`<option value="${k}" ${grouped===k?"selected":""}>${t}</option>`).join("")}</select></label>
@@ -198,10 +213,11 @@ function draw(jobNo,jobName,rows){
       ov.querySelector("#jpfGo").onclick=()=>{ flt=f.flt; mk=f.mk; th=f.th; ordf=f.ordf; close(); redraw(); }; };
     ov.onclick=e=>{ if(e.target===ov) close(); };
     paint(); };
-  const redraw=()=>{ const y=D.scrollTop; draw(jobNo,jobName,rows); D.scrollTop=y; };
+  const redraw=()=>{ const y=D.scrollTop; draw(jobNo,jobName,allRows); D.scrollTop=y; };
   $("#jpBack").onclick=()=>backOut(jobNo);
-  const qi=$("#jpQ"); qi.oninput=()=>{ q=qi.value; const pos=qi.selectionStart; draw(jobNo,jobName,rows); const n=$("#jpQ"); n.focus(); n.setSelectionRange(pos,pos); };
+  const qi=$("#jpQ"); qi.oninput=()=>{ q=qi.value; const pos=qi.selectionStart; draw(jobNo,jobName,allRows); const n=$("#jpQ"); n.focus(); n.setSelectionRange(pos,pos); };
   $("#jpF").onclick=filterSheet;
+  D.querySelectorAll("[data-st]").forEach(b=>b.onclick=()=>{ station=b.dataset.st; flt="all"; openG.clear(); redraw(); });
   const clr=$("#jpClr"); if(clr) clr.onclick=()=>{ flt="all"; mk=""; th=""; ordf=""; redraw(); };
   const jno=$("#jpNo"); if(jno) jno.onclick=()=>{ ordf="no"; redraw(); };
   $("#jpG").onchange=e=>{ grouped=e.target.value; openG.clear(); try{localStorage.setItem("gvc_jp_group2",grouped)}catch(x){} redraw(); };
