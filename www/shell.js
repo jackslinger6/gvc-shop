@@ -345,8 +345,8 @@ async function j0log(id,text){ const j0=jobs.find(x=>x.id===id); if(!j0) return;
 let nuIdx=0;
 function drawRailCrew(){
   const R=$("#railCrew"); if(!R) return;
-  const COL={Kyle:"#2f8ff0",Colton:"#3ad06b",Aaron:"#c9a46a",Cooper:"#e04fa0",Robin:"#9b7bff"};
-  const names=[...(typeof CREW!=="undefined"?CREW:["Kyle","Colton","Aaron","Cooper"]),"Robin"];
+  const COL={Kyle:"#2f8ff0",Colton:"#3ad06b",Aaron:"#c9a46a",Cooper:"#e04fa0",Mike:"#e0682f",Rex:"#5fb8a8",Robin:"#9b7bff"};
+  const names=[...(typeof CREW!=="undefined"?CREW:["Kyle","Colton","Mike","Aaron","Cooper","Rex"]),"Robin"];
   let plan={}; try{ const {M}=window.gvcPlan.mc(); const d=window.gvcPlan.iso(new Date());
     names.forEach(p=>{ const ks=(M.S[p]||{})[d]||[]; plan[p]={n:ks.length,done:ks.filter(k=>M.T[k]&&M.T[k].done).length}; }); }catch(e){}
   const html=`<div class="rh">CREW</div>`+names.map(p=>{ const t=plan[p]; return `<button class="p" type="button" data-cw="${p}" title="${p}${t&&t.n?` - ${t.done} of ${t.n} tasks today`:""}"><span class="av" style="background:${COL[p]||"#9aa1aa"}">${p[0]}</span><span class="n">${p}</span>${t&&t.n?`<div class="bar"><i style="width:${Math.round(t.done/t.n*100)}%"></i></div><span class="s">${t.done}/${t.n} tasks</span>`:""}</button>`; }).join("");
@@ -355,7 +355,7 @@ function drawRailCrew(){
 }
 /* Next up cards - Kyle's Home, Robin's Home and anyone else's use the same swipe cards (Kyle, Nov 8) */
 /* button labels on the cards come in CAPS from several screens; show them in sentence case (stage 6 readability) */
-const NAMES=["Robin","Randy","Russel","Colton","Aaron","Cooper","Kyle","Claude","Grandview","Jessie","Jesse"];
+const NAMES=["Robin","Randy","Russel","Colton","Aaron","Cooper","Mike","Rex","Kyle","Claude","Grandview","Jessie","Jesse"];
 const sc=t=>{ t=String(t||""); if(t!==t.toUpperCase()) return t; let o=t.toLowerCase().replace(/^./,c=>c.toUpperCase());
   o=o.replace(/\b(rfq|po|ncr|inv|dxf|pdf)(s?)\b/gi,(m,a,b)=>a.toUpperCase()+b); NAMES.forEach(n=>{ o=o.replace(new RegExp("\\b"+n+"\\b","gi"),n); }); return o; };
 function nuHTML(items,empty){ if(nuIdx>=items.length) nuIdx=0;
@@ -385,7 +385,7 @@ function renderHome(){
     crew=CREW.map(p=>{ const ks=(M.S[p]||{})[d]||[]; const done=ks.filter(k=>M.T[k]&&M.T[k].done).length; return {p,n:ks.length,done}; }); }
   catch(e){ crew=CREW.map(p=>({p,n:0,done:0})); }
   const all=crew.reduce((a,c)=>a+c.n,0), dn=crew.reduce((a,c)=>a+c.done,0);
-  const COL={Kyle:"#2f8ff0",Colton:"#3ad06b",Aaron:"#c9a46a",Cooper:"#e04fa0"};
+  const COL={Kyle:"#2f8ff0",Colton:"#3ad06b",Aaron:"#c9a46a",Cooper:"#e04fa0",Mike:"#e0682f",Rex:"#5fb8a8"};
   const doneToday=(typeof autoDone!=="undefined"?autoDone:[]).filter(x=>x.applied_at&&new Date(x.applied_at).toDateString()===today.toDateString()).length;
   const quests=(typeof liveMine==="function"?liveMine():[]).slice(0,4);
   // every job still on the go (not Done, not archived, not the standing INV job), in board/stage order (Kyle, 2026-11-04)

@@ -331,9 +331,9 @@ window.partsHome=B=>{
     <div class="soon"><b>Hardware price comparison<i>COMING LATER</i></b>The same bolt at Fastenal, Resource and Gregg's side by side, with price history.</div>
     <div class="soon"><b>Time & payroll<i>COMING LATER</i></b>Everyone's punched hours by pay period (semi-monthly), approved and exported for QuickBooks.</div>`;
   hm.appendChild(sec);
-  const COL={Kyle:"#2f8ff0",Colton:"#3ad06b",Aaron:"#c9a46a",Cooper:"#e04fa0",Robin:"#9b7bff"};
+  const COL={Kyle:"#2f8ff0",Colton:"#3ad06b",Aaron:"#c9a46a",Cooper:"#e04fa0",Mike:"#e0682f",Rex:"#5fb8a8",Robin:"#9b7bff"};
   const crewSec=document.createElement("section"); crewSec.setAttribute("aria-label","The crew");
-  crewSec.innerHTML=`<h4><span>THE CREW</span><span>TAP TO MESSAGE</span></h4><div class="cw tmrow">${[...(typeof CREW!=="undefined"?CREW:["Kyle","Colton","Aaron","Cooper"]),"Robin"].map(p=>`<button class="p" type="button" data-cw="${E(p)}"><span class="av" style="background:${COL[p]||"#9aa1aa"}">${E(p[0])}</span><span class="n">${E(p)}</span></button>`).join("")}</div>`;
+  crewSec.innerHTML=`<h4><span>THE CREW</span><span>TAP TO MESSAGE</span></h4><div class="cw tmrow">${[...(typeof CREW!=="undefined"?CREW:["Kyle","Colton","Mike","Aaron","Cooper","Rex"]),"Robin"].map(p=>`<button class="p" type="button" data-cw="${E(p)}"><span class="av" style="background:${COL[p]||"#9aa1aa"}">${E(p[0])}</span><span class="n">${E(p)}</span></button>`).join("")}</div>`;
   hm.appendChild(crewSec);
   if(window.teamDecorate) window.teamDecorate();
   sec.querySelectorAll("[data-pt]").forEach(b=>b.onclick=()=>{ rqTab=b.dataset.pt; shellGo("requests"); });

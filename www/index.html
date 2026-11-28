@@ -506,7 +506,10 @@ const supExtraHTML=x=>{ const out=[]; const d=t=>t?new Date(t).toLocaleDateStrin
   if(recvNoList(x)){ const r=x.recvNoList; out.push(`<div class="sxq warn">Received without a checklist${r.by?" by "+esc(r.by):""}${r.at?" "+d(r.at):""} - quantities not verified.${r.what?" Arrived: "+esc(r.what):""}</div>`); }
   return out.join(""); };
 window.supExtraHTML=supExtraHTML;
-const CREW=["Kyle","Colton","Aaron","Cooper"];
+const CREW=["Kyle","Colton","Mike","Aaron","Cooper","Rex"];
+/* what each person is best at - shown under their name on the week plan, used when handing out work (Kyle, Nov 28) */
+const CREW_ROLE={Kyle:"Fabricator",Colton:"Fabricator",Mike:"Fabricator - winch tractors",Aaron:"Welder/fab · wiring, assembly, bending",Cooper:"Apprentice · saw, blending, easy welds",Rex:"Shop helper · blending, cleaning"};
+window.CREW_ROLE=CREW_ROLE;
 const AST={bend:{t:"Waiting on bending",c:"#e04fa0"},ready:{t:"Ready to start",c:"#2f8ff0"},prog:{t:"In progress",c:"#ff8a2a"},qc:{t:"Inspection",c:"#9b4dff"},done:{t:"Done",c:"#3ad06b"}};
 const FAB_STAGES=["bending","fab","paint","assembly"];
 const asmDone=j=>(j.assemblies||[]).filter(a=>a.status==="done").length;
