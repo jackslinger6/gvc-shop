@@ -148,7 +148,7 @@ function sawBody(list){
   const by={}; list.forEach(p=>{ const k=(p.profile||p.name||"?")+(/^alum/i.test(p.material||"")?" · aluminum":""); (by[k]=by[k]||[]).push(p); });
   return Object.keys(by).sort(natural).map(k=>{ const L=by[k].sort((a,b)=>(+b.cut_len||0)-(+a.cut_len||0)); const tot=L.reduce((a,p)=>a+(+p.cut_len||0)*(p.qty||1),0), pcs=L.reduce((a,p)=>a+(p.qty||0),0);
     const open=true;
-    return `<div class="grp open"><div class="gh" style="cursor:default"><span class="ar"></span><span><div class="gn">${esc(k)}</div><div class="gs">${L.length} cut${L.length>1?"s":""} · ${pcs} pcs · ${(tot/12).toFixed(1)} ft total</div></span><span class="gc">${pcs}</span></div>
+    return `<div class="grp open"><div class="gh" style="cursor:default;grid-template-columns:1fr auto"><span><div class="gn">${esc(k)}</div><div class="gs">${L.length} cut${L.length>1?"s":""} · ${pcs} pcs · ${(tot/12).toFixed(1)} ft total</div></span><span class="gc">${pcs}</span></div>
       <div class="gb">${L.map(p=>`<div class="pt sawpt" data-id="${p.id}"><div class="sawlen">${frac16(p.cut_len)}<small>x ${p.qty||1}</small></div>
         <div><div class="nm">${esc(p.part_no)} <span style="font-weight:400;color:var(--muted)">· ${esc(p.assembly||"")}</span></div>
         <div class="mt">${[p.end_cuts&&p.end_cuts!=="square"?"Ends: "+esc(p.end_cuts):"Square ends",p.holes?"Drill: "+esc(p.holes):"",p.not_ordered?`<b class="jpno">NOT ORDERED</b>`:p.order_ref?`stock on ${esc(p.order_ref)}`:"",/CHECK/.test(p.notes||"")?`<b class="jpno">CHECK size</b>`:""].filter(Boolean).join(" · ")}</div></div></div>`).join("")}</div></div>`; }).join("");
