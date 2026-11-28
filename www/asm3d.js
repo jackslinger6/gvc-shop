@@ -388,7 +388,7 @@ window.openAsm3D=async function(url,title,opts){
   const rim=new THREE.DirectionalLight(0xcfe0ff,0.65); rim.position.set(-0.8,-0.2,-0.6); cam.add(rim);
   const root=gltf.scene; scene.add(root); root.updateMatrixWorld(true);
   const meshes=[]; root.traverse(o=>{ if(o.isMesh){ o.userData=Object.assign({},o.parent&&o.parent.userData,o.userData); o.userData._i=meshes.length; meshes.push(o); } });
-  const items=meshes.map((m,i)=>({i,path:m.userData.path||m.name||("Part "+i),comp:m.userData.comp||m.name,body:m.userData.body,pn:m.userData.pn||null,mat:m.userData.mat}));
+  const items=meshes.map((m,i)=>({i,path:m.userData.path||m.name||("Part "+i),comp:m.userData.comp||m.name,body:m.userData.body,pn:Array.isArray(m.userData.pn)?m.userData.pn:(m.userData.pn?[m.userData.pn]:null),mat:m.userData.mat}));
   const bb3=meshes.map(m=>new THREE.Box3().setFromObject(m));
   const T=organize(buildTree(items),ms=>{ const b=new THREE.Box3(); ms.forEach(i=>b.union(bb3[i])); return b.isEmpty()?null:[b.min.x,b.min.y,b.min.z,b.max.x,b.max.y,b.max.z]; }), VIS=visModel(T);
   // materials: neutral metal (flat shading - the file has no normals) or one colour per top assembly
@@ -402,8 +402,10 @@ window.openAsm3D=async function(url,title,opts){
   const focMat=new THREE.MeshStandardMaterial({color:0xff8a2a,emissive:0x5a2500,emissiveIntensity:0.8,metalness:0.1,roughness:0.5,flatShading:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
   const ghostMat=new THREE.MeshStandardMaterial({color:0xb9c0c8,transparent:true,opacity:0.12,depthWrite:false,flatShading:true,side:THREE.DoubleSide});
   const FOC=new Set(); let focGhost=true;
-  if(opts.focus){ const P=new Set((opts.focus.pns||[]).filter(Boolean)), B=new Set((opts.focus.bodies||[]).map(x=>x[0]+"|"+x[1]));
-    meshes.forEach((m,i)=>{ const u=m.userData; if((u.pn&&P.has(u.pn))||B.has((u.path||"")+"|"+(u.body||""))) FOC.add(i); }); }
+  if(opts.focus){ const nk=x=>String(x||"").trim().toUpperCase().replace(/^\d{3,4}(?:_\d+)?[A-Z]{0,2}\s*[.\-]\s*/,"");   // 1086_7.RA.KENWORTH.1 = RA.KENWORTH.1
+    const P=new Set((opts.focus.pns||[]).filter(Boolean).map(nk)), B=new Set((opts.focus.bodies||[]).map(x=>x[0]+"|"+x[1]));
+    meshes.forEach((m,i)=>{ const u=m.userData; const pl=(Array.isArray(u.pn)?u.pn:[u.pn]).filter(Boolean).map(nk);   // pn can be one number or a list (1086 file)
+      if(pl.some(p=>P.has(p))||B.has((u.path||"")+"|"+(u.body||""))) FOC.add(i); }); }
   let colourBy=false, edgesOn=true;
   const baseMat=m=>colourBy?topMats.get(topOf(m.userData._i))||neutral:neutral;
   meshes.forEach(m=>{ m.material=baseMat(m); });
@@ -621,7 +623,7 @@ window.openAsm3D=async function(url,title,opts){
       if(!visibleMeshes().length){ foot.innerHTML=`<div class="a3warn">Nothing is showing - every part is hidden.</div><div class="a3acts"><button class="a3b pri" type="button" data-fa="showall">Show all</button></div>`;
         foot.querySelector('[data-fa="showall"]').onclick=()=>visDo("Showed all",()=>VIS.showAll(),true); } }
     else { const n=T.nodes.get(sel), cr=ancestors(T,sel), mi=n.meshes[0], u=mi!=null?meshes[mi].userData:{};
-      const isAsm=n.kind==="asm"||n.kind==="group"||(n.kind==="part"&&n.kids.length), pns=n.meshes.length===1?(u.pn||[]):[];
+      const isAsm=n.kind==="asm"||n.kind==="group"||(n.kind==="part"&&n.kids.length), pns=n.meshes.length===1?(Array.isArray(u.pn)?u.pn:(u.pn?[u.pn]:[])):[];
       const asmId=n.kind==="group"?null:realParent(sel);
       const drw=pns.length&&opts.drawingFor?pns.filter(pn=>opts.drawingFor(pn,true)):[];
       foot.innerHTML=`${segSel}

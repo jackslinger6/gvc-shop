@@ -102,7 +102,7 @@ function build(){
       sub:`Asked by ${r.who||"?"}${j?"":" · general supplies"}`,open:()=>window.reqGo&&reqGo(r.status==="review"?"review":r.status)}); });
   return {rows,prac,loaded:P.loaded};
 }
-const VIEWS=[["action","Needs action",r=>r.need],["req","Requests",r=>r.kind==="req"],["quotes","Quotes",r=>r.b==="quotes"],["order","On order",r=>r.b==="order"&&r.kind!=="req"],["recv","Receiving",r=>r.b==="recv"],["all","All open",()=>true]];
+const VIEWS=[["action","Needs action",r=>r.need],["req","Shop requests",r=>r.kind==="req"],["quotes","RFQs & quotes",r=>r.b==="quotes"],["order","On order",r=>r.b==="order"&&r.kind!=="req"],["recv","Receiving",r=>r.b==="recv"],["all","All open",()=>true]];
 const hay=r=>[r.no,r.title,r.vendor,r.kl,r.lab,...r.refs,...r.jobs.map(j=>j.name)].join(" ").toLowerCase();
 function rowHtml(r,i){
   const c=COL[r.b]||"#8e96a3";
