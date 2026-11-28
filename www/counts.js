@@ -121,7 +121,7 @@ const totals=()=>{ const L=live(); return {pcs:L.reduce((a,i)=>a+(i.qty||0),0), 
 async function jobParts(j){
   const no=window.jobNum?window.jobNum(j.name):"";
   if(!no) return [];
-  const r=await sb.from("gvc_job_parts").select("part_no,name,assembly,material,thickness,qty,thumb_path,source").eq("job_no",no).order("assembly").order("part_no");
+  const r=await sb.from("gvc_job_parts").select("part_no,name,assembly,material,thickness,qty,thumb_path,source").eq("job_no",no).eq("not_ordered",false).order("assembly").order("part_no");
   return (r.data||[]).map(p=>({k:"j:"+p.part_no, part_no:p.part_no, name:p.name&&p.name!==p.part_no?p.name:(p.assembly||""), mat:window.jpMatText?window.jpMatText(p):[p.thickness?n3(p.thickness)+'"':"",p.material].filter(Boolean).join(" "), qty:p.qty||1, got:0, thumb:p.thumb_path||"", src:"job", source:p.source||"No source", thick:p.thickness}));
 }
 /* Nov 19 review: RFQ-1004 ticked "1086WT" (a mis-read parts-list row whose part number is just the job number) and

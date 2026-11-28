@@ -566,3 +566,4 @@ body.ovwv #allJobs{margin-top:8px}
 #board.todo>.tbox.intake details.autobox>summary.tnote{display:flex!important;margin:0}
 #board.todo>.tbox.intake>.paste{flex:1 1 100%}
 #board.todo>.tbox.intake .autobox .tnote{display:block}
+.jpno{color:var(--warn,#b45309);font-weight:700;letter-spacing:.02em}
