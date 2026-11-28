@@ -459,6 +459,7 @@ const GVC=window.GVC={H:{},
   debug(){ return Object.fromEntries(Object.entries(this.H).map(([k,L])=>[k,L.map(h=>h.src+(h.core?" (core)":"")+(k==="back"?" @"+h.order:""))])); }};
 const BOARDS=[
  {k:"pipeline",t:"Pipeline",c:"var(--pipe)",stages:[
+   {k:"design",t:"With Jessie",c:"#6c727a"},   // still being designed - not released yet (Kyle, Nov 28)
    {k:"released",t:"Released to Me",c:"var(--pipe)"},
    {k:"drawings",t:"Check Drawings",c:"var(--blue)"},
    {k:"dxfs",t:"Make DXFs",c:"var(--cyan)"}]},
@@ -559,6 +560,8 @@ const stOf=j=>STAGES[SIDX[j.stage]??0];
 function flags(j){
   const out=[]; const s=j.stage; const a=(j.suppliers||[]).filter(ACTIVE);
   if(j.sample) out.push(`<span class="flag sample">Sample</span>`);
+  /* partly released (Kyle, Nov 28): some parts released and ordered, Jessie still revising the rest */
+  if(j.partial) out.push(`<span class="flag late" title="${esc(j.partial)}" style="background:rgba(245,176,65,.15);color:#f5b041;border-color:rgba(245,176,65,.5)">Partly released - ${esc(j.partial)}</span>`);
   if(s==="quote"){
     a.filter(x=>x.status==="quote").forEach(x=>out.push(`<span class="flag you">${esc(first(x.name))} quote waiting on you</span>`));
     a.filter(x=>x.status==="sent"&&days(askedAt(x))>=2).forEach(x=>out.push(`<span class="flag late">${esc(first(x.name))}: no reply ${days(askedAt(x))}d</span>`));
@@ -646,7 +649,7 @@ function cardTitle(j){
    The stage-by-stage grid opens per job with "Stages". Real counts only. (Also drawn on Home.) */
 let ajF="active"; const ajOpen=new Set();
 const finAt=j=>j.doneAt||j.archivedAt||([...(j.log||[])].reverse().find(l=>/\bDone\b|Archived/.test(l.text||""))||{}).at||null;
-const STG_SHORT=t=>t.replace(" - To Count","").replace("Ready to Pick Up","Pick up").replace("Preparing Order","Preparing").replace("Quote Requested","Quote").replace("In Production","In prod.").replace("Released to Me","Released").replace("Check Drawings","Drawings").replace("Assembly / Install","Assembly");
+const STG_SHORT=t=>t.replace(" - To Count","").replace("Ready to Pick Up","Pick up").replace("Preparing Order","Preparing").replace("Quote Requested","Quote").replace("In Production","In prod.").replace("Released to Me","Released").replace("With Jessie","Jessie").replace("Check Drawings","Drawings").replace("Assembly / Install","Assembly");
 function ajGrid(j){
   const i=SIDX[j.stage]??0, also=alsoIn(j).map(k=>SIDX[k]);
   return `<div class="trk jlgrid"><div class="cells lbl" style="--n:${STAGES.length}">${STAGES.map(s=>`<div title="${s.bt}: ${s.t}">${STG_SHORT(s.t)}</div>`).join("")}</div>
@@ -690,7 +693,7 @@ function ajRow(j){
 const PLAN_ST=["Upcoming","Waiting on release","Released to me","Getting quotes","Ready to start"];
 const lifeOf=j=>j.archived||j.stage==="done"?"done":ONGOING(j)?"shop":j.life==="active"||j.life==="planned"?j.life
   :stOf(j).board==="build"?"active":"planned";   // stage 8 review: started tasks (drawings, quoting, early purchasing) don't make a job Active - only the Shop floor or Kyle's choice
-const planStatus=j=>j.planStatus||(j.stage==="released"?"Upcoming":j.stage==="drawings"?"Checking drawings":j.stage==="dxfs"?"Making DXFs":stOf(j).board==="ordering"?"Getting quotes / ordering":"Upcoming");
+const planStatus=j=>j.planStatus||(j.stage==="design"?"With Jessie - not released":j.stage==="released"?"Upcoming":j.stage==="drawings"?"Checking drawings":j.stage==="dxfs"?"Making DXFs":stOf(j).board==="ordering"?"Getting quotes / ordering":"Upcoming");
 window.lifeOf=lifeOf; window.planStatus=planStatus;
 /* the job card says whether a job is Planned or Active; Kyle switches it (stage 8) */
 function lifeRow(j){
