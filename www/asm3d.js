@@ -284,6 +284,13 @@ css.textContent=`
 #v3d.a3v .a3crumb{display:flex;flex-wrap:wrap;gap:2px;align-items:center;font-size:13px;color:var(--a3mut)}
 #v3d.a3v .a3crumb button{background:none;border:0;color:#9cc8ff;font:500 13px var(--font-ui,Inter,sans-serif);padding:4px 2px;cursor:pointer;min-height:32px;text-decoration:underline}
 #v3d.a3v .a3acts{display:flex;flex-wrap:wrap;gap:6px}
+#v3d.a3v .a3head{display:flex;gap:8px;align-items:flex-start}
+#v3d.a3v .a3info{font-size:12.5px;color:var(--a3text);opacity:.85;margin-top:2px}
+#v3d.a3v .a3x{min-height:36px!important;padding:0 10px}
+#v3d.a3v .a3b.pri{background:#d9772b;border-color:#d9772b;color:#111}
+#v3d.a3v .a3more>div{display:flex;flex-direction:column;gap:8px;margin-top:8px}#v3d.a3v details.a3more div{word-break:normal}
+@media (max-width:760px){ #v3d.a3v .a3foot{max-height:34vh;padding:8px 10px;gap:6px} #v3d.a3v .a3acts .a3b{min-height:38px;padding:0 10px;font-size:12.5px} #v3d.a3v .a3name{font-size:15px} }
+#v3d.a3v .a3pdf{overflow:auto;flex:1;background:#fff;border-radius:8px}#v3d.a3v .a3pdf canvas{display:block;width:100%;margin-bottom:6px}
 #v3d.a3v .a3acts .a3b{min-height:40px;font-size:13px}
 #v3d.a3v .a3res{font:700 18px var(--font-ui,Inter,sans-serif)}
 #v3d.a3v .a3res small{display:block;font:500 13px var(--font-ui,Inter,sans-serif);color:var(--a3mut);margin-top:2px}
@@ -626,21 +633,30 @@ window.openAsm3D=async function(url,title,opts){
       const isAsm=n.kind==="asm"||n.kind==="group"||(n.kind==="part"&&n.kids.length), pns=n.meshes.length===1?(Array.isArray(u.pn)?u.pn:(u.pn?[u.pn]:[])):[];
       const asmId=n.kind==="group"?null:realParent(sel);
       const drw=pns.length&&opts.drawingFor?pns.filter(pn=>opts.drawingFor(pn,true)):[];
-      foot.innerHTML=`${segSel}
-        <div><div class="a3lab">${n.kind==="group"?"Group (in the app only)":n.kind==="asm"?"Assembly":n.kind==="body"?"Part (body)":"Part"}${isAsm?` · ${n.meshes.length} parts`:""}</div>
-          <div class="a3name" id="a3selname">${E(n.name)}</div>
-          ${cr.length?`<nav class="a3crumb" aria-label="Assembly levels">${cr.map((a,k)=>`${k?"<span aria-hidden=true>›</span>":""}<button type="button" data-lvl="${E(a)}" title="Select this whole assembly">${E(T.nodes.get(a).name)}</button>`).join("")}</nav>`:""}</div>
+      const info=pns.length&&opts.partInfo?pns.map(pn=>opts.partInfo(pn)).filter(Boolean):[];
+      foot.innerHTML=`
+        <div class="a3head"><div style="min-width:0;flex:1"><div class="a3lab">${n.kind==="group"?"Group":n.kind==="asm"?"Assembly":"Part"}${isAsm?` · ${n.meshes.length} parts`:""}${pns.length?" · <b>"+E(pns.join(", "))+"</b>":""}</div>
+          <div class="a3name" id="a3selname">${E(info[0]&&info[0].title||n.name)}</div>
+          ${info.map(i=>`<div class="a3info">${E(i.line)}</div>`).join("")}</div>
+          <button class="a3b a3x" type="button" data-fa="clear" aria-label="Clear selection" title="Clear selection">✕</button></div>
         <div class="a3acts">
-          <button class="a3b" type="button" data-fa="hide">${n.kind==="group"?"Hide group":isAsm?"Hide assembly":"Hide part"}</button>
-          ${!isAsm&&asmId?`<button class="a3b" type="button" data-fa="hideasm" title="Hide ${E(T.nodes.get(asmId).name)}">Hide assembly</button>`:""}
-          <button class="a3b" type="button" data-fa="only">${n.kind==="group"?"Show only group":isAsm?"Show only assembly":"Show only part"}</button>
-          ${!isAsm&&asmId?`<button class="a3b" type="button" data-fa="onlyasm">Show only assembly</button>`:""}
+          ${drw.length?drw.map(pn=>`<button class="a3b pri" type="button" data-dr="${E(pn)}">Drawing${drw.length>1?" "+E(pn):""}</button>`).join(""):""}
+          <button class="a3b" type="button" data-fa="only">${isAsm?"Show only this":"Show only part"}</button>
+          <button class="a3b" type="button" data-fa="hide">Hide</button>
           <button class="a3b" type="button" data-fa="zoom">Zoom to</button>
-          ${drw.length?drw.map(pn=>`<button class="a3b" type="button" data-dr="${E(pn)}">Open drawing${drw.length>1?" "+E(pn):""}</button>`).join(""):""}
-          ${pns.length&&opts.onPart?pns.map(pn=>`<button class="a3b" type="button" data-p3="${E(pn)}">Exact 3D${pns.length>1?" "+E(pn):""}</button>`).join(""):""}
         </div>
-        ${!isAsm&&!pns.length?`<div class="a3note">No drawing linked: this part isn't matched to a laser part on the parts list (bought part, tube, hardware, or not confidently matched). Nothing is guessed from the name.</div>`:pns.length&&!drw.length?`<div class="a3note">${E(pns.join(", "))} has no drawing uploaded yet.</div>`:""}
-        ${n.kind==="group"?`<div class="a3note">${n.id.endsWith("(truck)")?"The truck and loose tools - not fabricated. Hide this to see only what we build.":"Bolts, nuts, washers, screws and pins, gathered here by the app so the list stays short. In Fusion they sit where the breadcrumb shows."}</div>`:""}<details class="a3det"${n.kind==="group"?" hidden":""}><summary>Details</summary><div>Imported name: ${E(u.comp||n.raw)}${u.body?" · "+E(u.body):""}<br>Fusion path: ${E(n.kind==="body"?n.parent:n.id)}${u.mat?"<br>Material: "+E(u.mat):""}${pns.length?"<br>Part number: "+E(pns.join(", ")):""}</div></details>`; }
+        <details class="a3det a3more"><summary>More</summary><div>
+          ${segSel}
+          ${cr.length?`<nav class="a3crumb" aria-label="Assembly levels">${cr.map((a,k)=>`${k?"<span aria-hidden=true>›</span>":""}<button type="button" data-lvl="${E(a)}" title="Select this whole assembly">${E(T.nodes.get(a).name)}</button>`).join("")}</nav>`:""}
+          <div class="a3acts">
+          ${!isAsm&&asmId?`<button class="a3b" type="button" data-fa="hideasm" title="Hide ${E(T.nodes.get(asmId).name)}">Hide assembly</button><button class="a3b" type="button" data-fa="onlyasm">Show only assembly</button>`:""}
+          ${pns.length&&opts.onPart?pns.map(pn=>`<button class="a3b" type="button" data-p3="${E(pn)}">Exact 3D${pns.length>1?" "+E(pn):""}</button>`).join(""):""}
+          </div>
+          ${!isAsm&&!pns.length?`<div class="a3note">No part number linked: bought part, hardware, or not confidently matched. Nothing is guessed from the name.</div>`:pns.length&&!drw.length?`<div class="a3note">${E(pns.join(", "))} has no drawing uploaded yet.</div>`:""}
+          ${n.kind==="group"?`<div class="a3note">${n.id.endsWith("(truck)")?"The truck and loose tools - not fabricated.":"Bolts, nuts, washers, screws and pins, gathered here by the app."}</div>`:""}
+          <div class="a3note">Imported name: ${E(u.comp||n.raw)}${u.body?" · "+E(u.body):""}${u.mat?" · "+E(u.mat):""}</div>
+        </div></details>`;
+      const cx=foot.querySelector('[data-fa="clear"]'); if(cx) cx.onclick=()=>{ setSel(null); renderFoot(); }; }
     foot.querySelectorAll("[data-sm]").forEach(b=>b.onclick=()=>{ selMode=b.dataset.sm; if(sel){ const n=T.nodes.get(sel); if(selMode==="asm"&&n.kind!=="asm"&&n.kind!=="group") setSel(parentAsm(sel)); } renderFoot(); });
     foot.querySelectorAll("[data-lvl]").forEach(b=>b.onclick=()=>{ revealInTree(b.dataset.lvl); setSel(b.dataset.lvl); });
     const fa=k=>foot.querySelector(`[data-fa="${k}"]`);
@@ -654,8 +670,10 @@ window.openAsm3D=async function(url,title,opts){
   }
   async function showDrawing(pn){ const d=opts.drawingFor&&await opts.drawingFor(pn); if(!d||!d.url){ alert("Couldn't open the drawing for "+pn); return; }
     const o=document.createElement("div"); o.className="a3draw"; o.setAttribute("role","dialog"); o.setAttribute("aria-label",d.title||pn);
-    o.innerHTML=`<div class="a3line"><b style="flex:1">${E(d.title||pn)}</b><button class="a3b" type="button" id="a3dx">Close drawing</button></div><img alt="${E(d.title||pn)}" src="${E(d.url)}">`;
-    cv.appendChild(o); const x=o.querySelector("#a3dx"); x.onclick=()=>o.remove(); setTimeout(()=>x.focus(),30); }
+    o.innerHTML=`<div class="a3line"><b style="flex:1">${E(d.title||pn)}</b><button class="a3b" type="button" id="a3dx">Close drawing</button></div><div class="a3pdf"><img alt="${E(d.title||pn)}" src="${E(d.url)}" style="width:100%;display:block"></div>`;
+    cv.appendChild(o); const x=o.querySelector("#a3dx"); x.onclick=()=>o.remove(); setTimeout(()=>x.focus(),30);
+    if(d.pdf&&window.loadPdfJs){ try{ const lib=await window.loadPdfJs(); const doc=await lib.getDocument(d.pdf).promise; const box=o.querySelector(".a3pdf"); const w=Math.min(2400,(box.clientWidth||800)*Math.min(2,window.devicePixelRatio||1));
+      box.innerHTML=""; for(let i=1;i<=doc.numPages;i++){ const pg=await doc.getPage(i); const v1=pg.getViewport({scale:1}); const vp=pg.getViewport({scale:w/v1.width}); const c=document.createElement("canvas"); c.width=vp.width; c.height=vp.height; box.appendChild(c); await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise; } }catch(e){} } }
   function renderMeasure(){
     const R=mType==="face"&&mA&&mB?faceToFace(mA.F,mB.F):null;
     let prompt="", res="";

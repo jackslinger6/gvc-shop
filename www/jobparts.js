@@ -150,7 +150,7 @@ function sawBody(list){
     const open=true;
     return `<div class="grp open"><div class="gh" style="cursor:default;grid-template-columns:1fr auto"><span><div class="gn">${esc(k)}</div><div class="gs">${L.length} cut${L.length>1?"s":""} · ${pcs} pcs · ${(tot/12).toFixed(1)} ft total</div></span><span class="gc">${pcs}</span></div>
       <div class="gb">${L.map(p=>`<div class="pt sawpt" data-id="${p.id}"><div class="sawlen">${frac16(p.cut_len)}<small>x ${p.qty||1}</small></div>
-        <div><div class="nm">${esc(p.part_no)} <span style="font-weight:400;color:var(--muted)">· ${esc(p.assembly||"")}</span> <button class="btn sm jpot" type="button" data-ot="${esc(p.part_no)}" hidden style="margin-left:6px;min-height:28px;padding:0 8px">Show on truck</button></div>
+        <div><div class="nm">${esc(p.part_no)} <span style="font-weight:400;color:var(--muted)">· ${esc(p.assembly||"")}</span> ${p.pdf_path?`<button class="btn sm" type="button" data-jv="${p.id}" style="margin-left:6px;min-height:28px;padding:0 8px">Drawing</button>`:""}<button class="btn sm jpot" type="button" data-ot="${esc(p.part_no)}" hidden style="margin-left:6px;min-height:28px;padding:0 8px">Show on truck</button></div>
         <div class="mt">${[p.end_cuts&&p.end_cuts!=="square"?"Ends: "+esc(p.end_cuts):"Square ends",p.holes?"Drill: "+esc(p.holes):"",/CUT - done/.test(p.notes||"")?`<b class="jpok">CUT</b>`:p.not_ordered?`<b class="jpno">NOT ORDERED</b>`:p.order_ref?`stock on ${esc(p.order_ref)}`:"",/SHORT:/.test(p.notes||"")?`<b class="jpno">ONLY 1 OF 3 IN STOCK - order ~10 ft more</b>`:"",/check before cutting/.test(p.notes||"")?`<b class="jpno">SCH 40 CAME - CHECK WALL</b>`:"",/CHECK/.test(p.notes||"")?`<b class="jpno">CHECK size</b>`:""].filter(Boolean).join(" · ")}</div></div></div>`).join("")}</div></div>`; }).join("");
 }
 function draw(jobNo,jobName,allRows){
@@ -181,7 +181,7 @@ function draw(jobNo,jobName,allRows){
   const fsum=[ordf==="no"?"Not ordered yet":ordf==="yes"?"Ordered":"",mk,th,flt==="bent"?"Needs bending":flt==="flat"?"Flat":""].filter(Boolean);
   D.innerHTML=`<div class="jp">
     <div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">${esc(jobNo)} · Parts & drawings</h3><button class="btn ghost" type="button" id="jpBack">${origin?"Close":"Back to job"}</button></div>
-    <div class="sum">${station==="saw"?`${rows.length} saw cuts · ${rows.reduce((a,p)=>a+(p.qty||0),0)} pcs${nNo?` · ${nNo} not ordered yet`:""}`:""}${station==="saw"?"":`${rows.length-nNo} parts · ${bent} with bends · ${rows.length-nNo-bent} flat parts${rows.length?` · ${rows.filter(p=>!p.not_ordered).reduce((a,p)=>a+(p.qty||0),0)} pcs`:""}${nNo?` · <button type="button" class="linkb" id="jpNo">${nNo} from the model not ordered yet</button>`:""}`}</div>
+    <div class="sum">${station==="saw"?`${rows.length} saw cuts · ${rows.reduce((a,p)=>a+(p.qty||0),0)} pcs${nNo?` · ${nNo} not ordered yet`:""} <button class="btn sm" type="button" id="jpSawMaster" style="margin-left:6px">Master cut list</button>`:""}${station==="saw"?"":`${rows.length-nNo} parts · ${bent} with bends · ${rows.length-nNo-bent} flat parts${rows.length?` · ${rows.filter(p=>!p.not_ordered).reduce((a,p)=>a+(p.qty||0),0)} pcs`:""}${nNo?` · <button type="button" class="linkb" id="jpNo">${nNo} from the model not ordered yet</button>`:""}`}</div>
     ${nSaw?`<div class="jptabs"><button type="button" class="btn sm${station==="laser"?" primary":""}" data-st="laser">Laser &amp; bend</button><button type="button" class="btn sm${station==="saw"?" primary":""}" data-st="saw">Saw cut &amp; prep (${nSaw})</button></div>`:""}
     <div class="jpbar"><input id="jpQ" type="search" placeholder="Search part number, name, assembly, material…" value="${esc(q)}">
       <button class="btn sm${nF?" primary":""}" type="button" id="jpF" aria-haspopup="dialog">Filter${nF?` · ${nF}`:""}</button>
@@ -230,23 +230,19 @@ function draw(jobNo,jobName,allRows){
   D.querySelectorAll("[data-jv]").forEach(el=>el.onclick=async()=>{ const p=rows.find(x=>x.id===el.dataset.jv); if(!p||!p.thumb_path) return;
     await sign([p.thumb_path].concat(p.pdf_path?[p.pdf_path]:[]));
     scrollTo=D.scrollTop;   // Back from the drawing lands on the same spot in the list, same groups open
-    viewDrawing(urls[p.thumb_path],"Bend drawing - "+p.part_no,false,p.pdf_path?urls[p.pdf_path]:null); });   // the PDF is drawn sharp; the picture shows until it's ready
+    viewDrawing(urls[p.thumb_path]||"data:image/gif;base64,R0lGODlhAQABAAAAACw=",(p.process==="saw"?"Saw drawing - ":"Bend drawing - ")+p.part_no,false,p.pdf_path?urls[p.pdf_path]:null); });   // the PDF is drawn sharp; the picture shows until it's ready
   D.querySelectorAll("[data-jo]").forEach(el=>el.onclick=async()=>{ el.disabled=true;
     const r=await sb.storage.from("gvc-parts").createSignedUrl(el.dataset.jo,60*30,el.dataset.dl?{download:el.dataset.jn}:undefined); el.disabled=false;
     if(r.data&&r.data.signedUrl) window.open(r.data.signedUrl,"_blank"); });
   $("#jpImp").onclick=()=>importBox(jobNo,jobName);
   $("#jpImp3").onclick=()=>import3dBox(jobNo,jobName,rows);
+  const sm=$("#jpSawMaster"); if(sm) sm.onclick=async()=>{ const r=await sb.storage.from("gvc-parts").createSignedUrl(`jobs/${jobNo}/pdf/_SAW-MASTER.pdf`,3600); if(!r.data||!r.data.signedUrl){ alert("No master saw cut list for "+jobNo+" yet."); return; } viewDrawing("data:image/gif;base64,R0lGODlhAQABAAAAACw=",jobNo+" · master saw cut list",false,r.data.signedUrl); };
   const openPart3D=async pn=>{ const p=rows.find(x=>x.part_no===pn); if(!p||!p.model_path){ alert("No 3D model for "+pn+" yet"); return; }
     const r=await sb.storage.from("gvc-parts").createSignedUrl(p.model_path,60*60); if(r.data&&r.data.signedUrl) open3D(r.data.signedUrl,p.part_no+" · 3D",{part:p}); };
   asmPath(jobNo).then(path=>{ if(path) D.querySelectorAll("[data-ot]").forEach(el=>{ el.hidden=false; el.onclick=e=>{ e.stopPropagation(); window.gvcShowOnTruck(jobNo,[el.dataset.ot],el.dataset.ot); }; }); });
   asmPath(jobNo).then(path=>{ const b=$("#jpAsm"); if(!b||!path) return; b.hidden=false;
     b.onclick=async()=>{ b.disabled=true; const r=await sb.storage.from("gvc-parts").createSignedUrl(path,60*60); b.disabled=false;
-      if(r.data&&r.data.signedUrl) openAsm3D(r.data.signedUrl,jobNo+" · whole assembly",{up:"y",
-        onPart:pn=>{ const p=rows.find(x=>x.part_no===pn); if(p&&p.model_path) openPart3D(pn); else alert("No 3D model for "+pn+" yet"); },
-        /* Open drawing: only an exact part-number match to this job's parts list (the export matched the body to the part by
-           geometry), never a name guess. drawingFor(pn,true) = is there one; drawingFor(pn) = {url,title} */
-        drawingFor:(pn,check)=>{ const p=rows.find(x=>x.part_no===pn&&x.thumb_path); if(check) return !!p; if(!p) return null;
-          return sign([p.thumb_path]).then(()=>urls[p.thumb_path]?{url:urls[p.thumb_path],title:"Bend drawing - "+p.part_no}:null); }}); }; });
+      if(r.data&&r.data.signedUrl) openAsm3D(r.data.signedUrl,jobNo+" · whole assembly",Object.assign({up:"y"},asmOpts(jobNo,rows))); }; });
   D.querySelectorAll("[data-j3]").forEach(el=>el.onclick=async()=>{ const p=rows.find(x=>x.id===el.dataset.j3); if(!p||!p.model_path) return;
     el.disabled=true; const r=await sb.storage.from("gvc-parts").createSignedUrl(p.model_path,60*60); el.disabled=false;
     if(!r.data||!r.data.signedUrl){ alert("Couldn't open the 3D model"); return; }
@@ -259,12 +255,27 @@ async function asmPath(jobNo){
   try{ const r=await sb.storage.from("gvc-parts").list(`jobs/${jobNo}/model`,{search:"_assembly"}); const f=(r.data||[]).find(x=>/^_assembly.*\.glb$/i.test(x.name));
     return asmCache[jobNo]=f?`jobs/${jobNo}/model/${f.name}`:null; }catch(e){ return null; }
 }
+/* what the whole-truck 3D needs from the parts list: drawing (all pages), a one-line summary, exact 3D */
+function asmOpts(jobNo,rows){
+  const fmt=v=>{ const w=Math.floor(v+1e-9), f=Math.round((v-w)*16); if(f===16) return (w+1)+'"'; if(!f) return w+'"'; let n=f,d=16; while(n%2===0){n/=2;d/=2;} return (w?w+"-":"")+n+"/"+d+'"'; };
+  return {
+    partInfo:pn=>{ const p=rows.find(x=>x.part_no===pn); if(!p) return null;
+      const st=/CUT - done/.test(p.notes||"")?"CUT":p.not_ordered?"not ordered":p.order_ref?("stock: "+p.order_ref):"";
+      const line=p.process==="saw"?[p.profile,`${p.qty||"?"} pcs @ ${p.cut_len?fmt(+p.cut_len):"?"}`,p.end_cuts&&p.end_cuts!=="square"?p.end_cuts:"",p.holes?"drill "+p.holes:"",st].filter(Boolean).join(" · ")
+        :[p.material,p.qty?`qty ${p.qty}`:"",p.bends>0?`${p.bends} bend${p.bends>1?"s":""}`:"flat",p.flat_w?`flat ${(+p.flat_w).toFixed(2)} × ${(+p.flat_h).toFixed(2)}`:"",st].filter(Boolean).join(" · ");
+      return {title:(p.name&&p.name!==p.part_no?p.name:p.assembly)||pn, line}; },
+    drawingFor:(pn,check)=>{ const p=rows.find(x=>x.part_no===pn&&(x.pdf_path||x.thumb_path)); if(check) return !!p; if(!p) return null;
+      return sign([p.thumb_path,p.pdf_path].filter(Boolean)).then(()=>({url:urls[p.thumb_path]||"",pdf:p.pdf_path?urls[p.pdf_path]:null,title:(p.process==="saw"?"Saw drawing - ":"Drawing - ")+p.part_no})); },
+    onPart:pn=>{ const p=rows.find(x=>x.part_no===pn); if(p&&p.model_path){ sb.storage.from("gvc-parts").createSignedUrl(p.model_path,3600).then(r=>{ if(r.data&&r.data.signedUrl) open3D(r.data.signedUrl,p.part_no+" · 3D",{part:p}); }); } else alert("No 3D model for "+pn+" yet"); }
+  };
+}
 /* "Show on truck" (Nov 28): open the job's whole-assembly 3D with these part numbers (or [path,body] pairs) in orange.
    Used by the parts list and by to-dos that carry info.show = {job, pns, bodies, label}. */
 window.gvcShowOnTruck=async function(jobNo,pns,label,bodies){
   const path=await asmPath(jobNo); if(!path){ alert("There's no whole-truck 3D for "+jobNo+" yet."); return; }
   const r=await sb.storage.from("gvc-parts").createSignedUrl(path,60*60); if(!r.data||!r.data.signedUrl){ alert("Couldn't open the 3D model"); return; }
-  openAsm3D(r.data.signedUrl,jobNo+" · "+(label||"whole truck"),{up:"y",focus:{pns:pns||[],bodies:bodies||[],label:label||""}});
+  let rows=[]; try{ rows=await load(jobNo); }catch(e){}
+  openAsm3D(r.data.signedUrl,jobNo+" · "+(label||"whole truck"),Object.assign({up:"y",focus:{pns:pns||[],bodies:bodies||[],label:label||""}},asmOpts(jobNo,rows||[])));
 };
 /* ---- 3D models: STEP files named <part number>.step (folded, from Fusion) -> jobs/<job>/model/, sets model_path ---- */
 function import3dBox(jobNo,jobName,rows){
