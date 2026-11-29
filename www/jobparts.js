@@ -201,30 +201,59 @@ function stepConfirm(p,k,after){
     if(t.data) p.tasks=[t.data].concat(p.tasks||[]);
     close(); after&&after(); };
 }
+/* Print cut list for several jobs at once (Kyle Nov 28: we often cut structural for 2-4 trucks together).
+   Pick the jobs, same cuts are merged into one line (total qty, each job's part no + qty), already-cut ones show who/when. */
+async function pickPrintSaw(jobNo){
+  bcfCss();
+  const jr=await sb.from("gvc_job_parts").select("job_no").eq("process","saw");
+  const jobsList=[...new Set((jr.data||[]).map(x=>x.job_no))].sort(natural);
+  const pick=new Set([jobNo]);
+  const box=document.createElement("div"); box.className="bcf";
+  box.innerHTML=`<div class="bcfb" role="alertdialog" aria-label="Print cut list"><div class="t">Print saw cut list</div>
+    <div class="s">Pick the jobs you're cutting for. Same cuts are put together on one line.</div>
+    <div class="bcfj">${jobsList.map(j=>`<button type="button" data-j="${esc(j)}">${esc(j)}</button>`).join("")}</div>
+    <label class="s" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" data-left> Only what's still to cut</label>
+    <div class="bcfa"><button type="button" class="go" data-ok>🖨 Print</button><button type="button" data-x>Cancel</button></div></div>`;
+  document.body.appendChild(box);
+  const paint=()=>{ box.querySelectorAll("[data-j]").forEach(b=>b.classList.toggle("on",pick.has(b.dataset.j))); const ok=box.querySelector("[data-ok]"); ok.disabled=!pick.size; ok.textContent=pick.size?`🖨 Print - ${[...pick].sort(natural).join(" + ")}`:"Pick a job"; };
+  box.querySelectorAll("[data-j]").forEach(b=>b.onclick=()=>{ pick.has(b.dataset.j)?pick.delete(b.dataset.j):pick.add(b.dataset.j); paint(); });
+  box.querySelector("[data-x]").onclick=()=>box.remove();
+  box.querySelector("[data-ok]").onclick=async()=>{ const jobs=[...pick].sort(natural), onlyLeft=box.querySelector("[data-left]").checked;
+    const rows=[]; for(const j of jobs){ const r=await load(j); rows.push(...r.filter(p=>p.process==="saw")); }
+    box.remove(); printSaw(jobs,rows,onlyLeft); };
+  paint();
+}
 /* Printable saw cut & prep list (Kyle Nov 28): paper copy for the saw; boxes to tick; what's already cut shows who/when.
    Opens the phone/PC print screen - pick the shop's Wi-Fi printer there. */
-function printSaw(jobNo,jobName,rows){
-  const by={}; rows.forEach(p=>{ const k=(p.profile||p.name||"?")+(/^alum/i.test(p.material||"")?" · aluminum":""); (by[k]=by[k]||[]).push(p); });
+function printSaw(jobs,rows,onlyLeft){
+  const jl=jobs.join(" + ");
+  // merge identical cuts across jobs: profile + length + ends + holes
+  const M={}; rows.forEach(p=>{ const k=[p.profile||p.name,(+p.cut_len||0).toFixed(3),p.end_cuts||"square",p.holes||""].join("|"); (M[k]=M[k]||{k,profile:p.profile||p.name||"?",alu:/^alum/i.test(p.material||""),len:+p.cut_len||0,ends:p.end_cuts||"square",holes:p.holes||"",ps:[]}).ps.push(p); });
+  let L=Object.values(M).map(m=>({...m,qty:m.ps.reduce((a,p)=>a+(p.qty||1),0),cut:m.ps.reduce((a,p)=>a+Math.min(p.qty||1,stepQty(p,"cut")),0),bev:m.ps.every(p=>stepDone(p,"bevel_deburr"))}));
+  if(onlyLeft) L=L.filter(m=>m.cut<m.qty);
+  const by={}; L.forEach(m=>{ const k=m.profile+(m.alu?" · aluminum":""); (by[k]=by[k]||[]).push(m); });
   const box=on=>`<span class="bx">${on?"✓":""}</span>`;
-  const left=rows.filter(p=>!p.not_ordered&&!stepDone(p,"cut")).length;
-  const stat=p=>{ const c=stepInfo(p,"cut"), b=stepInfo(p,"bevel_deburr");
-    return [stepDone(p,"cut")?`CUT ${esc(c.by||"")} ${esc(fmtD(c.at))}`:stepQty(p,"cut")?`cut ${stepQty(p,"cut")} of ${p.qty||1}`:p.not_ordered?"NOT ORDERED":p.order_ref?"stock: "+esc(p.order_ref):"",
-      stepDone(p,"bevel_deburr")?`bevel ${esc(b.by||"")} ${esc(fmtD(b.at))}`:"",/SHORT:/.test(p.notes||"")?"<b>SHORT STOCK</b>":"",/check before cutting/.test(p.notes||"")?"<b>CHECK WALL</b>":""].filter(Boolean).join(" · "); };
-  const html=`<!doctype html><html><head><meta charset="utf-8"><title>Saw cut list - ${esc(jobNo)}</title><style>
+  const left=L.reduce((a,m)=>a+(m.qty-m.cut),0), pcs=L.reduce((a,m)=>a+m.qty,0);
+  const who=p=>{ const c=stepInfo(p,"cut"); return c.by?` ${esc(c.by)} ${esc(fmtD(c.at))}`:""; };
+  const stat=m=>[m.cut>=m.qty?`<b>ALREADY CUT</b>`:m.cut?`<b>${m.cut} of ${m.qty} cut - cut ${m.qty-m.cut} more</b>`:"",
+      ...m.ps.filter(p=>stepQty(p,"cut")>0).map(p=>`${esc(p.part_no)}: cut${who(p)}`),
+      m.bev?"beveled":"", ...m.ps.filter(p=>stepQty(p,"cut")<=0&&(p.not_ordered||p.order_ref)).map(p=>p.not_ordered?`${esc(p.part_no)}: NOT ORDERED`:`stock: ${esc(p.order_ref)}`).filter((x,i,a)=>a.indexOf(x)===i),
+      m.ps.some(p=>/SHORT:/.test(p.notes||""))?"<b>SHORT STOCK</b>":"",m.ps.some(p=>/check before cutting/.test(p.notes||""))?"<b>CHECK WALL</b>":""].filter(Boolean).join("<br>");
+  const html=`<!doctype html><html><head><meta charset="utf-8"><title>Saw cut list - ${esc(jl)}</title><style>
     body{font:12px Arial,sans-serif;margin:14px;color:#000} h1{font-size:18px;margin:0} .meta{color:#333;font-size:11px}
     .top{display:flex;justify-content:space-between;gap:10px;border-bottom:2px solid #000;padding-bottom:6px}
     h2{font-size:13px;background:#e6e6e6;padding:4px 6px;margin:12px 0 0;break-after:avoid}
     table{width:100%;border-collapse:collapse} th,td{border:1px solid #999;padding:4px 5px;text-align:left;vertical-align:top} th{font-size:10px;background:#f4f4f4}
     td.len{font-size:15px;font-weight:bold;white-space:nowrap} td.q{font-size:14px;font-weight:bold;text-align:center} tr{break-inside:avoid}
-    tr.done td{color:#666} tr.done td.len{text-decoration:line-through}
+    tr.done td{color:#777;background:#f3f3f3} tr.done td.len,tr.done td.q{text-decoration:line-through}
     .bx{display:inline-block;width:16px;height:16px;border:1.5px solid #000;text-align:center;line-height:16px;font-weight:bold}
     .sign{display:flex;gap:30px;margin-top:16px}.sign span{flex:1;border-top:1px solid #000;padding-top:4px}
     @media print{ body{margin:8mm} }</style></head><body>
-    <div class="top"><div><h1>Saw cut &amp; prep - ${esc(jobNo)}</h1><div class="meta">${esc(jobName||"")} · ${rows.length} cuts · ${rows.reduce((a,p)=>a+(p.qty||0),0)} pcs · ${left?left+" still to cut":"all cut"}</div></div>
-    <div class="meta">Printed ${new Date().toLocaleDateString("en-CA",{month:"short",day:"numeric",year:"numeric"})}<br>Tick Cut + Bevel/deburr as you go. Mark it in the app too.<br>Look up the part no. in the app for the drawing.</div></div>
-    ${Object.keys(by).sort(natural).map(k=>{ const L=by[k].sort((a,b)=>(+b.cut_len||0)-(+a.cut_len||0)); const ft=L.reduce((a,p)=>a+(+p.cut_len||0)*(p.qty||1),0)/12;
-      return `<h2>${esc(k)} · ${L.reduce((a,p)=>a+(p.qty||0),0)} pcs · ${ft.toFixed(1)} ft</h2><table><tr><th>Cut</th><th>Bev/<br>deburr</th><th>Length</th><th>Qty</th><th>Part</th><th>Ends</th><th>Drill</th><th>Status</th></tr>
-      ${L.map(p=>`<tr class="${stepDone(p,"cut")?"done":""}"><td>${box(stepDone(p,"cut"))}</td><td>${box(stepDone(p,"bevel_deburr"))}</td><td class="len">${frac16(p.cut_len)}</td><td class="q">${p.qty||1}</td><td><b>${esc(p.part_no)}</b><br><span class="meta">${esc(p.assembly||"")}</span></td><td>${esc(p.end_cuts||"square")}</td><td>${esc(p.holes||"")}</td><td>${stat(p)}</td></tr>`).join("")}</table>`; }).join("")}
+    <div class="top"><div><h1>Saw cut &amp; prep - ${esc(jl)}</h1><div class="meta">${L.length} cuts · ${pcs} pcs · ${left?`<b>${left} pcs still to cut</b>`:"all cut"}${onlyLeft?" · only what's left to cut":""}</div></div>
+    <div class="meta">Printed ${new Date().toLocaleString("en-CA",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"})}<br>Grey + crossed out = already cut in the app. Don't cut again.<br>Tick as you go, then Mark cut in the app (part no. → drawing).</div></div>
+    ${Object.keys(by).sort(natural).map(k=>{ const G=by[k].sort((a,b)=>b.len-a.len); const ft=G.reduce((a,m)=>a+m.len*(m.qty-m.cut),0)/12;
+      return `<h2>${esc(k)} · ${G.reduce((a,m)=>a+m.qty-m.cut,0)} pcs to cut · ${ft.toFixed(1)} ft</h2><table><tr><th>Cut</th><th>Bev/<br>deburr</th><th>Length</th><th>Qty</th><th>Parts (job: qty)</th><th>Ends</th><th>Drill</th><th>Status</th></tr>
+      ${G.map(m=>`<tr class="${m.cut>=m.qty?"done":""}"><td>${box(m.cut>=m.qty)}</td><td>${box(m.bev)}</td><td class="len">${frac16(m.len)}</td><td class="q">${m.qty}</td><td>${m.ps.map(p=>`<b>${esc(p.part_no)}</b> ×${p.qty||1}`).join("<br>")}<br><span class="meta">${esc(m.ps[0].assembly||"")}</span></td><td>${esc(m.ends)}</td><td>${esc(m.holes)}</td><td>${stat(m)}</td></tr>`).join("")}</table>`; }).join("")}
     <div class="sign"><span>Cut by</span><span>Date</span><span>Notes</span></div>
     <script>window.onload=()=>setTimeout(()=>print(),400)<\/script></body></html>`;
   const w=window.open("","_blank");
@@ -423,7 +452,7 @@ function draw(jobNo,jobName,allRows){
   $("#jpImp").onclick=()=>importBox(jobNo,jobName);
   $("#jpImp3").onclick=()=>import3dBox(jobNo,jobName,rows);
   const sk=$("#jpStock"); if(sk) sk.onclick=()=>stockCheck(jobNo);
-  const sp=$("#jpSawPrint"); if(sp) sp.onclick=()=>printSaw(jobNo,jobName,allRows.filter(p=>p.process==="saw"));
+  const sp=$("#jpSawPrint"); if(sp) sp.onclick=()=>pickPrintSaw(jobNo);
   const sm=$("#jpSawMaster"); if(sm) sm.onclick=async()=>{ const r=await sb.storage.from("gvc-parts").createSignedUrl(`jobs/${jobNo}/pdf/_SAW-MASTER.pdf`,3600); if(!r.data||!r.data.signedUrl){ alert("No master saw cut list for "+jobNo+" yet."); return; } viewDrawing("data:image/gif;base64,R0lGODlhAQABAAAAACw=",jobNo+" · master saw cut list",false,r.data.signedUrl); };
   const openPart3D=async pn=>{ const p=rows.find(x=>x.part_no===pn); if(!p||!p.model_path){ alert("No 3D model for "+pn+" yet"); return; }
     const r=await sb.storage.from("gvc-parts").createSignedUrl(p.model_path,60*60); if(r.data&&r.data.signedUrl) open3D(r.data.signedUrl,p.part_no+" · 3D",{part:p}); };
