@@ -19,7 +19,7 @@ const L=[
     close:e=>{ if(e.classList.contains("a3v")&&window.__v3dBack&&window.__v3dBack()) return; click(e.querySelector("#v3x")); } },   // assembly viewer: menu / drawing / measure / phone panel close first
   { k:"cfp",   el:()=>$("#gFlat .cfp"), open:e=>!!e, box:e=>e.querySelector(".cfpa")?e:e, name:"Unconfirmed count", alert:true,
     close:()=>click($("#gFlat .cfp [data-k]")) },
-  { k:"bcf",   el:()=>$(".bcf"), open:e=>!!e, box:e=>e.querySelector(".bcfb")||e, name:"Confirm bent", alert:true,
+  { k:"bcf",   el:()=>$(".bcf"), open:e=>!!e, box:e=>e.querySelector(".bcfb")||e, name:"Confirm", alert:true,
     close:()=>click($(".bcf [data-x]")) },   // Mark bent confirm (jobparts.js) - above the parts list
   { k:"flat",  el:()=>$("#gFlat"), open:e=>!!e, box:e=>e, name:"Drawing", close:()=>click($("#gfX")) },
   { k:"chat",  el:()=>$("#chatP"), open:e=>!!e&&e.classList.contains("on"), box:e=>e, name:"Ask Claude", close:()=>click($("#chatX")) },
@@ -48,7 +48,7 @@ function label(def,el){
   host.setAttribute("aria-modal","true");
   const h=b.querySelector("h1,h2,h3,[data-dlgtitle],#gFlat .hd b,.ophd b,.tt");
   if(h&&(h.textContent||"").trim()){ if(!h.id) h.id="dlgh"+Math.random().toString(36).slice(2,7); host.setAttribute("aria-labelledby",h.id); host.removeAttribute("aria-label"); }
-  else if(!host.getAttribute("aria-labelledby")||!document.getElementById(host.getAttribute("aria-labelledby"))){ host.removeAttribute("aria-labelledby"); host.setAttribute("aria-label",def.name); }
+  else if(!host.getAttribute("aria-labelledby")||!document.getElementById(host.getAttribute("aria-labelledby"))){ host.removeAttribute("aria-labelledby"); host.setAttribute("aria-label",(def.k==="bcf"&&document.querySelector(".bcf .bcfb")&&document.querySelector(".bcf .bcfb").getAttribute("aria-label"))||def.name); }
   if(!b.hasAttribute("tabindex")) b.setAttribute("tabindex","-1");
   b.dataset.a11ydlg="1";
 }

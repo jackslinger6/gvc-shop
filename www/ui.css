@@ -579,8 +579,8 @@ body.ovwv #allJobs{margin-top:8px}
    fading across, always on (not just on hover). --jc is the job colour (window.jobColor). Works in every theme. */
 .jgrad{--jbar:linear-gradient(var(--jc,#6c727a),var(--jc,#6c727a));--jbg:linear-gradient(color-mix(in srgb,var(--jc,#6c727a) 16%,var(--panel2)),color-mix(in srgb,var(--jc,#6c727a) 16%,var(--panel2)));
   border-left:1px solid var(--line)!important;padding-left:14px!important;
-  background:var(--jbar) left top/4px 100% no-repeat,linear-gradient(90deg,transparent 0,var(--panel2) 62%),var(--jbg)!important}
-.jgrad:hover{background:var(--jbar) left top/5px 100% no-repeat,linear-gradient(90deg,transparent 0,var(--panel2) 72%),var(--jbg)!important}
+  background:var(--jbar) left top/4px 100% no-repeat,linear-gradient(90deg,transparent 0,var(--panel2) 34%),var(--jbg)!important}
+.jgrad:hover{background:var(--jbar) left top/5px 100% no-repeat,linear-gradient(90deg,transparent 0,var(--panel2) 42%),var(--jbg)!important}
 
 /* readable text blocks + "where it's at" box (Kyle, Nov 28): Now / Last / Next on every detail screen, no text walls */
 .glines{display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.4}
@@ -598,3 +598,9 @@ body.ovwv #allJobs{margin-top:8px}
 .hist>div:last-child{border-bottom:0}.hist span{color:var(--muted);font-size:13px}.hist b{font-weight:500}
 .wlink{all:unset;cursor:pointer}.wlink:hover{text-decoration:underline}
 .jsum .glines{margin-top:4px}
+.mtot{font-size:14.5px;margin:2px 0 8px}
+.mtab{display:grid;gap:0;margin:4px 0 8px}.mtab>div{display:grid;grid-template-columns:1fr 70px 64px;gap:8px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.mtab b{text-align:right;font-variant-numeric:tabular-nums}.mtab small{color:var(--muted);text-align:right;font-size:12.5px}
+.vparts .mgh{font-weight:700;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:12px 0 2px}
+.vparts .prw{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.vparts .prw span{overflow-wrap:anywhere}.vparts .prw small{display:block;color:var(--muted);font-size:12.5px}.vparts .prw b{font-variant-numeric:tabular-nums;white-space:nowrap}

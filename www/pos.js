@@ -54,7 +54,7 @@ css.textContent=`
 .posv .pit{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;background:var(--panel2)}.posv .pit summary{cursor:pointer}
 .posv .pitm{display:grid;gap:3px;margin:8px 0}.posv .pitm div{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:baseline}
 .posv .pitl{column-width:260px;font-size:13px;border-top:1px dashed var(--line);padding-top:6px}.posv .pitl div{break-inside:avoid;padding:1px 0}
-.posv .rc2{grid-template-columns:1fr}.posv .rc2 .rj{display:block;font-weight:800;font-size:17px;color:var(--text)}.posv .rc2 .rs{display:block;font-weight:700;font-size:14.5px;color:var(--text);margin-top:2px}.posv .rc2 .rr{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
+.posv .rc2{grid-template-columns:1fr}.posv .rc2 .rj{display:block;font-weight:800;font-size:17px;color:var(--text)}.posv .rc2 .rw{display:block;font-weight:400;font-size:14px;color:var(--text);opacity:.85;margin-top:2px}.posv .rc2 .rs{display:block;font-weight:700;font-size:14.5px;color:var(--text);margin-top:2px}.posv .rc2 .rr{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
 .posv .rc .t{min-width:0}.posv .rc .t b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14.5px}.posv .rc .t span{font-size:12.5px;color:var(--muted)}
 .posv .st{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--c);color:#fff;white-space:nowrap}
 .posv .chip{display:inline-block;font-size:12px;padding:2px 8px;border-radius:6px;background:rgba(255,255,255,.08);margin:2px 4px 2px 0}
@@ -131,13 +131,14 @@ function renderList(B){
   const L=tab==="open"?open:POS;
   /* Kyle, Nov 28: the job(s) first and big, then the status in bold, then the RFQ/PO number + supplier small */
   const card=r=>`<button type="button" class="rc rc2${(r.jobs||[]).length?" jgrad":""}" data-no="${E(r.no)}" style="--c:${recColor(r)};${window.jobGrad?jobGrad(r.jobs||[]):""}">
-    <span class="t"><span class="rj">${(r.jobs||[]).length?(r.jobs||[]).map(id=>E(jobTag(id))).join(" + "):E(r.title||"No job")}</span>
+    <span class="t"><span class="rj">${(r.jobs||[]).length?(r.jobs||[]).map(id=>E(window.jobShort?jobShort(id):jobTag(id))).join(" + "):E(r.title||"No job")}</span>
+      ${(r.jobs||[]).length&&r.title?`<span class="rw">${E(window.shortWhat(r.title))}</span>`:""}
       <span class="rs">${E(recStatus(r))}${recTotal(r)!=null?` · ${recRev(r)?"previous quote ":""}${money(recTotal(r))}`:""}${delivSum(r)?` · ${delivSum(r)}`:""}</span>
       <span class="rr">${E(r.no)} · ${E(r.kind==="po"?r.vendor||"":(r.vendors||[]).join(", ")||"no vendor yet")}${r.rfq_no?` · from ${E(r.rfq_no)}`:""}</span></span></button>`;
   const rf=L.filter(r=>r.kind==="rfq"), po=L.filter(r=>r.kind==="po");
   B.innerHTML=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2>RFQs & POs</h2><span style="flex:1"></span>
       ${isKyle()?`<button class="btn" type="button" id="pNR">+ New RFQ</button><button class="btn primary" type="button" id="pNP">+ New PO</button>`:""}</div>
-    <div class="lbl" style="margin-top:4px">Our own numbers to keep orders straight. <b>RFQ</b> = sent out for quotes (one or more vendors). <b>PO</b> = ordered from one vendor. A vendor that splits an order = deliveries on the PO.</div>
+    <details class="omore" style="margin-top:4px"><summary>How this works</summary><div class="glines" style="margin-top:6px"><div><b>RFQ</b> = sent out for quotes (one or more vendors).</div><div><b>PO</b> = ordered from one vendor.</div><div>One RFQ / PO per job. Jobs sent in one email share a number: RFQ-1008-1086, RFQ-1008-1087…</div><div>A vendor that splits an order = deliveries on the PO.</div></div></details>
     <div class="tabs"><button class="btn sm ${tab==="open"?"primary":""}" type="button" data-pt="open">Open ${open.length}</button><button class="btn sm ${tab==="all"?"primary":""}" type="button" data-pt="all">All ${POS.length}</button></div>
     ${po.length?`<div class="grp">PURCHASE ORDERS · ${po.length}</div>${po.map(card).join("")}`:""}
     ${(()=>{ const ro=rf.filter(r=>r.status==="open"), rd=rf.filter(r=>r.status!=="open");
@@ -153,6 +154,9 @@ const toTop=()=>{ try{ window.scrollTo(0,0); let e=$("#board"); while(e){ if(e.s
 /* ================= one record ================= */
 /* Detail screen layout (Kyle, Nov 28): job numbers big in their own colours (bands when several jobs share it),
    one small "RFQ-x · vendor" line, then the Now / Last / Next box. No long text lines anywhere. */
+const sufOf=id=>{ const n=jnOf(id); const d=String(n).match(/\d{3,}/); return d?d[0]:String(n).replace(/\W+/g,"").slice(0,6).toUpperCase(); };
+/* records sent in one email share the number before the job suffix: RFQ-1008-1086 / -1087 / -1088 */
+const famOf=r=>{ const m=String(r.no).match(/^((?:RFQ|PO)-\d+)-\w+$/); return m?POS.filter(x=>x!==r&&String(x.no).startsWith(m[1]+"-")):[]; };
 const jnOf=id=>{ const j=jobOf(id); const n=window.jobNum&&j?window.jobNum(j.name):""; return n||(j?j.name:id); };
 function head(r,B){
   const P=B&&B.dataset.panel; const J=r.jobs||[];
@@ -163,8 +167,8 @@ function head(r,B){
       ${J.length===1?`<button class="btn sm" type="button" data-oj="${E(J[0])}">Open full job ›</button>`:""}
       <button class="btn sm ghost" type="button" id="pAll">All RFQs & POs</button></div>`:`<button class="btn sm" type="button" id="pBack">‹ All RFQs & POs</button>`}
     <div class="dhd${J.length?" jgrad":""}" style="${grad}">
-      <div class="dj">${J.length?J.map(id=>`<button type="button" data-oj="${E(id)}" title="Open ${E(jobOf(id)?jobOf(id).name:id)}" style="color:${window.jobColor?window.jobColor(id):"inherit"}">${E(jnOf(id))}</button>`).join(`<span style="color:var(--muted);font-weight:400"> · </span>`):E(r.title||r.no)}</div>
-      <div class="dr">${E(r.no)}${vend?" · "+E(vend):""}${r.vendor_ref?" · their # "+E(r.vendor_ref):""}${tot!=null?` · <b style="color:var(--text)">${totLbl(r)} ${money(tot)}</b>`:""}</div>
+      <div class="dj">${J.length?J.map(id=>`<button type="button" data-oj="${E(id)}" title="Open ${E(jobOf(id)?jobOf(id).name:id)}" style="color:${window.jobColor?window.jobColor(id):"inherit"}">${E(window.jobShort?jobShort(id):jnOf(id))}</button>`).join(`<span style="color:var(--muted);font-weight:400"> · </span>`):E(r.title||r.no)}</div>
+      <div class="dr">${E(r.no)}${vend?" · "+E(vend):""}${famOf(r).length?` · sent together with ${famOf(r).map(x=>`<button type="button" class="wlink" data-opo="${E(x.no)}">${E(x.no.replace(/^.*-/,""))}</button>`).join(", ")}`:""}${r.vendor_ref?" · their # "+E(r.vendor_ref):""}${tot!=null?` · <b style="color:var(--text)">${totLbl(r)} ${money(tot)}</b>`:""}</div>
     </div>
     ${whereBox(r)}`;
 }
@@ -184,15 +188,15 @@ function whereBox(r){
   let now=recStatus(r), sub="", next=[];
   if(r.kind==="rfq"){
     const a=rfqAhead(r);
-    if(a){ sub=`${fv(a.x.name)} confirmed it`; next=isKyle()?["Give it a PO number","Then follow pickup and count it in"]:["Kyle gives it a PO number"]; }
+    if(a){ sub=`${fv(a.x.name)} confirmed it`; next=isKyle()?["Give it a PO number"]:["Kyle gives it a PO number"]; }
     else if(r.status==="open"){ const {got,n}=rfqIn(r); sub=`asked ${ago(asked)}`;
-      next=!got?[`${n>1?"Vendors send":fv(L[0]&&L[0].x.name)+" sends"} a quote`,"Enter the quote # and total","Order from the best one"]
-        :got<n?["Wait for the other quotes, or order now","Compare the quotes"]:[n>1?"Compare the quotes":"Check the quote","Order it"]; }
+      next=!got?[`${n>1?"Vendors send":fv(L[0]&&L[0].x.name)+" sends"} a quote - then enter it`]
+        :got<n?["Wait for the other quotes, or order now"]:[n>1?"Compare the quotes and order":`Order from ${fv(L[0]&&L[0].x.name)}`]; }
     else if(r.status==="ordered"){ const po=[...new Set(L.map(o=>o.x.po).filter(Boolean))]; next=[po.length?`Follow it on ${po.join(", ")}`:"Follow it on the PO"]; }
     else next=["Nothing - this RFQ is closed"];
   } else {
     sub=r.created_at?`ordered ${ago(r.created_at)}`:"";
-    next=({approved:[`${fv(r.vendor)} starts on it`,"Ready for pickup"],production:[`${fv(r.vendor)} tells us it's ready`,"Pick it up"],ready:["Pick it up","Count it in"],arrived:["Count it in","Mark it Received"],received:["Nothing - it's all in"]})[r.status]||[];
+    next=({approved:[`${fv(r.vendor)} confirms and starts on it`],production:[`${fv(r.vendor)} tells us it's ready`],ready:["Pick it up and count it in"],arrived:["Count it in"],received:[]})[r.status]||[];
   }
   return `<div class="wbox"><span>Now</span><b class="now">${E(now)}${sub?`<small>${E(sub)}</small>`:""}</b>
     <span>Last</span><b>${E(last.t)}<small>${E(day(last.at))}${last.at?" · "+E(ago(last.at)):""}</small></b>
@@ -207,15 +211,17 @@ function renderRfq(B,r){
       ${Object.entries(byV).map(([v,arr])=>{ const x=(arr[0]||{}).x||{}; const st0=sts[x.status]||{t:x.status||"-",c:"#888"}; const st={...st0,t:window.supT&&x.status?window.supT(x):st0.t}; const done=PAST.includes(x.status);
         const canRev=isKyle()&&r.status==="open"&&!x.po&&!done&&!!(x.quoteNo||x.total)&&["quote","sent","replied"].includes(x.status);
         const qt=!x.total&&window.quoteTotal?window.quoteTotal(x):null;
+        const hasQ=!!(x.quoteNo||x.total||x.status==="quote"||(window.quoteRev&&window.quoteRev(x)));
         const acts=[window.openCount&&arr[0]&&["approved","production","ready","arrived"].includes(x.status)?`<button class="btn${["ready","arrived"].includes(x.status)?" primary":""}" type="button" data-rcnt="${E(arr[0].j.id)}|${E(x.id)}">☑ Count it</button>`:"",
-          isKyle()&&r.status==="open"&&!x.po?(done?`<button class="btn" type="button" data-ord="${E(v)}">Give it a PO number</button>`:window.quoteRev&&window.quoteRev(x)?`<button class="btn" type="button" data-ord="${E(v)}">Order on the previous quote…</button>`:`<button class="btn primary" type="button" data-ord="${E(v)}">Order from ${E(String(v).split(/\s/)[0])} →</button>`):"",
+          isKyle()&&r.status==="open"&&!x.po?(done?`<button class="btn" type="button" data-ord="${E(v)}">Give it a PO number</button>`:window.quoteRev&&window.quoteRev(x)?`<button class="btn" type="button" data-ord="${E(v)}">Order on the previous quote…</button>`:(hasQ?`<button class="btn primary" type="button" data-ord="${E(v)}">Order from ${E(String(v).split(/\s/)[0])} →</button>`
+            :`<button class="btn primary" type="button" data-eq="${E(v)}">Enter their quote</button><button class="btn ghost" type="button" data-ord="${E(v)}">Order without a quote</button>`)):"",
           x.po?`<button class="btn" type="button" data-opo="${E(x.po)}">Open ${E(x.po)} ›</button>`:"",
           canRev?(window.quoteRev&&window.quoteRev(x)?`<button class="btn" type="button" data-revin="${E(v)}">Revised quote is in</button>`:`<button class="btn ghost" type="button" data-rev="${E(v)}">Ask for a revised quote</button>`):""].filter(Boolean);
         return `<div class="vrow"><div class="vrh"><b>${E(v)}</b><span class="ostat" style="--c:${st.c}">${E(st.t)}</span>${arr.length>1?`<span class="lbl">${arr.length} jobs</span>`:""}</div>
           ${done&&!x.po?(isKyle()?`<div class="lbl">${E(String(v).split(/\s/)[0])} already confirmed this order - give it a PO number to follow pickup and deliveries.</div>`
             :`<div class="vwho"><b>Waiting for Kyle to give it a PO number.</b> ${E(String(v).split(/\s/)[0])} already confirmed the order.${["ready","arrived"].includes(x.status)?" You can still pick it up and count it in now.":""}</div>`):""}
           ${window.supExtraHTML?window.supExtraHTML(x):""}
-          ${(x.quoteNo||x.total||["quote","replied"].includes(x.status)||(window.quoteRev&&window.quoteRev(x)))?"":`<details class="omore"><summary>Enter their quote</summary>`}<div class="vrf"><label>${window.quoteRev&&window.quoteRev(x)?"Revised quote #":"Their quote #"}<input data-vq="${E(v)}" value="${window.quoteRev&&window.quoteRev(x)?"":E(x.quoteNo||"")}" placeholder="${window.quoteRev&&window.quoteRev(x)?"when it comes in":"quote #"}" ${isKyle()?"":"disabled"}></label>
+          ${(x.quoteNo||x.total||["quote","replied"].includes(x.status)||(window.quoteRev&&window.quoteRev(x)))?"":`<details class="omore eqd" data-eqd="${E(v)}"><summary>Their quote #, total</summary>`}<div class="vrf"><label>${window.quoteRev&&window.quoteRev(x)?"Revised quote #":"Their quote #"}<input data-vq="${E(v)}" value="${window.quoteRev&&window.quoteRev(x)?"":E(x.quoteNo||"")}" placeholder="${window.quoteRev&&window.quoteRev(x)?"when it comes in":"quote #"}" ${isKyle()?"":"disabled"}></label>
             <label>Total${window.quoteRev&&window.quoteRev(x)?" (previous quote)":""}<input data-vt="${E(v)}" value="${E(x.total||"")}" placeholder="${qt?money(qt)+" on the quote":"$"}" ${isKyle()?"":"disabled"}></label></div>${(x.quoteNo||x.total||["quote","replied"].includes(x.status)||(window.quoteRev&&window.quoteRev(x)))?"":"</details>"}
           ${acts.length?`<div class="oacts">${acts.join("")}</div>`:""}</div>`; }).join("")}
       ${isKyle()&&r.status==="open"?(()=>{ const btns0=`<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn sm ghost" type="button" id="pAddV">+ Ask another vendor</button><button class="btn sm ghost" type="button" id="pCmp">⚖ Compare their quotes</button><button class="btn sm ghost" type="button" id="pClose">Close without ordering</button></div>`;
@@ -229,6 +235,7 @@ function renderRfq(B,r){
   B.querySelectorAll("[data-vq]").forEach(i=>i.onchange=()=>saveV(i.dataset.vq,"quoteNo",i.value.trim()));
   B.querySelectorAll("[data-vt]").forEach(i=>i.onchange=()=>saveV(i.dataset.vt,"total",i.value.trim()));
   B.querySelectorAll("[data-ord]").forEach(b=>b.onclick=()=>orderFrom(r,b.dataset.ord));
+  B.querySelectorAll("[data-eq]").forEach(b=>b.onclick=()=>{ const d=[...B.querySelectorAll("[data-eqd]")].find(e=>e.dataset.eqd===b.dataset.eq); if(d){ d.open=true; const i=d.querySelector("input"); if(i) i.focus(); } });
   /* "Ask for a revised quote" (stage 7): keeps the quote they sent as the previous quote, puts the line back to waiting,
      and starts the reply clock today. Entering their new quote # later moves it back to Quote in. */
   B.querySelectorAll("[data-revin]").forEach(b=>b.onclick=async()=>{ if(b.disabled) return; b.disabled=true; const v=b.dataset.revin; const now=new Date().toISOString();
@@ -252,20 +259,22 @@ function renderPo(B,r){
   const L=linesOf(r); const si=PST.findIndex(x=>x[0]===r.status); const D=r.deliveries||[];
   const inN=D.filter(d=>d.status==="received").length;
   B.innerHTML=`<div class="pod">${head(r,B)}
-    <div class="psc"><div class="steps">${PST.map(([k,t,c],i)=>`<button class="btn sm ${k===r.status?"on":i<si?"past":""}" type="button" data-ps="${k}" style="--c:${c}" ${isKyle()?"":"disabled"}>${t}</button>`).join("")}</div>
-      <div class="lbl" style="margin-top:6px">Moving this moves ${L.length===1?`the ${E(r.vendor)} line on ${E(jobTag(L[0].j.id))}`:`the ${E(r.vendor)} lines on ${L.length} jobs`} too (Orders board, Count).</div>
+    <div class="psc">${isKyle()?`<details class="omore"><summary>Change status</summary>`:""}<div class="steps">${PST.map(([k,t,c],i)=>`<button class="btn sm ${k===r.status?"on":i<si?"past":""}" type="button" data-ps="${k}" style="--c:${c}" ${isKyle()?"":"disabled"}>${t}</button>`).join("")}</div>
+      <div class="lbl" style="margin-top:6px">Moving this moves ${L.length===1?`the ${E(r.vendor)} line on ${E(jobTag(L[0].j.id))}`:`the ${E(r.vendor)} lines on ${L.length} jobs`} too (Orders board, Count).</div>${isKyle()?"</details>":""}
       ${["arrived","ready","production","approved"].includes(r.status)&&L.length&&window.openCount?`<div style="margin-top:8px"><button class="btn primary" type="button" id="pCount">☑ Count it</button></div>`:""}</div>
-    ${L.length?`<div class="psc"><h3>On the jobs</h3>${L.map(({j,x})=>{ const st=(typeof ST!=="undefined"&&ST[x.status])||{t:x.status,c:"#888"};
+    ${L.length>1?`<div class="psc"><h3>On the jobs</h3>${L.map(({j,x})=>{ const st=(typeof ST!=="undefined"&&ST[x.status])||{t:x.status,c:"#888"};
         return `<div class="ojl"><div class="ojlh"><button class="chip" type="button" data-oj="${E(j.id)}" title="Open ${E(j.name)}">${E(jobTag(j.id))}</button><span class="ostat" style="--c:${st.c}">${E(window.supT?window.supT(x):st.t)}</span></div>
           ${x.scope?`<div class="ojls">${E(x.scope)}</div>`:""}${window.supExtraHTML?window.supExtraHTML(x):""}
           <div class="lbl">${[x.quoteNo?"Their # "+E(x.quoteNo):"",x.total?"Total "+E(x.total):"",x.sent?"Sent "+day(x.sent):"",x.receivedAt?"Received "+day(x.receivedAt):""].filter(Boolean).join(" · ")||"&nbsp;"}</div></div>`; }).join("")}</div>`:""}
     <div class="psc"><h3>DELIVERIES <span class="lbl" style="font-family:inherit;letter-spacing:0">${D.length?`${inN} of ${D.length} in`:"one delivery"}</span></h3>
-      ${D.length?`<div class="bar"><div style="width:${Math.round(inN/D.length*100)}%"></div></div>`:`<div class="lbl">If ${E(r.vendor||"the vendor")} splits this order (separate order acks, part pickups), add each piece here so you can follow them one by one.</div>`}
+      ${D.length?`<div class="bar"><div style="width:${Math.round(inN/D.length*100)}%"></div></div>
+        <div class="hist" style="margin-top:6px">${D.map(d=>`<div><span>${E((DST.find(x=>x[0]===d.status)||["",d.status])[1])}</span><b>${E(d.ref||"No #")}${d.what?` <small style="color:var(--muted)">· ${E(d.what)}</small>`:""}</b></div>`).join("")}</div>`:`<div class="lbl">One delivery. If ${E(r.vendor||"the vendor")} splits it, add the pieces under Manage deliveries.</div>`}
+      ${isKyle()?`<details class="omore"><summary>Manage deliveries</summary>`:"<div hidden>"}
       ${D.map((d,i)=>`<div class="dl"><input data-dr="${i}" value="${E(d.ref||"")}" placeholder="Their # (ack, packing slip)" ${isKyle()?"":"disabled"}>
         <input data-dw="${i}" value="${E(d.what||"")}" placeholder="What's in it" ${isKyle()?"":"disabled"}>
         <select data-ds="${i}" ${isKyle()?"":"disabled"}>${DST.map(([k,t])=>`<option value="${k}" ${d.status===k?"selected":""}>${t}</option>`).join("")}</select>
         ${isKyle()?`<button class="btn sm dx" type="button" data-dx="${i}" aria-label="Remove delivery">×</button>`:""}</div>`).join("")}
-      ${isKyle()?`<div style="margin-top:8px"><button class="btn sm" type="button" id="pAddD">+ ${D.length?"Another delivery":"Vendor split it - add deliveries"}</button></div>`:""}</div>
+      ${isKyle()?`<div style="margin-top:8px"><button class="btn sm" type="button" id="pAddD">+ ${D.length?"Another delivery":"Vendor split it - add deliveries"}</button></div></details>`:"</div>"}</div>
     ${notesLog(r)}</div>`;
   wireCommon(B,r);
   B.querySelectorAll("[data-ps]").forEach(b=>b.onclick=()=>setPoStage(r,b.dataset.ps));
@@ -283,19 +292,24 @@ function renderPo(B,r){
 /* "What's on this order" (Kyle, Nov 28): the parts that point at this RFQ/PO (gvc_job_parts.order_ref), per job and
    material - laser parts by material + thickness, saw parts by profile - with the full part list folded under each job. */
 async function fillItems(B,r){
+  /* review Nov 28: a clean material summary (aligned pieces), the full part list behind its own "View parts" control,
+     grouped by material, one aligned row per part. "Parts" = different part numbers, "pieces" = what gets cut. */
   const box=B.querySelector("#pItems"); if(!box) return;
-  const q=await sb.from("gvc_job_parts").select("job_no,part_no,name,material,thickness,qty,process,profile,cut_len,bends").eq("order_ref",r.no);
+  const q=await sb.from("gvc_job_parts").select("job_no,part_no,name,material,thickness,qty,process,profile,cut_len").eq("order_ref",r.no);
   const L=q.data||[];
-  if(!L.length){ box.innerHTML=`<h3>What's on this order</h3><div class="lbl">No parts are linked to ${E(r.no)} in the parts lists.${r.kind==="po"?" Check the order ack / count list.":""}</div>`; return; }
-  const jobsN=[...new Set(L.map(p=>p.job_no))].sort();
+  if(!L.length){ const sc=[...new Set(linesOf(r).map(o=>o.x.scope).filter(Boolean))];
+    box.innerHTML=`<h3>What's on this order</h3>${r.title||sc.length?window.gvcLines([r.title,...sc].filter(Boolean).join("\n")):""}<div class="lbl" style="margin-top:6px">No part list is linked to ${E(r.no)} - this is from the order itself.</div>`; return; }
   const mat=p=>p.process==="saw"?(p.profile||p.material||"Structural"):(window.jpMatText?window.jpMatText(p):[p.thickness?(+p.thickness).toFixed(3).replace(/0+$/,"")+'"':"",p.material].filter(Boolean).join(" "));
-  const tot=L.reduce((a,p)=>a+(p.qty||1),0);
-  box.innerHTML=`<h3>What's on this order</h3><div class="lbl" style="margin-bottom:6px">${L.length} part numbers · ${tot} pcs${jobsN.length>1?` across ${jobsN.join(", ")}`:""}</div>`+
-    jobsN.map(jn=>{ const J=L.filter(p=>p.job_no===jn), by={}; J.forEach(p=>{ const k=mat(p); (by[k]=by[k]||{n:0,pcs:0,b:0}); by[k].n++; by[k].pcs+=p.qty||1; if(p.bends>0) by[k].b++; });
-      const ks=Object.keys(by).sort((a,b)=>by[b].pcs-by[a].pcs);
-      return `<details class="pit"><summary><b>${E(jn)}</b> · ${J.length} parts · ${J.reduce((a,p)=>a+(p.qty||1),0)} pcs <span class="lbl">(tap for the part list)</span></summary>
-        <div class="pitm">${ks.map(k=>`<div><span>${E(k)}</span><b>${by[k].pcs} pcs</b><span class="lbl">${by[k].n} part${by[k].n>1?"s":""}${by[k].b?` · ${by[k].b} bent`:""}</span></div>`).join("")}</div>
-        <div class="pitl">${J.sort((a,b)=>String(a.part_no).localeCompare(String(b.part_no),undefined,{numeric:true})).map(p=>`<div>${E(p.part_no)} <span class="lbl">· ${E(mat(p))}${p.process==="saw"&&p.cut_len?` @ ${(+p.cut_len).toFixed(3).replace(/\.?0+$/,"")}"`:""}${p.bends>0?` · ${p.bends} bend${p.bends>1?"s":""}`:""}</span> <b>×${p.qty||1}</b></div>`).join("")}</div></details>`; }).join("");
+  const pcs=A=>A.reduce((a,p)=>a+(p.qty||1),0);
+  const jobsN=[...new Set(L.map(p=>p.job_no))].sort();
+  const one=jn=>{ const J=L.filter(p=>p.job_no===jn), by={}; J.forEach(p=>{ (by[mat(p)]=by[mat(p)]||[]).push(p); });
+    const ks=Object.keys(by).sort((a,b)=>pcs(by[b])-pcs(by[a]));
+    const sum=`<div class="mtab">${ks.map(k=>`<div><span>${E(k)}</span><b>${pcs(by[k])} pcs</b><small>${by[k].length} part${by[k].length>1?"s":""}</small></div>`).join("")}</div>`;
+    const list=`<details class="omore vparts"><summary>View the ${J.length} parts</summary>${ks.map(k=>`<div class="mgh">${E(k)}</div>${by[k].sort((a,b)=>String(a.part_no).localeCompare(String(b.part_no),undefined,{numeric:true})).map(p=>`<div class="prw"><span>${E(p.part_no)}${p.name&&p.name!==p.part_no?`<small>${E(window.shortWhat?shortWhat(p.name,60):p.name)}</small>`:""}${p.process==="saw"&&p.cut_len?`<small>cut ${(+p.cut_len).toFixed(3).replace(/\.?0+$/,"")}"</small>`:""}</span><b>× ${p.qty||1}</b></div>`).join("")}`).join("")}</details>`;
+    return {J,ks,sum,list}; };
+  const head=`<h3>What's on this order</h3>`;
+  if(jobsN.length===1){ const o=one(jobsN[0]); box.innerHTML=`${head}<div class="mtot"><b>${pcs(o.J)} pieces</b> · ${o.J.length} different parts · ${o.ks.length} material${o.ks.length>1?"s":""}</div>${o.sum}${o.list}`; return; }
+  box.innerHTML=head+jobsN.map(jn=>{ const o=one(jn); return `<details class="pit"><summary><b>${E(jn)}</b> · ${pcs(o.J)} pcs · ${o.ks.length} material${o.ks.length>1?"s":""}</summary>${o.sum}${o.list}</details>`; }).join("");
 }
 function notesLog(r){
   const H=(r.log||[]).slice().reverse();
@@ -343,7 +357,7 @@ function newSheet(kind,pre={}){
   if(!isKyle()) return;
   const rfq=kind==="rfq";
   sheet(`<h3>${rfq?"NEW RFQ - ask for quotes":"NEW PO - order straight (no quote)"}</h3>
-    <div class="tnote" style="margin:-4px 0 8px">${rfq?"Gets the next RFQ number. Each vendor you ask is added to the jobs you tick, marked Sent.":"Gets the next PO number. The vendor is added to the jobs you tick, marked Ordered."}</div>
+    <div class="tnote" style="margin:-4px 0 8px">${rfq?"Gets the next RFQ number. Tick several jobs and each job gets its own RFQ (RFQ-1009-1087, RFQ-1009-1088…) so quotes and invoices stay per job.":"Gets the next PO number. Tick several jobs and each job gets its own PO (PO-1009-1087…)."}</div>
     <label>What it is<input id="nT" value="${E(pre.title||"")}" placeholder="${rfq?"e.g. 1087WT laser parts - Rev 2":"e.g. Picker truck structural steel"}"></label>
     <label>${rfq?"Vendors to ask (comma between)":"Vendor"}<input id="nV" list="nVL" value="${E(pre.vendor||"")}" placeholder="${rfq?"Russel Metals, Wave Automation":"Russel Metals"}"><datalist id="nVL">${VENDORS().map(v=>`<option value="${E(v)}">`).join("")}</datalist></label>
     ${rfq?"":`<label>Their quote / order # (optional)<input id="nR"></label>`}
@@ -355,14 +369,18 @@ function newSheet(kind,pre={}){
       const js=[...el.querySelectorAll("[data-pj]:checked")].map(c=>c.dataset.pj);
       if(!vs.length){ el.querySelector("#nV").focus(); return; } if(!js.length){ say("Tick at least one job."); return; }
       const go=el.querySelector("#nGo"); go.disabled=true;
-      try{ const no=await nextNo(kind); const now=new Date().toISOString();
-        const rec={no,kind,title:title||null,vendor:rfq?null:vs[0],vendors:rfq?vs:[vs[0]],jobs:js,status:rfq?"open":"approved",vendor_ref:rfq?null:(el.querySelector("#nR").value.trim()||null),created_by:(window.ME&&ME.name)||"Kyle",log:[{at:now,t:`${rfq?"RFQ":"PO"} made${title?" - "+title:""}`}]};
+      /* one RFQ / PO per job (Kyle, Nov 28): several jobs in one email get a shared number with the job on the end
+         (RFQ-1008-1086, RFQ-1008-1087...), so each job has its own quote, PO, ack and invoice. */
+      try{ const base=await nextNo(kind); const now=new Date().toISOString(); let first=null;
+        for(const jid of js){ const no=js.length>1?`${base}-${sufOf(jid)}`:base; first=first||no;
+        const sib=js.length>1?js.filter(x=>x!==jid).map(jnOf).join(" and "):"";
+        const rec={no,kind,title:title||null,vendor:rfq?null:vs[0],vendors:rfq?vs:[vs[0]],jobs:[jid],status:rfq?"open":"approved",vendor_ref:rfq?null:(el.querySelector("#nR").value.trim()||null),created_by:(window.ME&&ME.name)||"Kyle",log:[{at:now,t:`${rfq?"RFQ":"PO"} made${title?" - "+title:""}${sib?` (sent together with ${sib})`:""}`}]};
         const q=await sb.from("gvc_pos").insert(rec).select().single(); if(q.error) throw new Error(q.error.message); POS.unshift(q.data);
         // reuse a line only if it's still at the asking stage - never an order that's already placed / arriving
-        await editLines(js,(S,D)=>{ const forNcr=pre.ncr&&(D.ncrs||[]).some(x=>x.n===pre.ncr.n); vs.forEach(v=>{ const ex=!forNcr&&S.find(x=>x.name===v&&!x.rfq&&!x.po&&(rfq?["sent","replied","quote"]:["sent","replied","quote","approved"]).includes(x.status||"sent"));
+        await editLines([jid],(S,D)=>{ const forNcr=pre.ncr&&(D.ncrs||[]).some(x=>x.n===pre.ncr.n); vs.forEach(v=>{ const ex=!forNcr&&S.find(x=>x.name===v&&!x.rfq&&!x.po&&(rfq?["sent","replied","quote"]:["sent","replied","quote","approved"]).includes(x.status||"sent"));
             if(ex){ ex[rfq?"rfq":"po"]=no; if(!rfq){ ex.status="approved"; if(rec.vendor_ref) ex.quoteNo=ex.quoteNo||rec.vendor_ref; } ex.updated=now; }
-            else S.push({id:uid(),name:v,scope:title||"",sent:now,status:rfq?"sent":"approved",[rfq?"rfq":"po"]:no,quoteNo:rfq?"":(rec.vendor_ref||""),updated:now,...(forNcr?{ncr:pre.ncr.n}:{})}); }); return true; },`${no}${title?" "+title:""}: ${rfq?"asked "+vs.join(", "):"ordered from "+vs[0]}`);
-        close(); selNo=no; if(typeof cur!=="undefined"&&cur!=="pos") shellGo("pos"); else render(); toTop(); say(`${no} made`);
+            else S.push({id:uid(),name:v,scope:title||"",sent:now,status:rfq?"sent":"approved",[rfq?"rfq":"po"]:no,quoteNo:rfq?"":(rec.vendor_ref||""),updated:now,...(forNcr?{ncr:pre.ncr.n}:{})}); }); return true; },`${no}${title?" "+title:""}: ${rfq?"asked "+vs.join(", "):"ordered from "+vs[0]}`); }
+        const no=first; close(); selNo=no; if(typeof cur!=="undefined"&&cur!=="pos") shellGo("pos"); else render(); toTop(); say(js.length>1?`${js.length} ${rfq?"RFQs":"POs"} made - one per job (${base}-…)`:`${no} made`);
       }catch(e){ go.disabled=false; say("Couldn't make it: "+e.message); }
     };
   });

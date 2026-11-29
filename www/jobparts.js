@@ -231,7 +231,7 @@ function stepConfirm(p,k,after){
   const today=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
   const th=p.thumb_path&&urls[p.thumb_path];
   const box=document.createElement("div"); box.className="bcf";
-  box.innerHTML=`<div class="bcfb" role="alertdialog" aria-label="${S.title}">
+  box.innerHTML=`<div class="bcfb" role="alertdialog" aria-label="${full?"Change "+TASKNAME[k].toLowerCase():S.title}">
     <div class="t">${full?"Change":S.title} · ${esc(p.part_no)}</div>
     <div class="s">${k==="bent"?`${p.bends} bend${p.bends>1?"s":""} · `:p.cut_len?`${frac16(p.cut_len)} · ${esc(p.profile||"")} · `:""}qty ${q} · now: ${full?S.done.toLowerCase():cur?`${cur} of ${q} ${S.verb}`:S.not.toLowerCase()}</div>
     ${th?`<img src="${th}" alt="">`:""}
@@ -443,8 +443,10 @@ function sawBody(list){
   const by={}; list.forEach(p=>{ const k=(p.profile||p.name||"?")+(/^alum/i.test(p.material||"")?" · aluminum":""); (by[k]=by[k]||[]).push(p); });
   return Object.keys(by).sort(natural).map(k=>{ const L=by[k].sort((a,b)=>(+b.cut_len||0)-(+a.cut_len||0)); const tot=L.reduce((a,p)=>a+(+p.cut_len||0)*(p.qty||1),0), pcs=L.reduce((a,p)=>a+(p.qty||0),0);
     const open=true;
-    return `<div class="grp open"><div class="gh" style="cursor:default;grid-template-columns:1fr auto"><span><div class="gn">${esc(k)}</div><div class="gs">${(()=>{ const lf=L.reduce((a,p)=>a+Math.max(0,(p.qty||1)-Math.min(p.qty||1,stepQty(p,"cut"))),0); const lw=L.filter(p=>!here(p)).reduce((a,p)=>a+Math.max(0,(p.qty||1)-Math.min(p.qty||1,stepQty(p,"cut"))),0);
-      return lf?`${lf-lw?`<b style="color:#ffb14a">${lf-lw} pcs ready to cut</b>`:""}${lw?`${lf-lw?" · ":""}${lw} pcs waiting on material`:""} · ${pcs} total · ${(tot/12).toFixed(1)} ft`:`all ${pcs} pcs cut`; })()}</div></span></div>
+    return `<div class="grp open"><div class="gh" style="cursor:default;grid-template-columns:1fr auto"><span><div class="gn">${esc(k)}</div><div class="gs">${(()=>{ /* same rule as the cards (review Nov 28): not ordered -> not ready; on an order not here yet -> waiting */
+      const lq=p=>Math.max(0,(p.qty||1)-Math.min(p.qty||1,stepQty(p,"cut")));
+      const lf=L.reduce((a,p)=>a+lq(p),0), ln=L.filter(p=>p.not_ordered).reduce((a,p)=>a+lq(p),0), lw=L.filter(p=>!p.not_ordered&&!here(p)).reduce((a,p)=>a+lq(p),0), lr=lf-ln-lw;
+      return lf?[lr?`<b style="color:#ffb14a">${lr} pcs ready to cut</b>`:"",lw?`${lw} pcs waiting on material`:"",ln?`${ln} pcs not ordered`:""].filter(Boolean).join(" · ")+` · ${pcs} total · ${(tot/12).toFixed(1)} ft`:`all ${pcs} pcs cut`; })()}</div></span></div>
       <div class="gb">${L.map(sawRow).join("")}</div></div>`; }).join("");
 }
 /* saw card v2 (Nov 28 review): cut length big, qty left, part, ends/drill (needed at the saw), cut + prep status;

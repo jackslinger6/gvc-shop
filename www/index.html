@@ -503,9 +503,20 @@ window.jobColor=jid=>{ const live=j=>j&&j.stage!=="done"&&!j.archived&&j.id!=="i
 /* Readable text (Kyle, Nov 28): never one big paragraph - long notes are split into short lines at sentence ends,
    " | " separators, semicolons and line breaks. Returns HTML (escaped). */
 window.gvcLines=(text,cls)=>{ const t=String(text||"").trim(); if(!t) return "";
-  const parts=t.split(/\n+|\s+\|\s+|;\s+|(?<=[.!?])\s+(?=[A-Z0-9"'(])/).map(x=>x.trim().replace(/^[-•·]\s*/,"")).filter(Boolean);
+  /* keep each dated entry whole ("Nov 6: partial pickup - all the aluminum; steel still to come."): split at line breaks,
+     " | " and the start of a new date; only a very long entry is split further at sentence ends */
+  const M="(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \\d{1,2}:";
+  const parts=t.split(new RegExp(`\\n+|\\s+\\|\\s+|\\s+(?=${M})`)).flatMap(c=>c.length>200?c.split(/(?<=[.!?])\s+(?=[A-Z0-9"'(])/):[c]).map(x=>x.trim().replace(/^[-•·]\s*/,"")).filter(Boolean);
   if(parts.length<2) return `<div class="gline1">${esc(t)}</div>`;
   return `<div class="${cls||"glines"}">${parts.map(p=>`<div>${esc(p)}</div>`).join("")}</div>`; };
+/* job label for cards (review Nov 28): "1086WT · Avalanche", "1088WT · Mark's Hauling", "2018G · Prime Towing" */
+window.jobShort=x=>{ const j=typeof x==="string"?(typeof job==="function"&&(jobs.concat(typeof archivedJobs!=="undefined"?archivedJobs:[])).find(o=>o.id===x)):x; if(!j) return String(x||"");
+  const num=window.jobNum?window.jobNum(j.name):""; let rest=num?String(j.name).replace(/^\s*\S+\s*[-–:]?\s*/,"").trim():String(j.name);
+  rest=rest.split(/\s+[-–]\s+/)[0].replace(/\s+(winch tractor|tote truck)$/i,"").trim();
+  return num?(rest&&rest!==num?`${num} · ${rest}`:num):rest; };
+/* what an order is, without the job numbers it already shows: "1086WT + 1087WT laser cut - x" -> "Laser cut - x" */
+window.shortWhat=(t,n)=>{ let s=String(t||"").trim(); for(let i=0;i<4;i++) s=s.replace(/^(?:#?[A-Z]*\d{4}[A-Z]{0,3}(?:[_-]\d+[A-Z]*)?|INV)\s*(?:[+&,/]|and)?\s*/i,"").replace(/^[-–:·]\s*/,"");
+  s=s.replace(/^./,c=>c.toUpperCase()); n=n||70; return s.length>n?s.slice(0,n-1).replace(/\s+\S*$/,"")+"…":s; };
 window.jobGrad=ids=>{ ids=[...new Set((ids||[]).filter(Boolean))]; if(!ids.length) return "";
   const cs=ids.map(id=>window.jobColor(id)); if(cs.length===1) return `--jc:${cs[0]}`;
   const n=cs.length, stop=(c,i,mix)=>{ const a=(i*100/n).toFixed(2), b=((i+1)*100/n).toFixed(2); const v=mix?`color-mix(in srgb,${c} 16%,var(--panel2))`:c; return `${v} ${a}%,${v} ${b}%`; };
@@ -1040,9 +1051,9 @@ function jobOverviewHTML(j){
   /* Now / Last / Next at the top of every job (Kyle, Nov 28) - the latest log entry lives here now, not at the bottom */
   const wbox=nxt=>{ const s0=stOf(j), si=SIDX[j.stage], ns=si!=null&&STAGES[si+1]&&j.stage!=="done"?STAGES[si+1]:null;
     const lt=last?String(last.text).replace(/^[A-Z][a-z]{2} \d{1,2}:\s*/,"").split(/\s+\|\s+|\n|\s+\(|(?<=[.!?])\s+/)[0].replace(/[.,;:]$/,"").replace(/^./,c=>c.toUpperCase()):"";
-    const nx=(nxt||[]).filter(Boolean).slice(0,2); if(ns&&nx.length<2) nx.push(`Moves to ${ns.t}`);
+    const nx=(nxt||[]).filter(Boolean).slice(0,1); if(ns&&!nx.length) nx.push(`Moves to ${ns.t}`);
     return `<div class="wbox"><span>Now</span><b class="now">${esc(s0.t)}<small>${[A.length?`${done} of ${A.length} tasks done`:"",act.length?`${act.length} open order${act.length>1?"s":""}`:"",ncrN?`${ncrN} open NCR${ncrN>1?"s":""}`:""].filter(Boolean).join(" · ")||"&nbsp;"}</small></b>
-      ${last?`<span>Last</span><b><button type="button" class="wlink" data-jgo="notes">${esc(lt.length>160?lt.slice(0,157)+"…":lt)}</button><small>${esc(fmt(last.at))}</small></b>`:""}
+      ${last?`<span>Last</span><b><button type="button" class="wlink" data-jgo="notes">${esc(lt.length>90?lt.slice(0,88).replace(/\s+\S*$/,"")+"…":lt)}</button><small>${esc(fmt(last.at))}</small></b>`:""}
       ${nx.length?`<span>Next</span><b>${nx.map((x,i)=>i?`<small>then ${esc(x)}</small>`:esc(x)).join("")}</b>`:""}</div>`; };
   const foot=`${j.summary?`<div class="jsum"><span class="lbl">Card note</span>${window.gvcLines(j.summary)}</div>`:""}`;
   const sec=t=>`<div class="sec"><span>${t}</span></div>`;
@@ -1076,13 +1087,13 @@ function jobOverviewHTML(j){
   const nm=String(j.name||""), short=t=>String(t).split(nm).join("").replace(/\s*\(\s*\)/g,"").replace(/\s*[-–:·]\s*(?=\(|$)/g," ").replace(/:\s*$/,"").replace(/\s{2,}/g," ").trim()||t;
   const items=[...liveAuto().filter(t=>t.job===j.id).map(t=>({text:short(t.text),go:t.ncr?"ncr":/quote|order|pick up|count|reply|supplier|russel|grandview|PO-|RFQ-/i.test(t.text)?"orders":/assign|task|bend|weld|build/i.test(t.text)?"tasks":""})),
                ...liveMine().filter(t=>t.job_id===j.id).map(t=>({text:short(t.text),go:""}))];
-  const next=items.slice(0,4).map(t=>({...t,text:tdShort(t.text,[j])})).map(t=>t.go?`<button type="button" class="jnext" data-jgo="${t.go}"><span>${esc(t.text)}</span><span class="ochev" aria-hidden="true">›</span></button>`:`<div class="jnext"><span>${esc(t.text)}</span></div>`);
-  if(items.length>4) next.push(`<div class="jnext jmore">+ ${items.length-4} more on your To do list</div>`);
+  const next=items.slice(1,5).map(t=>({...t,text:tdShort(t.text,[j])})).map(t=>t.go?`<button type="button" class="jnext" data-jgo="${t.go}"><span>${esc(t.text)}</span><span class="ochev" aria-hidden="true">›</span></button>`:`<div class="jnext"><span>${esc(t.text)}</span></div>`);
+  if(items.length>5) next.push(`<div class="jnext jmore">+ ${items.length-5} more on your To do list</div>`);
   const attn=[dec?`<button type="button" class="jnext" data-jgo="ncr"><span class="ostat" style="--c:#ff6b5a">Decide</span><span>${dec} NCR${dec>1?"s":""} waiting for a decision</span><span class="ochev" aria-hidden="true">›</span></button>`:"",
     blocked.length?`<button type="button" class="jnext" data-jgo="tasks"><span class="ostat" style="--c:#f5b041">Blocked</span><span>${blocked.length} task${blocked.length>1?"s":""} waiting: ${esc([...new Set(blocked.flatMap(x=>x.bl))].slice(0,3).join(" · "))}</span><span class="ochev" aria-hidden="true">›</span></button>`:""].join("");
   // Needs your attention first; progress next; stage changes are deliberate, so they sit lower and aren't the loudest button
-  return `${wbox(items.slice(0,2).map(t=>tdShort(t.text,[j])))}${attn?`${sec("Needs your attention")}<div class="jnexts jattn">${attn}</div>`:""}
-    ${sec("To do on this job")}<div class="jnexts">${next.join("")||`<div class="jnext jnone">Nothing waiting on you for this job.</div>`}</div>
+  return `${wbox(items.slice(0,1).map(t=>tdShort(t.text,[j])))}${attn?`${sec("Needs your attention")}<div class="jnexts jattn">${attn}</div>`:""}
+    ${next.length?`${sec("Also to do on this job")}<div class="jnexts">${next.join("")}</div>`:""}
     ${cnt?`<div class="jcnt">${cnt}</div>`:""}
     <div class="jtiles">${prog}${tOrd}${tNcr}</div>
     <div class="jquick" id="jQuick"></div>
@@ -1238,10 +1249,9 @@ function drawDlgCore(){
    </div>
    <div class="err" id="err"></div>
    <section class="jsec" data-jsec="overview">
-   ${lifeRow(j)}
    ${(()=>{ const stg=ONGOING(j)?`<div class="stagebar"><span class="now">Ongoing job</span><span style="color:var(--muted)">no stages - anyone can punch in any time</span><button id="back" hidden></button><button id="next" hidden></button></div>`:`<div class="stagebar"><span class="jstg">${stagePills(j)}</span><span style="flex:1"></span>
      <button class="btn sm ghost" type="button" id="back" aria-expanded="false" aria-controls="stgPanel" title="Pick any stage - you see the change before it's saved">Change stage</button>
-     <button class="btn sm" type="button" id="next" ${i===STAGES.length-1?"disabled":""} title="Review moving the job to the next stage">Next stage: ${i<STAGES.length-1?STAGES[i+1].t:"-"} →</button></div><div id="stgPanel" hidden></div>`; return jobOverviewHTML(j).replace("<!--stage-->",()=>stg); })()}
+     <button class="btn sm" type="button" id="next" ${i===STAGES.length-1?"disabled":""} title="Review moving the job to the next stage">Next stage: ${i<STAGES.length-1?STAGES[i+1].t:"-"} →</button></div><div id="stgPanel" hidden></div>`; return jobOverviewHTML(j).replace("<!--stage-->",()=>lifeRow(j)+stg);   /* planning / stage controls sit under the status, not on top (review Nov 28) */ })()}
 
    </section>
    <section class="jsec" data-jsec="tasks">
