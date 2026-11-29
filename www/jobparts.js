@@ -198,6 +198,37 @@ body.light .bcfb{background:#fff;color:#14161a;border-color:#d6d9de} body.light 
     if(t.data) p.tasks=[t.data].concat(p.tasks||[]);
     close(); after&&after(); };
 }
+/* Printable saw cut & prep list (Kyle Nov 28): paper copy for the saw; boxes to tick; what's already cut shows who/when.
+   Opens the phone/PC print screen - pick the shop's Wi-Fi printer there. */
+function printSaw(jobNo,jobName,rows){
+  const by={}; rows.forEach(p=>{ const k=(p.profile||p.name||"?")+(/^alum/i.test(p.material||"")?" · aluminum":""); (by[k]=by[k]||[]).push(p); });
+  const box=on=>`<span class="bx">${on?"✓":""}</span>`;
+  const left=rows.filter(p=>!p.not_ordered&&!stepDone(p,"cut")).length;
+  const stat=p=>{ const c=stepInfo(p,"cut"), b=stepInfo(p,"bevel_deburr");
+    return [stepDone(p,"cut")?`CUT ${esc(c.by||"")} ${esc(fmtD(c.at))}`:stepQty(p,"cut")?`cut ${stepQty(p,"cut")} of ${p.qty||1}`:p.not_ordered?"NOT ORDERED":p.order_ref?"stock: "+esc(p.order_ref):"",
+      stepDone(p,"bevel_deburr")?`bevel ${esc(b.by||"")} ${esc(fmtD(b.at))}`:"",/SHORT:/.test(p.notes||"")?"<b>SHORT STOCK</b>":"",/check before cutting/.test(p.notes||"")?"<b>CHECK WALL</b>":""].filter(Boolean).join(" · "); };
+  const html=`<!doctype html><html><head><meta charset="utf-8"><title>Saw cut list - ${esc(jobNo)}</title><style>
+    body{font:12px Arial,sans-serif;margin:14px;color:#000} h1{font-size:18px;margin:0} .meta{color:#333;font-size:11px}
+    .top{display:flex;justify-content:space-between;gap:10px;border-bottom:2px solid #000;padding-bottom:6px}
+    h2{font-size:13px;background:#e6e6e6;padding:4px 6px;margin:12px 0 0;break-after:avoid}
+    table{width:100%;border-collapse:collapse} th,td{border:1px solid #999;padding:4px 5px;text-align:left;vertical-align:top} th{font-size:10px;background:#f4f4f4}
+    td.len{font-size:15px;font-weight:bold;white-space:nowrap} td.q{font-size:14px;font-weight:bold;text-align:center} tr{break-inside:avoid}
+    tr.done td{color:#666} tr.done td.len{text-decoration:line-through}
+    .bx{display:inline-block;width:16px;height:16px;border:1.5px solid #000;text-align:center;line-height:16px;font-weight:bold}
+    .sign{display:flex;gap:30px;margin-top:16px}.sign span{flex:1;border-top:1px solid #000;padding-top:4px}
+    @media print{ body{margin:8mm} }</style></head><body>
+    <div class="top"><div><h1>Saw cut &amp; prep - ${esc(jobNo)}</h1><div class="meta">${esc(jobName||"")} · ${rows.length} cuts · ${rows.reduce((a,p)=>a+(p.qty||0),0)} pcs · ${left?left+" still to cut":"all cut"}</div></div>
+    <div class="meta">Printed ${new Date().toLocaleDateString("en-CA",{month:"short",day:"numeric",year:"numeric"})}<br>Tick Cut + Bevel/deburr as you go. Mark it in the app too.<br>Look up the part no. in the app for the drawing.</div></div>
+    ${Object.keys(by).sort(natural).map(k=>{ const L=by[k].sort((a,b)=>(+b.cut_len||0)-(+a.cut_len||0)); const ft=L.reduce((a,p)=>a+(+p.cut_len||0)*(p.qty||1),0)/12;
+      return `<h2>${esc(k)} · ${L.reduce((a,p)=>a+(p.qty||0),0)} pcs · ${ft.toFixed(1)} ft</h2><table><tr><th>Cut</th><th>Bev/<br>deburr</th><th>Length</th><th>Qty</th><th>Part</th><th>Ends</th><th>Drill</th><th>Status</th></tr>
+      ${L.map(p=>`<tr class="${stepDone(p,"cut")?"done":""}"><td>${box(stepDone(p,"cut"))}</td><td>${box(stepDone(p,"bevel_deburr"))}</td><td class="len">${frac16(p.cut_len)}</td><td class="q">${p.qty||1}</td><td><b>${esc(p.part_no)}</b><br><span class="meta">${esc(p.assembly||"")}</span></td><td>${esc(p.end_cuts||"square")}</td><td>${esc(p.holes||"")}</td><td>${stat(p)}</td></tr>`).join("")}</table>`; }).join("")}
+    <div class="sign"><span>Cut by</span><span>Date</span><span>Notes</span></div>
+    <script>window.onload=()=>setTimeout(()=>print(),400)<\/script></body></html>`;
+  const w=window.open("","_blank");
+  if(w){ w.document.open(); w.document.write(html); w.document.close(); return; }
+  const f=document.createElement("iframe"); f.style.cssText="position:fixed;width:0;height:0;border:0"; document.body.appendChild(f);
+  f.contentDocument.open(); f.contentDocument.write(html.replace(/<script>[\s\S]*?<\/script>/,"")); f.contentDocument.close(); setTimeout(()=>{ try{ f.contentWindow.print(); }catch(e){ alert("Printing isn't available here - open the app on the PC to print."); } setTimeout(()=>f.remove(),60000); },600);
+}
 const realAsm=a=>!!a&&!/^\s*[\d.\/]+\s*"?\s*(?:\(|ga\b|alum|steel|ss\b|qt|stain)/i.test(a);   // flat parts come in with the material as their "assembly"
 const asmName=a=>String(a).replace(/^\d{3,5}(?:_\d+)?[A-Z]{0,2}\s*-\s*/i,"").replace(/\s*\(\d+\)$/,"").replace(/\s*_\d+_*\s*Body\s*\d+$/i,"").replace(/\s+/g," ").trim().toUpperCase();
 function groups(list,all){
@@ -262,7 +293,7 @@ function draw(jobNo,jobName,allRows){
   const fsum=[ordf==="no"?"Not ordered yet":ordf==="yes"?"Ordered":"",mk,th,flt==="bent"?"Has bends":flt==="flat"?"Flat parts":flt==="tobend"?"Still to bend":flt==="done"?"Bent":""].filter(Boolean);
   D.innerHTML=`<div class="jp">
     <div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">${esc(jobNo)} · Parts & drawings</h3><button class="btn ghost" type="button" id="jpBack">${origin?"Close":"Back to job"}</button></div>
-    <div class="sum">${station==="saw"?`${rows.length} saw cuts · ${rows.reduce((a,p)=>a+(p.qty||0),0)} pcs${rows.filter(p=>!p.not_ordered&&!stepDone(p,"cut")).length?` · <b>${rows.filter(p=>!p.not_ordered&&!stepDone(p,"cut")).length} still to cut</b>`:" · all cut"}${nNo?` · ${nNo} not ordered yet`:""} <button class="btn sm" type="button" id="jpSawMaster" style="margin-left:6px">Master cut list</button>`:""}${station==="saw"?"":`${rows.length-nNo} parts · ${bent} with bends · ${rows.length-nNo-bent} flat parts${rows.length?` · ${rows.filter(p=>!p.not_ordered).reduce((a,p)=>a+(p.qty||0),0)} pcs`:""}${nTb?` · <button type="button" class="linkb" id="jpTb">${nTb} still to bend</button>`:""}${nNo?` · <button type="button" class="linkb" id="jpNo">${nNo} from the model not ordered yet</button>`:""}`}</div>
+    <div class="sum">${station==="saw"?`${rows.length} saw cuts · ${rows.reduce((a,p)=>a+(p.qty||0),0)} pcs${rows.filter(p=>!p.not_ordered&&!stepDone(p,"cut")).length?` · <b>${rows.filter(p=>!p.not_ordered&&!stepDone(p,"cut")).length} still to cut</b>`:" · all cut"}${nNo?` · ${nNo} not ordered yet`:""} <button class="btn sm" type="button" id="jpSawMaster" style="margin-left:6px">Master cut list</button><button class="btn sm primary" type="button" id="jpSawPrint" style="margin-left:6px">🖨 Print cut list</button>`:""}${station==="saw"?"":`${rows.length-nNo} parts · ${bent} with bends · ${rows.length-nNo-bent} flat parts${rows.length?` · ${rows.filter(p=>!p.not_ordered).reduce((a,p)=>a+(p.qty||0),0)} pcs`:""}${nTb?` · <button type="button" class="linkb" id="jpTb">${nTb} still to bend</button>`:""}${nNo?` · <button type="button" class="linkb" id="jpNo">${nNo} from the model not ordered yet</button>`:""}`}</div>
     ${nSaw?`<div class="jptabs"><button type="button" class="btn sm${station==="laser"?" primary":""}" data-st="laser">Laser &amp; bend</button><button type="button" class="btn sm${station==="saw"?" primary":""}" data-st="saw">Saw cut &amp; prep (${nSaw})</button></div>`:""}
     <div class="jpbar"><input id="jpQ" type="search" placeholder="Search part number, name, assembly, material…" value="${esc(q)}">
       <button class="btn sm${nF?" primary":""}" type="button" id="jpF" aria-haspopup="dialog">Filter${nF?` · ${nF}`:""}</button>
@@ -320,6 +351,7 @@ function draw(jobNo,jobName,allRows){
     if(r.data&&r.data.signedUrl) window.open(r.data.signedUrl,"_blank"); });
   $("#jpImp").onclick=()=>importBox(jobNo,jobName);
   $("#jpImp3").onclick=()=>import3dBox(jobNo,jobName,rows);
+  const sp=$("#jpSawPrint"); if(sp) sp.onclick=()=>printSaw(jobNo,jobName,allRows.filter(p=>p.process==="saw"));
   const sm=$("#jpSawMaster"); if(sm) sm.onclick=async()=>{ const r=await sb.storage.from("gvc-parts").createSignedUrl(`jobs/${jobNo}/pdf/_SAW-MASTER.pdf`,3600); if(!r.data||!r.data.signedUrl){ alert("No master saw cut list for "+jobNo+" yet."); return; } viewDrawing("data:image/gif;base64,R0lGODlhAQABAAAAACw=",jobNo+" · master saw cut list",false,r.data.signedUrl); };
   const openPart3D=async pn=>{ const p=rows.find(x=>x.part_no===pn); if(!p||!p.model_path){ alert("No 3D model for "+pn+" yet"); return; }
     const r=await sb.storage.from("gvc-parts").createSignedUrl(p.model_path,60*60); if(r.data&&r.data.signedUrl) open3D(r.data.signedUrl,p.part_no+" · 3D",{part:p}); };
