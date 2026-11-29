@@ -510,7 +510,11 @@ function pickTask(){
   const minej=act.filter(mine);
   const shopj=act.filter(j=>!minej.includes(j)&&crewPunch(j));
   const office=isCrew()?[]:act.filter(j=>!minej.includes(j)&&!shopj.includes(j)&&j.id!=="inventory");
-  const other=shopj;
+  /* order (Kyle, Nov 29): the truck closest to paint first (1086 in Fabrication before 1087 waiting on parts);
+     once a truck is at paint or later it drops below the ones still being built; the general shop job goes last */
+  const SO=typeof STAGES!=="undefined"?STAGES.map(x=>x.k):[], si=k=>{ const n=SO.indexOf(k); return n<0?-1:n; }, pIdx=si("paint");
+  const rank=j=>{ if(/\bshop\b/i.test(j.name)&&!/WT|tote|truck/i.test(j.name)) return -1e4; const n=si(j.stage); return pIdx>=0&&n>=pIdx?-5e3+n:n; };
+  const other=shopj.slice().sort((a,b)=>rank(b)-rank(a));
   const item=j=>{ const on=open&&open.job_id===j.id; const c=window.jobColor?window.jobColor(j.id):"#8e96a3"; const t=(j.assemblies||[]).filter(a=>a.status!=="done");
     return `<button class="pkt ${on?"on":""}" type="button" data-pj="${esc(j.id)}" style="--c:${c}"><b>${esc(j.name)}</b><small>${t.length?esc(t.slice(0,4).map(a=>a.name).join(" · "))+(t.length>4?` +${t.length-4} more`:""):"no open tasks"}${on?" · ON THE CLOCK":""}</small></button>`; };
   const ov=document.createElement("div"); ov.className="shov"; ov.innerHTML=`<div class="shsheet" role="dialog" aria-modal="true" style="max-height:80vh;overflow:auto"><h3>Punch in on…</h3>
