@@ -35,14 +35,19 @@ function show(r){
   $("#rcAsk").onclick=()=>{ closeDlg(); const f=$("#chatFab"); if(f&&f.onclick) f.onclick(); setTimeout(()=>{ const b=$("#chatIn"); if(b){ b.value=`About the talk "${r.title}" (${fmt(r.at||r.created_at)}): `; b.focus(); } },300); };
 }
 window.showRecap=async d=>{ await load(); const r=recaps.find(x=>x.id===d.recap_id)||{title:d.title,recap:d.recap,transcript:d.transcript,at:new Date().toISOString()}; show(r); if(typeof render==="function") render(); };
+/* recordings that turned out to be nothing (no shop talk, empty) are kept but folded at the bottom (Nov 28 review) */
+const empty=r=>!String(r.recap||"").trim()||/^no (shop|useful)|nothing to recap|not a shop conversation/i.test(String(r.title||"")+" "+String(r.recap||"").slice(0,120));
 window.openRecaps=async()=>{ await load();
+  const good=recaps.map((r,i)=>({r,i})).filter(x=>!empty(x.r)), bad=recaps.map((r,i)=>({r,i})).filter(x=>empty(x.r));
   dlg(`<div class="rcl"><h3 style="margin:0 0 10px;font:600 20px var(--font-display);letter-spacing:.06em">TALKS</h3>
-    ${recaps.length?recaps.map((r,i)=>`<button class="it" type="button" data-rc="${i}"><b>${esc(r.title||"Conversation")}</b><small>${fmt(r.at||r.created_at)}</small></button>`).join(""):`<div class="tnote">No recorded conversations yet. Tap Record (or Rec on the widget) before you talk to Randy.</div>`}
+    ${good.length?good.map(({r,i})=>`<button class="it" type="button" data-rc="${i}"><b>${esc(r.title||"Conversation")}</b><small>${fmt(r.at||r.created_at)}</small></button>`).join(""):recaps.length?`<div class="tnote">No conversations with anything to recap yet.</div>`:""}
+    ${bad.length?`<details style="margin-top:8px"><summary class="tnote" style="cursor:pointer">${bad.length} recording${bad.length>1?"s":""} with nothing to recap</summary>${bad.map(({r,i})=>`<button class="it" type="button" data-rc="${i}" style="opacity:.6"><b>${esc(r.title||"Conversation")}</b><small>${fmt(r.at||r.created_at)}</small></button>`).join("")}</details>`:""}
+    ${recaps.length?"":`<div class="tnote">No recorded conversations yet. Tap Record (or Rec on the widget) before you talk to Randy.</div>`}
     <div class="row" style="margin-top:10px"><span style="flex:1"></span><button class="btn" type="button" onclick="closeDlg()">Close</button></div></div>`);
   document.querySelectorAll("[data-rc]").forEach(b=>b.onclick=()=>show(recaps[+b.dataset.rc]));
 };
 // home: a line for the latest talk (last 3 days)
-window.recapLine=()=>{ const r=recaps[0]; if(!r) return ""; if(Date.now()-new Date(r.created_at).getTime()>3*864e5) return "";
+window.recapLine=()=>{ const r=recaps.find(x=>!empty(x)); if(!r) return ""; if(Date.now()-new Date(r.created_at).getTime()>3*864e5) return "";
   return `<button class="rlast" type="button" onclick="window.showRecap({recap_id:'${r.id}'})">🎙 <span><b>Latest talk:</b> ${esc(r.title||"Conversation")} · ${fmt(r.at||r.created_at)} - tap to read</span></button>`; };
 setInterval(()=>{ if(!loaded&&typeof db!=="undefined"&&db){ loaded=true; load().then(()=>{ if(typeof cur!=="undefined"&&cur==="home"&&typeof render==="function") render(); }); } },1500);
 })();

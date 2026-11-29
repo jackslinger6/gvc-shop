@@ -21,6 +21,7 @@ css.textContent=`
 .rvv .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0}
 .rvv select,.rvv input,.rvv textarea{font:inherit;font-size:13px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
 .rvv textarea{width:100%;min-height:70px}
+.rvv .rwhat{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.rvv .rdet[open]~* .rwhat,.rvv .rc:has(.rdet[open]) .rwhat{-webkit-line-clamp:unset;display:block}
 .rvv .rc{border:1px solid var(--line);border-left:4px solid var(--c);border-radius:8px;padding:10px 12px;margin:8px 0;background:rgba(0,0,0,.28)}
 .rvv .rh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .rvv .pill{font-size:11px;padding:1px 8px;border-radius:999px;border:1px solid var(--c);color:var(--c)}
@@ -80,7 +81,7 @@ window.renderRevs=function(){
   const openSel=list.filter(r=>r.status==="open");
   let h=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 style="font-family:var(--font-display);letter-spacing:.05em;margin:0">Model revisions</h2><span style="flex:1"></span>
      <button class="btn primary" type="button" id="rvAdd">+ Revision</button></div>
-   <div class="lbl" style="margin-top:4px">${isAdm()?"Things found in the shop that need changing in the model. The crew's go to you first (For Kyle). Send the approved ones to Jessie as one list - he marks them done himself from his link, then you check his update.":"Something in the shop that should change in the model? Log it with a photo. Kyle looks it over and sends it to Jessie."}</div>
+   <details class="lbl" style="margin-top:4px"><summary style="cursor:pointer">How this works</summary>${isAdm()?"Things found in the shop that need changing in the model. The crew's go to you first (For Kyle). Send the approved ones to Jessie as one list - he marks them done himself from his link, then you check his update.":"Something in the shop that should change in the model? Log it with a photo. Kyle looks it over and sends it to Jessie."}</details>
    <div class="row"><select id="rvJob">${jobOpts(jf,"All jobs")}</select>
      ${[["active","Active"],...(cnt("review")||isAdm()?[["review",`For Kyle (${cnt("review")})`]]:[]),["open",`Not sent (${cnt("open")})`],["question",`Questions (${cnt("question")})`],["sent",`With Jessie (${cnt("sent")})`],["done",`To check (${cnt("done")})`],["closed","Closed"],["all","All"]].map(([k,t])=>`<button class="btn sm ${filt===k?"primary":""}" type="button" data-rf="${k}">${t}</button>`).join("")}</div>
    <div class="rmsg lbl" style="color:#ffd28a;min-height:16px"></div>`;
@@ -100,11 +101,9 @@ window.renderRevs=function(){
   h+=list.map(r=>{ const s=ST[r.status]||ST.open; const f=r.files||{};
     return `<div class="rc" style="--c:${s[1]}"><div class="rh">${r.status==="open"&&isAdm()?`<input type="checkbox" data-rsel="${r.id}" ${sel.has(r.id)?"checked":""} aria-label="Select ${tagOf(r)}">`:""}<b>${tagOf(r)}</b><span>${esc(jobName(r.job_id))}</span><span class="lbl">${r.kind==="fix"?"Fix":"Improvement"}${r.ncr?` · from NCR-${String(r.ncr).padStart(3,"0")}`:""}</span>${r.part?`<span class="lbl">· ${esc(r.part)}</span>`:""}<span style="flex:1"></span><span class="pill">${s[0]}</span></div>
       ${edit===r.id?`<textarea data-rwhat="${r.id}">${esc(r.what)}</textarea><div class="row"><input data-rpart="${r.id}" value="${esc(r.part||"")}" placeholder="Part / area" style="flex:1"><button class="btn sm primary" type="button" data-rsave="${r.id}">Save</button></div>`
-        :`<div style="margin-top:6px;white-space:pre-wrap">${esc(r.what)}</div>`}
-      ${(r.photos||[]).length?`<div class="ph">${r.photos.map(p=>photoUrls[p]?`<img src="${photoUrls[p]}" alt="Photo for ${tagOf(r)}" data-rzoom="${esc(p)}">`:"").join("")}</div>`:""}
+        :`<div class="rwhat" style="margin-top:6px;white-space:pre-wrap">${esc(r.what)}</div>`}
       ${r.jesse_note?`<div class="lbl" style="margin-top:6px;color:var(--text)">${r.status==="question"?"<b>Jessie asks:</b> ":"Jessie: "}${esc(r.jesse_note)}</div>`:""}
-      <div class="lbl" style="margin-top:6px">Logged ${fmt(r.created_at)}${r.sent_at?" · sent "+fmt(r.sent_at):""}${r.done_at?" · Jessie done "+fmt(r.done_at):""}${r.checked_at?" · checked "+fmt(r.checked_at):""}</div>
-      ${["done","checked"].includes(r.status)||Object.values(f).some(Boolean)?`<div class="row"><span class="lbl">Updated:</span>${FILES.map(([k,t])=>`<label class="chk"><input type="checkbox" data-rfile="${r.id}|${k}" ${f[k]?"checked":""}>${t}</label>`).join("")}</div>`:""}
+      ${""/* Nov 28 review: photos, full dates and the file checklist are in Details */}
       <div class="row">
         ${!isAdm()?`<span class="lbl">${r.status==="review"?"Kyle will look at it before it goes to Jessie.":esc(s[0])}</span>`:`
         ${r.status==="review"?`<button class="btn sm primary" type="button" data-rst="${r.id}|open">✓ Approve - send with the next list</button>`:""}
@@ -113,11 +112,14 @@ window.renderRevs=function(){
         ${r.status==="question"?`<button class="btn sm primary" type="button" data-rst="${r.id}|sent">Answered - back to Jessie</button>`:""}
         ${r.status==="done"?`<button class="btn sm primary" type="button" data-rst="${r.id}|checked">✓ Checked it</button><button class="btn sm" type="button" data-rst="${r.id}|sent">Not right - back to Jessie</button>`:""}
         ${["checked","dropped"].includes(r.status)?`<button class="btn sm" type="button" data-rst="${r.id}|open">Reopen</button>`:`<button class="btn sm ghost" type="button" data-rst="${r.id}|dropped">Not doing</button>`}`}
-        <span style="flex:1"></span>
-        <button class="btn sm ghost" type="button" data-rph="${r.id}">📷 + Photo</button>
+      </div>
+      <details class="rdet" ${edit===r.id?"open":""}><summary class="lbl" style="cursor:pointer">Details${(r.photos||[]).length?` · ${r.photos.length} photo${r.photos.length>1?"s":""}`:""}</summary>
+        ${(r.photos||[]).length?`<div class="ph">${r.photos.map(p=>photoUrls[p]?`<img src="${photoUrls[p]}" alt="Photo for ${tagOf(r)}" data-rzoom="${esc(p)}">`:"").join("")}</div>`:""}
+        <div class="lbl" style="margin-top:6px">Logged ${fmt(r.created_at)}${r.sent_at?" · sent "+fmt(r.sent_at):""}${r.done_at?" · Jessie done "+fmt(r.done_at):""}${r.checked_at?" · checked "+fmt(r.checked_at):""}</div>
+        ${["done","checked"].includes(r.status)||Object.values(f).some(Boolean)?`<div class="row"><span class="lbl">Updated:</span>${FILES.map(([k,t])=>`<label class="chk"><input type="checkbox" data-rfile="${r.id}|${k}" ${f[k]?"checked":""}>${t}</label>`).join("")}</div>`:""}
+        <div class="row"><button class="btn sm ghost" type="button" data-rph="${r.id}">📷 + Photo</button>
         ${isAdm()?`<button class="btn sm ghost" type="button" data-rnote="${r.id}">Note</button>`:""}
-        <button class="btn sm ghost" type="button" data-redit="${r.id}">Edit</button>
-      </div></div>`; }).join("")||`<div class="empty" style="text-align:left">${loaded?"Nothing here. Tap + Revision when something in the shop needs a model change.":"Loading…"}</div>`;
+        <button class="btn sm ghost" type="button" data-redit="${r.id}">Edit</button></div></details></div>`; }).join("")||`<div class="empty" style="text-align:left">${loaded?"Nothing here. Tap + Revision when something in the shop needs a model change.":"Loading…"}</div>`;
   B.innerHTML=h;
   $("#rvAdd").onclick=async()=>{ if(form) return; const d=RD&&await RD.load(RDK);
     form=d?{job:d.job||"",part:d.part||"",what:d.what||"",kind:d.kind||"improvement",ncr:d.ncr||null,files:(d.files||[]).filter(x=>x.blob),restored:d._at}:{job:jf||"",part:"",what:"",files:[],kind:"improvement",ncr:null}; render(); };

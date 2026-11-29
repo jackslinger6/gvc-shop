@@ -111,8 +111,8 @@ function renderRequests(){
     const tabs=[["review",`For Kyle`,by("review").length],["approved","To order",by("approved").length],["ordered","Ordered",by("ordered").length],["done","Done",0]];
     if(!rqTab) rqTab=isAdmin()&&by("review").length?"review":"approved";
     const list=rqTab==="done"?REQ.filter(r=>["received","rejected","cancelled"].includes(r.status)&&Date.now()-new Date(r.updated_at||r.created_at)<45*864e5):by(rqTab);
-    const note={review:isAdmin()?"Crew requests wait here for you. Approve to put them on Robin's order list, or say no with a reason (they get a message).":"These are still waiting for Kyle - shown so you can see what might be coming before you place an order. Kyle approves them.",
-      approved:"Approved and ready to order. Mark each one Ordered (vendor + ETA) when it's on an order.",ordered:"On order. Tap It's here when it lands in the stock room - the person who asked gets a message.",done:"Finished in the last 45 days."}[rqTab];
+    const note={review:isAdmin()?"Approve to put it on Robin's order list, or say no.":"Waiting for Kyle to approve.",
+      approved:"Ready to order - mark Ordered when it's on an order.",ordered:"On order - tap It's here when it lands.",done:"Finished in the last 45 days."}[rqTab];   // shorter (Nov 28 review)
     B.innerHTML=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2>Supply requests</h2><span style="flex:1"></span><button class="btn primary" type="button" id="rqNew">+ Add to order list</button></div>
       <div class="tabs2">${tabs.map(([k,t,n])=>`<button class="btn sm ${rqTab===k?"primary":""}" type="button" data-rqt="${k}">${t}${n?` (${n})`:""}</button>`).join("")}</div>
       <div class="lbl">${note}</div>

@@ -171,6 +171,7 @@ function boardCard(o){
     ${flag}${["ready","delivered","shipped"].includes(o.status)?`<span class="cntb" role="button" tabindex="0" data-cnt="${o.id}">☑ Count it in</span>`:""}</button>`;
 }
 function boardHTML(act){
+  if(!act.length) return `<div class="empty" style="text-align:left;margin-top:12px">${loaded?"No open orders. Tap + New order to start one.":"Loading…"}</div>`;   // Nov 28 review: no screen of empty stages
   return `<div class="board poboard" style="grid-template-columns:repeat(${BOARD_ST.length},minmax(0,1fr))">${BOARD_ST.map(([k,t,c])=>{ const L=act.filter(o=>o.status===k);
     return `<section class="col ${L.length?"":"emptycol"}" style="--c:${c}"><div class="colhead"><h2>${t}</h2><span class="none">none</span><div class="n">${L.length||""}</div></div><div class="cards">${L.map(boardCard).join("")}</div></section>`; }).join("")}</div>
     ${!act.length?`<div class="empty" style="text-align:left;margin-top:12px">${loaded?"No open orders. Tap + New order to start one - or read a quote from email straight into a new order.":"Loading…"}</div>`:""}`;
@@ -189,9 +190,9 @@ function allOrdersHTML(){
 /* ================= list ================= */
 function renderList(B){
   const act=PR().filter(o=>!["received","cancelled"].includes(o.status));
-  const tabs=[["active","Open",act.length],...ST.map(([k,t])=>[k,t,PR().filter(o=>o.status===k).length])];
+  const tabs=[["active","Open",act.length],...ST.map(([k,t])=>[k,t,PR().filter(o=>o.status===k).length]).filter(([k,t,n])=>n||tab===k)];
   const list=tab==="active"?act:PR().filter(o=>o.status===tab);
-  const box=BOX?`<div class="lbl" style="margin-top:6px">${BOX.box==="robin"?`📧 Reading quotes from ${E(BOX.email||"Robin's email")}`:`📧 Robin's email isn't connected yet - for now it reads the quote emails ${role()==="parts"?"you forward":"Robin forwards"} to Kyle. <button class="btn sm" type="button" id="poCon" style="margin-left:4px">Connect Robin's email</button>`}</div>`:"";
+  const box=BOX?`<div class="lbl" style="margin-top:6px">${BOX.box==="robin"?`📧 Reading quotes from ${E(BOX.email||"Robin's email")}`:`<details style="display:inline"><summary style="display:inline;cursor:pointer">📧 Email not connected</summary> - for now it reads the quote emails ${role()==="parts"?"you forward":"Robin forwards"} to Kyle. <button class="btn sm" type="button" id="poCon" style="margin-left:4px">Connect Robin's email</button></details>`}</div>`:"";
   B.innerHTML=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2>${role()==="parts"?"My orders":"Robin's orders"}</h2><span class="lbl">${act.length} open${PR().filter(needsYou).length?` · ${PR().filter(needsYou).length} need attention`:""}</span><span style="flex:1"></span><button class="btn primary" type="button" id="poNew">+ New order</button></div>${box}
     <div class="stg potabs">${tabs.map(([k,t,n])=>`<button class="tab ${tab===k?"on":""}" style="--c:${k==="active"?"#ff8a2a":SL[k].c}" type="button" data-pot="${k}">${t}${n?`<span class="ct">${n}</span>`:""}</button>`).join("")}</div>
     ${tab==="active"?boardHTML(act):`<div class="pogrid">${list.map(boardCard).join("")}</div>`}

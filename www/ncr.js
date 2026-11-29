@@ -25,6 +25,7 @@ css.textContent=`
 .ntagsel{font:inherit;font-size:11px;background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:1px 4px;margin-top:3px;width:auto}
 .ncrv{margin-top:12px;max-width:1100px}
 .ncrv table{width:100%;border-collapse:collapse;font-size:13px}
+.ncrv .nwhat{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .ncrv th{text-align:left;font-weight:600;color:var(--muted);font-size:12px;padding:6px;border-bottom:1px solid var(--line)}
 .ncrv td{padding:7px 6px;border-bottom:1px solid rgba(255,255,255,.06);vertical-align:top}
 .ncrv tr.clk{cursor:pointer}.ncrv tr.clk:hover td{background:rgba(255,255,255,.03)}
@@ -282,19 +283,21 @@ window.renderNcr=function(){
   const allOpen=live.length&&live.every(r=>openRows.has(r.j.id+":"+r.x.n));
   const cols=rate?8:7;
   B.innerHTML=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 style="font-family:var(--font-display);letter-spacing:.05em;margin:0">NCR log</h2><span style="flex:1"></span>
-     <span class="lbl">Shop rate for cost</span><input id="nRate" type="number" min="0" value="${rate||""}" placeholder="$/h" style="width:80px;font:inherit;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 7px">
      <button class="btn sm ${showClosed?"primary":""}" id="nClosed">Show closed</button></div>
    <div class="fbar"><span class="lbl">Job</span><select id="nJob"><option value="">All jobs (${ALL.length})</option>${jobList.map(t=>`<option value="${esc(t.j.id)}" ${t.j.id===jobF?"selected":""}>${esc(t.j.name)} (${t.n}${t.open?`, ${t.open} open`:""})</option>`).join("")}</select>
      <span style="flex:1"></span>${live.length?`<button class="btn sm" id="nAll">${allOpen?"Collapse all":"Expand all"}</button>`:""}</div>
+   <div class="lbl" style="margin:6px 0">${open} open${jobF?"":" across all jobs"}</div>
+   <details class="ncrtot"><summary class="lbl" style="cursor:pointer">Hours &amp; cost (${jobF?"this job":"all jobs"}, open and closed)</summary>
+   <div style="margin:6px 0"><span class="lbl">Shop rate for cost</span> <input id="nRate" type="number" min="0" value="${rate||""}" placeholder="$/h" style="width:80px;font:inherit;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 7px"></div>
    <div class="sum"><div><span class="lbl">Open</span><b>${open}</b></div><div><span class="lbl">Rework hours</span><b>${+H.toFixed(1)}h</b></div><div><span class="lbl">Material</span><b>${money(M)}</b></div>${rate?`<div><span class="lbl">Total cost</span><b>${money(H*rate+M)}</b></div>`:""}
-     ${Object.entries(byType).map(([t,v])=>`<div><span class="lbl">${esc(t)}</span><b>${v.n}</b><span class="lbl">${+v.h.toFixed(1)}h${v.m?" · "+money(v.m):""}</span></div>`).join("")}</div>
+     ${Object.entries(byType).map(([t,v])=>`<div><span class="lbl">${esc(t)}</span><b>${v.n}</b><span class="lbl">${+v.h.toFixed(1)}h${v.m?" · "+money(v.m):""}</span></div>`).join("")}</div></details>
    ${live.length?`<table><thead><tr><th>NCR</th>${jobF?"":`<th class="hide-sm">Job</th>`}<th>What went wrong</th><th class="hide-sm">Type</th><th>Status</th><th class="hide-sm">Hours</th><th class="hide-sm">Material</th>${rate?`<th class="hide-sm">Cost</th>`:""}</tr></thead><tbody>
    ${live.map(r=>{ const k=r.j.id+":"+r.x.n, on=openRows.has(k);
-     return `<tr class="clk" data-nrow="${esc(k)}"><td><span class="car">${on?"▾":"▸"}</span><b>${tag(r.x.n)}</b><div class="lbl">${fmt(r.x.at).split(" ").slice(0,2).join(" ")}</div></td>${jobF?"":`<td class="hide-sm">${esc(r.j.name)}</td>`}<td>${esc(r.x.what)}<div class="lbl">${r.x.part?esc(r.x.part)+" · ":""}${esc(r.x.fix)}</div></td><td class="hide-sm">${esc(r.x.type)}</td>
+     return `<tr class="clk" data-nrow="${esc(k)}"><td><span class="car">${on?"▾":"▸"}</span><b>${tag(r.x.n)}</b><div class="lbl">${fmt(r.x.at).split(" ").slice(0,2).join(" ")}</div></td>${jobF?"":`<td class="hide-sm">${esc(r.j.name)}</td>`}<td><div class="nwhat">${esc(r.x.what)}</div>${r.x.part?`<div class="lbl">${esc(r.x.part)}</div>`:""}</td><td class="hide-sm">${esc(r.x.type)}</td>
      <td><span class="nst" style="color:${stColor[r.s.st]};border-color:${stColor[r.s.st]}">${r.s.st}</span></td><td class="hide-sm">${+r.s.h.toFixed(1)}h${r.s.unk?` <span class="lbl">+${r.s.unk}?</span>`:""}</td><td class="hide-sm">${r.x.mat?money(r.x.mat):""}</td>${rate?`<td class="hide-sm">${money(r.s.h*rate+(Number(r.x.mat)||0))}</td>`:""}</tr>`
      +(on?`<tr class="det"><td colspan="${cols}">${detailHtml(r)}</td></tr>`:""); }).join("")}</tbody></table>`
    :`<div class="empty" style="text-align:left">${ALL.length?"No open NCRs for this job. Tap Show closed to see closed ones.":`No NCRs yet. Open a job and tap "Add NCR".`}</div>`}
-   <div class="lbl" style="margin-top:8px">Tap an NCR to open or close its details. Hours come from the hour estimates on each NCR's rework tasks (set them in the week planner or when adding steps).</div>`;
+   <details class="lbl" style="margin-top:8px"><summary style="cursor:pointer">Help</summary>Tap an NCR to open or close its details. Hours come from the hour estimates on each NCR's rework tasks (set them in the week planner or when adding steps).</details>`;
   B.querySelectorAll("[data-nrow]").forEach(tr=>tr.onclick=()=>{ const k=tr.dataset.nrow; if(openRows.has(k)) openRows.delete(k); else openRows.add(k); render(); });
   B.querySelectorAll("[data-nj]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); openJob(b.dataset.nj,"ncr"); });
   $("#nJob").onchange=e=>{ jobF=e.target.value; LSset("gvcNcrJob",jobF); render(); };
