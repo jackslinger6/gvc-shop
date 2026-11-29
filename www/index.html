@@ -1082,7 +1082,7 @@ function jobOverviewHTML(j){
     blocked.length?`<button type="button" class="jnext" data-jgo="tasks"><span class="ostat" style="--c:#f5b041">Blocked</span><span>${blocked.length} task${blocked.length>1?"s":""} waiting: ${esc([...new Set(blocked.flatMap(x=>x.bl))].slice(0,3).join(" · "))}</span><span class="ochev" aria-hidden="true">›</span></button>`:""].join("");
   // Needs your attention first; progress next; stage changes are deliberate, so they sit lower and aren't the loudest button
   return `${wbox(items.slice(0,2).map(t=>tdShort(t.text,[j])))}${attn?`${sec("Needs your attention")}<div class="jnexts jattn">${attn}</div>`:""}
-    ${sec("Next up")}<div class="jnexts">${next.join("")||`<div class="jnext jnone">Nothing waiting on you for this job.</div>`}</div>
+    ${sec("To do on this job")}<div class="jnexts">${next.join("")||`<div class="jnext jnone">Nothing waiting on you for this job.</div>`}</div>
     ${cnt?`<div class="jcnt">${cnt}</div>`:""}
     <div class="jtiles">${prog}${tOrd}${tNcr}</div>
     <div class="jquick" id="jQuick"></div>
