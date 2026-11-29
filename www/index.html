@@ -1886,7 +1886,9 @@ const snoozeRows=()=>todos.filter(t=>t.source==="snooze"&&isSnoozed(t));
 const snoozedAuto=tx=>snoozeRows().find(r=>snKey(r.text)===snKey(tx));
 const isMine=t=>!t.done_at&&t.source!=="auto"&&t.source!=="snooze";
 function liveAuto(){ return autoTodos().filter(t=>!snoozedAuto(t.text)); }
-function liveMine(){ return todos.filter(t=>isMine(t)&&!isSnoozed(t)); }
+// crew/Robin preview (Nov 28 review): Kyle's own to-dos are his - the real crew/parts logins can't read gvc_todos at all,
+// so the preview shouldn't show them as theirs either
+function liveMine(){ if(window.ME&&ME.preview) return []; return todos.filter(t=>isMine(t)&&!isSnoozed(t)); }
 function snoozeUntil(kind){
   const d=new Date(); d.setHours(6,0,0,0);
   if(kind==="tomorrow"){ d.setDate(d.getDate()+1); while(d.getDay()===0||d.getDay()===6) d.setDate(d.getDate()+1); return d.toISOString(); }
