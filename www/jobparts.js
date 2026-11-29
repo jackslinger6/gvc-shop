@@ -55,6 +55,15 @@ css.textContent=`
 .jp .p2 .pd{font-size:14px;color:var(--text);opacity:.85;margin-top:2px}
 .jp .p2 .pm{font-size:13.5px;color:var(--muted);margin-top:4px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
 .jp .p2 .th{flex:none;width:72px;height:50px}
+/* flat pattern on the left (Kyle, Nov 28): what the guy is actually picking - tap to enlarge, engraving shown in blue */
+.jp .p2 .ptop{display:grid;grid-template-columns:104px minmax(0,1fr) auto;gap:12px;align-items:center}
+.jp .p2 .fth{width:104px;height:72px;background:#fff;border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:zoom-in;padding:4px;border:1px solid var(--line)}
+.jp .p2 .fth svg{width:100%;height:100%}
+.jp .p2 .fth span{color:#888;font-size:11px}
+.jp .p2 .pact{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.jp .p2 .pact .btn{min-height:44px;white-space:nowrap}
+.jp .sawpt2 .ptop{grid-template-columns:auto minmax(0,1fr)}
+@media (max-width:520px){ .jp .p2 .ptop{grid-template-columns:76px minmax(0,1fr) auto;gap:8px} .jp .p2 .fth{width:76px;height:56px} .jp .p2 .pact .btn{padding:0 10px} }
 .jp .jsb{display:inline-block;width:auto;flex:none;font-weight:700;font-size:12px;line-height:1;letter-spacing:.03em;padding:4px 7px;border-radius:6px;border:1px solid currentColor;background:transparent;margin:0}
 .jp .jsb.flat{color:#ffb14a}.jp .jsb.ok{color:var(--ok,#3ad06b)}.jp .jsb.part{color:#ffb14a}.jp .jsb.wait{color:#8fb3ff}.jp .jsb.no{color:#ff8a7a}.jp .jsb.none{color:var(--muted);border-style:dashed}
 .jp .p2 .bt{margin-top:8px}
@@ -65,7 +74,7 @@ css.textContent=`
 .jp .p2 .pmore .kv b{color:var(--text);font-weight:600}
 .jp .p2 .pmore .bt{margin-top:8px}
 .jp .sawlen2{font-weight:700;font-size:20px;line-height:1;color:var(--text);white-space:nowrap}
-@media (max-width:420px){ .jp .p2 .th{display:none} }
+
 body.light .jp .jsb.flat,body.light .jp .jsb.part{color:#a35a00} body.light .jp .jsb.ok{color:#137a3a} body.light .jp .jsb.wait{color:#2456b3} body.light .jp .jsb.no{color:#b42318}
 `;
 document.head.appendChild(css);
@@ -165,12 +174,12 @@ function partRow(p){
   const kv=[[p.bends>0?"Bends":"",p.bends>0?String(p.bends):""],["Flat size",p.flat_w?`${n3(p.flat_w)} × ${n3(p.flat_h)}`:""],["Order",p.not_ordered?"Not ordered yet":orderWord(p)],
     ["Group",grouped!=="asm"&&realAsm(p.assembly)&&p.assembly!==desc?p.assembly:""],["Notes",p.notes||""]].filter(x=>x[0]&&x[1]);
   return `<div class="pt p2" data-id="${p.id}">
-    <div class="ptop"><div class="pid">
+    <div class="ptop">${p.dxf_path?`<div class="fth" data-flt="${p.id}" role="button" tabindex="0" aria-label="Enlarge the flat pattern of ${esc(p.part_no)}">${FLT[p.part_no]?FLT[p.part_no].thumb:"<span>…</span>"}</div>`:`<div class="fth" aria-hidden="true"><span>no DXF</span></div>`}<div class="pid">
       <div class="pn">${esc(p.part_no)}${p.rev?`<span class="rv">R${p.rev}</span>`:""}${(p.revs||[]).some(v=>v.status==="pending")?` <span class="jsb part" style="vertical-align:2px">New rev waiting</span>`:""}</div>
       ${desc?`<div class="pd">${esc(desc)}</div>`:""}
       <div class="pm"><span>${esc(matText(p))}</span><span>· Qty ${p.qty||1}</span>${partStatus(p)}</div></div>
-      ${p.thumb_path&&urls[p.thumb_path]?`<div class="th" data-jv="${p.id}"><img src="${urls[p.thumb_path]}" alt="" loading="lazy"></div>`:""}</div>
-    <div class="bt">${primary}${p.pdf_path?`<button class="btn sm" type="button" data-jv="${p.id}">${p.bends>0?"Bend drawing":"Drawing"}</button>`:""}<button class="btn sm ghost" type="button" data-more="${p.id}" aria-expanded="false">More ▾</button></div>
+      <div class="pact">${primary}</div></div>
+    <div class="bt">${p.pdf_path?`<button class="btn sm" type="button" data-jv="${p.id}">${p.bends>0?"Bend drawing":"Drawing"}</button>`:""}<button class="btn sm ghost" type="button" data-more="${p.id}" aria-expanded="false">More ▾</button></div>
     <div class="pmore">${kv.length?`<div class="kv">${kv.map(([k,v])=>`<span>${k}</span><b>${esc(v)}</b>`).join("")}</div>`:""}
       ${(p.revs||[]).length?`<details class="jprevs"><summary>Revisions (${p.revs.length})</summary>${p.revs.map(v=>`<div>R${v.rev} · ${esc(String(v.at).slice(0,10))} · ${esc(v.what)}${v.source?` (${esc(v.source)})`:""}${v.status==="pending"?" · <b>waiting for Kyle</b>":""}</div>`).join("")}</details>`:""}
       ${stepHist(p)}
@@ -385,6 +394,27 @@ async function stockCheck(jobNo){
     rows.forEach(x=>{ S[x.profile]=x; }); e.target.textContent="Saved ✓"; draw(); };
   draw();
 }
+/* flat-pattern thumbnails from the laser DXF (flat.js draws them) - lazy, cached per part number */
+const FLT={}, fltQ=new Map();
+async function flatOf(p){ if(FLT[p.part_no]) return FLT[p.part_no]; if(!p.dxf_path||!window.gvcFlat) return null;
+  if(fltQ.has(p.part_no)) return fltQ.get(p.part_no);
+  const job=(async()=>{ try{ await sign([p.dxf_path]); const u=urls[p.dxf_path]; if(!u) return null; const t=await (await fetch(u)).text();
+      const x=window.gvcFlat.fromDxf(t); if(x){ x.warn=window.gvcFlat.check(x,p.flat_w,p.flat_h); FLT[p.part_no]=x; } return x||null; }catch(e){ return null; } finally{ fltQ.delete(p.part_no); } })();
+  fltQ.set(p.part_no,job); return job; }
+let fltIO=null;
+function wireFlats(D,rows){
+  const els=[...D.querySelectorAll("[data-flt]")]; if(!els.length) return;
+  const fill=async el=>{ const p=rows.find(x=>x.id===el.dataset.flt); if(!p) return; const x=await flatOf(p); if(el.isConnected) el.innerHTML=x?x.thumb:"<span>no flat</span>"; };
+  if(fltIO) fltIO.disconnect();
+  fltIO="IntersectionObserver" in window?new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ fltIO.unobserve(e.target); fill(e.target); } }),{rootMargin:"300px"}):null;
+  els.forEach(el=>{ const p=rows.find(x=>x.id===el.dataset.flt); if(p&&FLT[p.part_no]) return; if(fltIO) fltIO.observe(el); else fill(el); });
+  const open=async el=>{ const p=rows.find(x=>x.id===el.dataset.flt); if(!p) return; const x=await flatOf(p); if(!x){ alert("Couldn't draw the flat pattern for "+p.part_no); return; }
+    window.gvcFlat.view({title:p.part_no+(p.rev?" · R"+p.rev:""),mat:matText(p),sub:[(p.name&&p.name!==p.part_no?p.name:"")||(realAsm(p.assembly)?p.assembly:""),`Qty ${p.qty||1}`,p.bends>0?`${p.bends} bend${p.bends>1?"s":""} after cutting`:"no bending"].filter(Boolean).join(" · "),
+      svg:x.svg,W:x.W,H:x.H,vw:x.vw,vh:x.vh,warn:x.warn||"",z:10050,
+      actions:p.pdf_path?[{label:p.bends>0?"Bend drawing":"Drawing",cls:"re",why:"draw"}]:null,
+      onClose:why=>{ if(why==="draw"){ const b=D.querySelector(`[data-jv="${CSS.escape(p.id)}"]`); if(b) b.click(); } } }); };
+  els.forEach(el=>{ el.onclick=e=>{ e.stopPropagation(); open(el); }; el.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); open(el); } }; });
+}
 const realAsm=a=>!!a&&!/^\s*[\d.\/]+\s*"?\s*(?:\(|ga\b|alum|steel|ss\b|qt|stain)/i.test(a);   // flat parts come in with the material as their "assembly"
 const asmName=a=>String(a).replace(/^\d{3,5}(?:_\d+)?[A-Z]{0,2}\s*-\s*/i,"").replace(/\s*\(\d+\)$/,"").replace(/\s*_\d+_*\s*Body\s*\d+$/i,"").replace(/\s+/g," ").trim().toUpperCase();
 function groups(list,all){
@@ -513,6 +543,7 @@ function draw(jobNo,jobName,allRows){
   const jno=$("#jpNo"); if(jno) jno.onclick=()=>{ ordf="no"; redraw(); };
   const jtb=$("#jpTb"); if(jtb) jtb.onclick=()=>{ flt="ready"; redraw(); };
   const jaw=$("#jpAw"); if(jaw) jaw.onclick=()=>{ flt="wait"; redraw(); };
+  wireFlats(D,allRows);
   D.querySelectorAll("[data-more]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); const c=b.closest(".p2"); const on=!c.classList.contains("mo"); c.classList.toggle("mo",on); b.setAttribute("aria-expanded",on); b.textContent=on?"Less ▴":"More ▾"; });
   D.querySelectorAll("[data-step]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); const p=allRows.find(x=>x.id===b.dataset.sid); if(p) stepConfirm(p,b.dataset.step,redraw); });
   D.querySelectorAll("[data-bend]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); const p=allRows.find(x=>x.id===b.dataset.bend); if(p) stepConfirm(p,"bent",redraw); });

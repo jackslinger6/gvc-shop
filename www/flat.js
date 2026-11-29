@@ -91,7 +91,7 @@ function fromDxf(text){
   // rot: tall parts are turned sideways in the small thumbnails so they fill the box
   const path=(k,rot)=>G.filter(g=>g.kind===k).map(g=>"M"+g.pl.map(([x,y])=>rot?f(y1-y)+" "+f(W-(x-x0)):f(x-x0)+" "+f(y1-y)).join("L")).join("");
   const body=(sw,rot)=>`<path d="${path("cut",rot)}" fill="none" stroke="#111" stroke-width="${sw}" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-    <path d="${path("eng",rot)}" fill="none" stroke="#1f6fd1" stroke-width="${sw*0.8}" vector-effect="non-scaling-stroke"/>
+    <path d="${path("eng",rot)}" fill="none" stroke="#1f6fd1" stroke-width="${sw*1.6}" vector-effect="non-scaling-stroke"/><path d="${path("eng",rot)}" stroke="#1f6fd1" stroke-opacity=".22" fill="none" stroke-width="${sw*7}" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
     <path d="${path("bend",rot)}" fill="none" stroke="#d0342c" stroke-width="${sw}" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`;
   // thumbnail: just the part
   const m=S*0.04;
@@ -153,7 +153,7 @@ function view(o){
       ${o.sub?`<div class="sb">${esc(o.sub)}</div>`:""}${o.warn?`<div class="wn">⚠ ${esc(o.warn)}</div>`:""}</div>
     <div class="stage"><div class="bx"><img alt="Flat pattern" src="${url}"></div>
       <div class="zm"><button type="button" data-z="+" aria-label="Zoom in">+</button><button type="button" data-z="-" aria-label="Zoom out">−</button></div>
-      ${eng||bend?`<div class="lg"><i style="color:#111"></i>cut${eng?`<i style="color:#1f6fd1"></i>engrave`:""}${bend?`<i style="color:#d0342c;border-top-style:dashed"></i>bend`:""}</div>`:""}</div>
+      ${eng||bend?`<div class="lg"><i style="color:#111"></i>cut${eng?`<i style="color:#1f6fd1;border-top-width:3px"></i><b style="color:#1f6fd1">engraved - this side up</b>`:""}${bend?`<i style="color:#d0342c;border-top-style:dashed"></i>bend`:""}</div>`:""}</div>
     ${o.count||o.actions?`<div class="ct"><div id="gfC"></div>${o.actions?`<div class="acts">${o.actions.map((a,i)=>`<button type="button" class="${a.cls||""}" data-act="${i}">${esc(a.label)}</button>`).join("")}</div>`:""}</div>`:`<div style="height:calc(env(safe-area-inset-bottom,0px) + 10px)"></div>`}`;
   document.body.appendChild(ov);
   // piece check boxes (same rules as the count list: tap box n = n pieces found)
