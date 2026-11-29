@@ -596,3 +596,5 @@ body.ovwv #allJobs{margin-top:8px}
 .dhd .dr{font-size:13.5px;color:var(--muted);margin-top:3px}
 .hist{display:flex;flex-direction:column;gap:2px}.hist>div{display:grid;grid-template-columns:62px 1fr;gap:10px;padding:5px 0;border-bottom:1px solid var(--line);font-size:14px}
 .hist>div:last-child{border-bottom:0}.hist span{color:var(--muted);font-size:13px}.hist b{font-weight:500}
+.wlink{all:unset;cursor:pointer}.wlink:hover{text-decoration:underline}
+.jsum .glines{margin-top:4px}

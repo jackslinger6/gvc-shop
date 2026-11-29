@@ -133,7 +133,7 @@ function section(j){
       ${tw===tk?`<div class="ntwf"><input data-ntwn="${x.n}" placeholder="What needs doing, e.g. Re-drill 6 holes 1.5h" style="flex:2;min-width:180px"><select data-ntwo="${x.n}" aria-label="Who"><option value="">Who - nobody yet</option>${CREW.map(c=>`<option>${c}</option>`).join("")}</select><button class="btn sm ghost" type="button" data-ntwx="${x.n}">Cancel</button><button class="btn sm primary" type="button" data-ntwgo="${x.n}">Add task</button></div>`:""}`:"";
     return `<div class="ncard" style="--c:${stColor[s.st]}">
       <div class="nh"><b>${tag(x.n)}</b><span class="ostat" style="--c:${stColor[s.st]}">${s.st}</span><span style="flex:1"></span><span class="nm" style="margin:0">${esc(x.type)}</span></div>
-      <div class="nwhat">${esc(x.what)}${x.part?`<details class="nparts"><summary class="nm"><u>Affected parts</u></summary><span class="nm">${esc(x.part)}</span></details>`:""}</div>
+      <div class="nwhat">${window.gvcLines(x.what)}${x.part?`<details class="nparts"><summary class="nm"><u>Affected parts</u></summary><span class="nm">${esc(x.part)}</span></details>`:""}</div>
       ${(x.photos||[]).length?`<div class="gph-strip">${x.photos.map((p,i)=>phUrls[p]?`<a class="t" href="${esc(phUrls[p])}" target="_blank" rel="noopener"><img src="${esc(phUrls[p])}" alt="${tag(x.n)} photo ${i+1}"></a>`:`<div class="t" data-nphp="${esc(p)}" aria-label="${tag(x.n)} photo ${i+1}"></div>`).join("")}</div>`:""}
       <div class="nrow" style="margin-top:4px"><button class="btn sm ghost" type="button" data-nph="${x.n}">📷 Add photo</button></div>
       <dl class="nkv"><dt>Decision</dt><dd>${x.decision?esc(x.decision):`<span style="color:var(--muted)">${x.fix==="Deciding"?"Not decided yet":esc(x.fix)}</span>`}</dd>

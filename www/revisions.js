@@ -101,7 +101,7 @@ window.renderRevs=function(){
   h+=list.map(r=>{ const s=ST[r.status]||ST.open; const f=r.files||{};
     return `<div class="rc" style="--c:${s[1]}"><div class="rh">${r.status==="open"&&isAdm()?`<input type="checkbox" data-rsel="${r.id}" ${sel.has(r.id)?"checked":""} aria-label="Select ${tagOf(r)}">`:""}<b>${tagOf(r)}</b><span>${esc(jobName(r.job_id))}</span><span class="lbl">${r.kind==="fix"?"Fix":"Improvement"}${r.ncr?` · from NCR-${String(r.ncr).padStart(3,"0")}`:""}</span>${r.part?`<span class="lbl">· ${esc(r.part)}</span>`:""}<span style="flex:1"></span><span class="pill">${s[0]}</span></div>
       ${edit===r.id?`<textarea data-rwhat="${r.id}">${esc(r.what)}</textarea><div class="row"><input data-rpart="${r.id}" value="${esc(r.part||"")}" placeholder="Part / area" style="flex:1"><button class="btn sm primary" type="button" data-rsave="${r.id}">Save</button></div>`
-        :`<div class="rwhat" style="margin-top:6px;white-space:pre-wrap">${esc(r.what)}</div>`}
+        :`<div class="rwhat" style="margin-top:6px">${window.gvcLines(r.what)}</div>`}
       ${r.jesse_note?`<div class="lbl" style="margin-top:6px;color:var(--text)">${r.status==="question"?"<b>Jessie asks:</b> ":"Jessie: "}${esc(r.jesse_note)}</div>`:""}
       ${""/* Nov 28 review: photos, full dates and the file checklist are in Details */}
       <div class="row">
@@ -177,7 +177,7 @@ async function mailJessie(list){
 function showSheet(list){
   openId=null; const D=$("#dlg");
   D.innerHTML=`<div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Revisions for Jessie</h3><button class="btn" type="button" onclick="closeDlg()">Close</button></div>
-   ${list.map(r=>`<div style="border-top:1px solid var(--line);padding:10px 0"><b>${tagOf(r)}</b> · ${esc(jobName(r.job_id))}${r.part?" · "+esc(r.part):""}<div style="margin-top:4px;white-space:pre-wrap">${esc(r.what)}</div>
+   ${list.map(r=>`<div style="border-top:1px solid var(--line);padding:10px 0"><b>${tagOf(r)}</b> · ${esc(jobName(r.job_id))}${r.part?" · "+esc(r.part):""}<div style="margin-top:4px">${window.gvcLines(r.what)}</div>
      ${(r.photos||[]).map(p=>photoUrls[p]?`<img src="${photoUrls[p]}" alt="" style="width:100%;max-width:520px;border-radius:8px;margin-top:6px;display:block">`:"").join("")}</div>`).join("")}`;
   $("#scrim").classList.add("on");
 }

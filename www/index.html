@@ -504,7 +504,7 @@ window.jobColor=jid=>{ const live=j=>j&&j.stage!=="done"&&!j.archived&&j.id!=="i
    " | " separators, semicolons and line breaks. Returns HTML (escaped). */
 window.gvcLines=(text,cls)=>{ const t=String(text||"").trim(); if(!t) return "";
   const parts=t.split(/\n+|\s+\|\s+|;\s+|(?<=[.!?])\s+(?=[A-Z0-9"'(])/).map(x=>x.trim().replace(/^[-•·]\s*/,"")).filter(Boolean);
-  if(parts.length<2&&t.length<140) return `<div class="${cls||"glines"}"><div>${esc(t)}</div></div>`;
+  if(parts.length<2) return `<div class="gline1">${esc(t)}</div>`;
   return `<div class="${cls||"glines"}">${parts.map(p=>`<div>${esc(p)}</div>`).join("")}</div>`; };
 window.jobGrad=ids=>{ ids=[...new Set((ids||[]).filter(Boolean))]; if(!ids.length) return "";
   const cs=ids.map(id=>window.jobColor(id)); if(cs.length===1) return `--jc:${cs[0]}`;
@@ -635,7 +635,7 @@ function supGroupsHTML(j,stOpts,editBox){
             <span style="flex:1"></span>${window.openCount&&!["sent","replied","quote","declined"].includes(x.status)?`<button class="btn sm${x.status==="arrived"?" primary":""}" type="button" data-scnt="${esc(x.id||"")}">Count</button>`:""}<button class="btn sm" type="button" data-sged="${k}">✎ Edit</button></div>
           <div class="sgf">${[x.quoteNo?`<div><span>${x.po?"Their #":"Quote #"}</span>${esc(x.quoteNo)}</div>`:"",x.total?`<div><span>Total</span>${esc(x.total)}</div>`:"",x.lead?`<div><span>Lead time</span>${esc(x.lead)}</div>`:"",x.sent?`<div><span>Sent</span>${fmt(x.sent)}</div>`:"",x.scope&&x.scope!==desc?`<div><span>What</span>${esc(x.scope)}</div>`:""].join("")}</div>
           ${supExtraHTML(x)}${x.ncr?`<div class="sxq">Replacement for NCR-${String(x.ncr).padStart(3,"0")}</div>`:""}
-          ${x.note?`<div class="sgn">${esc(x.note)}</div>`:""}
+          ${x.note?`<div class="sgn">${window.gvcLines(x.note)}</div>`:""}
           <div class="sgedit" data-sge="${k}" hidden>${editBox(x,k)}</div></div>`).join("")}
         ${D.length?`<div class="sgdl"><b>Deliveries</b>${D.map(d=>`<div><span class="sgp" style="--c:${d.status==="received"?"#3ad06b":d.status==="arrived"?"#f5b041":d.status==="ready"?"#22c3e6":"#9b4dff"}">${esc(({production:"In production",ready:"Ready",arrived:"Arrived",received:"Received"})[d.status]||d.status)}</span> ${esc(d.ref||"?")}${d.what?` · ${esc(d.what)}`:""}</div>`).join("")}</div>`:""}
         ${g.isPo||g.isRfq?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" type="button" data-opo="${esc(g.key)}">Open ${esc(g.key)} ›</button>${rfqNo?`<button class="btn sm" type="button" data-opo="${esc(rfqNo)}">Open ${esc(rfqNo)} ›</button>`:""}</div>`:""}
@@ -1037,8 +1037,14 @@ function jobOverviewHTML(j){
   const tNcr=`<button type="button" class="jtile" data-jgo="ncr"><b>${ncrN}</b><span>open NCR${ncrN===1?"":"s"}</span></button>`;
   const cnt=window.openCount?act.filter(x=>x.status==="arrived"||x.status==="ready").map(x=>`<button class="btn${x.status==="arrived"?" primary":""}" type="button" data-scnt="${esc(x.id||"")}">☑ Count ${esc(first(x.name))}${x.po||x.rfq?" · "+esc(x.po||x.rfq):""}</button>`).join(""):"";
   const last=(j.log||[]).length?j.log[j.log.length-1]:null;
-  const foot=`${last?`<button type="button" class="jlast" data-jgo="notes"><span class="lbl">Latest · ${fmt(last.at)}</span><span>${esc(last.text)}</span><span class="ochev" aria-hidden="true">›</span></button>`:""}
-    ${j.summary?`<div class="jsum"><span class="lbl">Card note</span> ${esc(j.summary)}</div>`:""}`;
+  /* Now / Last / Next at the top of every job (Kyle, Nov 28) - the latest log entry lives here now, not at the bottom */
+  const wbox=nxt=>{ const s0=stOf(j), si=SIDX[j.stage], ns=si!=null&&STAGES[si+1]&&j.stage!=="done"?STAGES[si+1]:null;
+    const lt=last?String(last.text).split(/\s+\|\s+|\n/)[0]:"";
+    const nx=(nxt||[]).filter(Boolean).slice(0,2); if(ns&&nx.length<2) nx.push(`Moves to ${ns.t}`);
+    return `<div class="wbox"><span>Now</span><b class="now">${esc(s0.t)}<small>${[A.length?`${done} of ${A.length} tasks done`:"",act.length?`${act.length} open order${act.length>1?"s":""}`:"",ncrN?`${ncrN} open NCR${ncrN>1?"s":""}`:""].filter(Boolean).join(" · ")||"&nbsp;"}</small></b>
+      ${last?`<span>Last</span><b><button type="button" class="wlink" data-jgo="notes">${esc(lt.length>160?lt.slice(0,157)+"…":lt)}</button><small>${esc(fmt(last.at))}</small></b>`:""}
+      ${nx.length?`<span>Next</span><b>${nx.map((x,i)=>i?`<small>then ${esc(x)}</small>`:esc(x)).join("")}</b>`:""}</div>`; };
+  const foot=`${j.summary?`<div class="jsum"><span class="lbl">Card note</span>${window.gvcLines(j.summary)}</div>`:""}`;
   const sec=t=>`<div class="sec"><span>${t}</span></div>`;
   const P=window.gvcPunch, o=P&&P.open&&P.open();
   if(role==="crew"){
@@ -1047,7 +1053,7 @@ function jobOverviewHTML(j){
       return `<div class="jow"><div class="jowt"><button type="button" class="jowx" data-jtask="${esc(a.id)}"><b>${esc(a.name)}</b><span class="ostat" style="--c:${st.c}">${esc(st.t)}</span></button>
         ${a.meta?`<div class="jowi">${esc(a.meta)}</div>`:""}${bl.length?`<div class="jowb">Blocked: ${esc(bl.join(" · "))}</div>`:""}</div>
         <div class="jowa">${num?`<button type="button" class="btn" data-jdw="1" aria-label="Drawings for ${esc(a.name)}" title="Drawings">${DWI}</button>`:""}${on?`<span class="jowon">Timer running</span>`:bl.length?"":`<button type="button" class="btn primary" data-jst="${esc(a.id)}" aria-label="Start work on ${esc(a.name)}">▶ Start</button>`}</div></div>`; }).join("");
-    return `${sec("Your work on this job")}<div class="jows">${rows||`<div class="jnext jnone">Nothing on you for this job.</div>`}</div>
+    return `${wbox(mine.map(a=>a.name))}${sec("Your work on this job")}<div class="jows">${rows||`<div class="jnext jnone">Nothing on you for this job.</div>`}</div>
       <div class="jquick" id="jQuick"></div>
       <div class="jtiles">${prog}${tNcr}</div><!--stage-->${foot}`;
   }
@@ -1056,7 +1062,7 @@ function jobOverviewHTML(j){
     const L=act.slice().sort((a,b)=>order.indexOf(a.status)-order.indexOf(b.status));
     const rows=L.map(x=>`<button type="button" class="jnext jpo" data-jgo="orders"><span class="ostat" style="--c:${(ST[x.status]||ST.sent).c||"#8e96a3"}">${esc(quoteRev(x)?"Waiting on a revised quote":SUPNEXT[x.status]||(ST[x.status]||{}).t||x.status)}</span><span><b>${esc(x.name)}</b>${x.po||x.rfq?" · "+esc(x.po||x.rfq):""}${x.quoteNo?`<br><span class="lbl">Supplier ref ${esc(x.quoteNo)}</span>`:""}${x.scope?`<br><span class="lbl">${esc(x.scope)}</span>`:""}</span><span class="ochev" aria-hidden="true">›</span></button>`).join("");
     const pick=L.filter(x=>x.status==="ready").length, cntN=L.filter(x=>x.status==="arrived").length, wait=L.filter(x=>["sent","replied","quote"].includes(x.status)).length;
-    return `${sec("Materials & orders")}<div class="jsumline">${[wait?`${wait} waiting on a quote or order`:"",pick?`${pick} to pick up`:"",cntN?`${cntN} to count`:""].filter(Boolean).join(" · ")||"Nothing waiting on purchasing for this job."}</div>
+    return `${wbox(L.slice(0,2).map(x=>`${quoteRev(x)?"Revised quote from":SUPNEXT[x.status]||"Follow up"} · ${x.name}`))}${sec("Materials & orders")}<div class="jsumline">${[wait?`${wait} waiting on a quote or order`:"",pick?`${pick} to pick up`:"",cntN?`${cntN} to count`:""].filter(Boolean).join(" · ")||"Nothing waiting on purchasing for this job."}</div>
       <div class="jnexts">${rows||`<div class="jnext jnone">No open orders on this job.</div>`}</div>
       ${cnt?`<div class="jcnt">${cnt}</div>`:""}
       <div class="jquick" id="jQuick"></div>
@@ -1075,7 +1081,7 @@ function jobOverviewHTML(j){
   const attn=[dec?`<button type="button" class="jnext" data-jgo="ncr"><span class="ostat" style="--c:#ff6b5a">Decide</span><span>${dec} NCR${dec>1?"s":""} waiting for a decision</span><span class="ochev" aria-hidden="true">›</span></button>`:"",
     blocked.length?`<button type="button" class="jnext" data-jgo="tasks"><span class="ostat" style="--c:#f5b041">Blocked</span><span>${blocked.length} task${blocked.length>1?"s":""} waiting: ${esc([...new Set(blocked.flatMap(x=>x.bl))].slice(0,3).join(" · "))}</span><span class="ochev" aria-hidden="true">›</span></button>`:""].join("");
   // Needs your attention first; progress next; stage changes are deliberate, so they sit lower and aren't the loudest button
-  return `${attn?`${sec("Needs your attention")}<div class="jnexts jattn">${attn}</div>`:""}
+  return `${wbox(items.slice(0,2).map(t=>tdShort(t.text,[j])))}${attn?`${sec("Needs your attention")}<div class="jnexts jattn">${attn}</div>`:""}
     ${sec("Next up")}<div class="jnexts">${next.join("")||`<div class="jnext jnone">Nothing waiting on you for this job.</div>`}</div>
     ${cnt?`<div class="jcnt">${cnt}</div>`:""}
     <div class="jtiles">${prog}${tOrd}${tNcr}</div>
