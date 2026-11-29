@@ -500,6 +500,12 @@ window.jobColor=jid=>{ const live=j=>j&&j.stage!=="done"&&!j.archived&&j.id!=="i
   const ids=jobs.map(j=>j.id).sort(); return JOB_COLORS[Math.max(0,ids.indexOf(jid))%JOB_COLORS.length]; };
 /* job colour style for a card (Kyle, Nov 28): one job = its colour; several jobs (RFQ-1008 = 1086 + 1087 + 1088)
    = the bar and the fade split into equal bands top to bottom, one per job. Used with class="jgrad". */
+/* Readable text (Kyle, Nov 28): never one big paragraph - long notes are split into short lines at sentence ends,
+   " | " separators, semicolons and line breaks. Returns HTML (escaped). */
+window.gvcLines=(text,cls)=>{ const t=String(text||"").trim(); if(!t) return "";
+  const parts=t.split(/\n+|\s+\|\s+|;\s+|(?<=[.!?])\s+(?=[A-Z0-9"'(])/).map(x=>x.trim().replace(/^[-•·]\s*/,"")).filter(Boolean);
+  if(parts.length<2&&t.length<140) return `<div class="${cls||"glines"}"><div>${esc(t)}</div></div>`;
+  return `<div class="${cls||"glines"}">${parts.map(p=>`<div>${esc(p)}</div>`).join("")}</div>`; };
 window.jobGrad=ids=>{ ids=[...new Set((ids||[]).filter(Boolean))]; if(!ids.length) return "";
   const cs=ids.map(id=>window.jobColor(id)); if(cs.length===1) return `--jc:${cs[0]}`;
   const n=cs.length, stop=(c,i,mix)=>{ const a=(i*100/n).toFixed(2), b=((i+1)*100/n).toFixed(2); const v=mix?`color-mix(in srgb,${c} 16%,var(--panel2))`:c; return `${v} ${a}%,${v} ${b}%`; };

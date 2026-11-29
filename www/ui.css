@@ -581,3 +581,18 @@ body.ovwv #allJobs{margin-top:8px}
   border-left:1px solid var(--line)!important;padding-left:14px!important;
   background:var(--jbar) left top/4px 100% no-repeat,linear-gradient(90deg,transparent 0,var(--panel2) 62%),var(--jbg)!important}
 .jgrad:hover{background:var(--jbar) left top/5px 100% no-repeat,linear-gradient(90deg,transparent 0,var(--panel2) 72%),var(--jbg)!important}
+
+/* readable text blocks + "where it's at" box (Kyle, Nov 28): Now / Last / Next on every detail screen, no text walls */
+.glines{display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.4}
+.glines>div{padding-left:12px;position:relative}.glines>div::before{content:"";position:absolute;left:2px;top:.6em;width:4px;height:4px;border-radius:50%;background:var(--muted)}
+.wbox{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;border:1px solid var(--line2);border-radius:12px;padding:12px 14px;margin:12px 0;background:var(--panel2)}
+.wbox>span{font-weight:700;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding-top:2px}
+.wbox>b{font-size:15px;font-weight:600;color:var(--text);line-height:1.35}
+.wbox>b.now{font-size:16.5px;font-weight:800}
+.wbox small{display:block;font-weight:400;font-size:13px;color:var(--muted);margin-top:1px}
+.dhd{border-radius:12px;padding:12px 14px;margin-top:10px}
+.dhd .dj{font-weight:800;font-size:22px;line-height:1.2;color:var(--text)}
+.dhd .dj button{all:unset;cursor:pointer}.dhd .dj button:hover{text-decoration:underline}
+.dhd .dr{font-size:13.5px;color:var(--muted);margin-top:3px}
+.hist{display:flex;flex-direction:column;gap:2px}.hist>div{display:grid;grid-template-columns:62px 1fr;gap:10px;padding:5px 0;border-bottom:1px solid var(--line);font-size:14px}
+.hist>div:last-child{border-bottom:0}.hist span{color:var(--muted);font-size:13px}.hist b{font-weight:500}
