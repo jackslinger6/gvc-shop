@@ -174,7 +174,12 @@ function whereBox(r){
   const L=linesOf(r); const first=s=>String(s||"").split(/\s+\|\s+|\n|;\s+|(?<=[.!?])\s+/)[0];
   const lg=(r.log||[]).slice(-1)[0];
   const asked=L.map(o=>o.x.sent).filter(Boolean).sort()[0]||r.created_at;
-  const last=lg?{t:lg.t,at:lg.at}:r.notes?{t:first(r.notes),at:r.updated_at||r.created_at}:{t:"Started",at:r.created_at};
+  // last thing that happened: the newest of the vendor-line events and the record's own log (log text trimmed to its first part)
+  const ev=[]; L.forEach(({x})=>{ if(x.sent) ev.push({t:`Sent to ${x.name}`,at:x.sent,p:1}); if(x.quoteNo&&x.updated) ev.push({t:`${x.name} quote in${x.quoteNo?" #"+x.quoteNo:""}`,at:x.updated,p:1}); if(x.receivedAt) ev.push({t:`${x.name} received`,at:x.receivedAt,p:1}); });
+  if(lg) ev.push({t:String(lg.t).split(/\s+[-–]\s+|\s*\(/)[0].replace(/^./,c=>c.toUpperCase()),at:lg.at,p:0});
+  ev.sort((a,b)=>String(b.at).slice(0,16).localeCompare(String(a.at).slice(0,16))||b.p-a.p);
+  const n1=r.notes&&/^(sent|ordered|picked|asked)/i.test(first(r.notes))?first(r.notes).replace(/\.$/,""):"";
+  const last=ev[0]?(ev[0].p&&n1&&/^sent/i.test(ev[0].t)&&/^sent/i.test(n1)?{t:n1,at:ev[0].at}:ev[0]):{t:"Started",at:r.created_at};
   const fv=v=>String(v||"the vendor").split(/\s/)[0];
   let now=recStatus(r), sub="", next=[];
   if(r.kind==="rfq"){
