@@ -136,8 +136,8 @@ function render(){
   B.innerHTML=`<div class="tdy shanim">
     <h2 class="tdt">Today</h2>
     ${now}
-    <section class="sec" aria-labelledby="tdyNx"><h2 class="tdh" id="tdyNx">Next up <span>${upNext.length?upNext.length+" ready":""}</span></h2>
-      ${upNext.length?upNext.map((r,i)=>rowHtml(r,o?false:i===0)).join(""):`<div class="tdempty">${o?"Nothing else ready today.":"Nothing else ready today."}</div>`}</section>
+    ${upNext.length?`<section class="sec" aria-labelledby="tdyNx"><h2 class="tdh" id="tdyNx">Next up <span>${upNext.length} ready</span></h2>
+      ${upNext.map((r,i)=>rowHtml(r,o?false:i===0)).join("")}</section>`:(o||next)?`<div class="tdempty" style="margin-top:10px">Nothing else ready today.</div>`:""}
     ${blocked.length?`<section class="sec" aria-labelledby="tdyBl"><h2 class="tdh" id="tdyBl">Blocked <span>${blocked.length} waiting</span></h2>${blocked.map(r=>rowHtml(r,false)).join("")}</section>`:""}
     ${R.later.length?`<details class="sec"><summary>Coming up <span style="font-weight:500;color:var(--muted);font-size:13px;margin-left:auto;margin-right:8px">${R.later.reduce((a,d)=>a+d.list.length,0)} tasks</span></summary>${R.later.map(dd=>`<div class="dh">${esc(dd.label)}</div>${dd.list.map(r=>rowHtml(r,false)).join("")}`).join("")}</details>`:""}
     <div class="foot">${P().isCrew()?`<button class="btn" type="button" data-tdw2>+ I'm doing something else</button>`:""}<button class="btn" type="button" data-tdtime>My time history</button></div>

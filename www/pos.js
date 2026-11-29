@@ -51,7 +51,7 @@ css.textContent=`
 .posv .tabs{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap}
 .posv .rc{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;width:100%;text-align:left;font:inherit;color:inherit;background:var(--panel,#1d2025);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
 .posv .no{font:600 18px var(--font-display);letter-spacing:.03em;white-space:nowrap}
-.posv .rc .t{min-width:0}.posv .rc .t b{display:block;font-size:14.5px}.posv .rc .t span{font-size:12.5px;color:var(--muted)}
+.posv .rc .t{min-width:0}.posv .rc .t b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14.5px}.posv .rc .t span{font-size:12.5px;color:var(--muted)}
 .posv .st{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--c);color:#fff;white-space:nowrap}
 .posv .chip{display:inline-block;font-size:12px;padding:2px 8px;border-radius:6px;background:rgba(255,255,255,.08);margin:2px 4px 2px 0}
 .posv .grp{font-size:12px;letter-spacing:.12em;color:var(--muted);margin:16px 0 6px}
@@ -127,7 +127,7 @@ function renderList(B){
   const L=tab==="open"?open:POS;
   const card=r=>`<button type="button" class="rc" data-no="${E(r.no)}" style="--c:${recColor(r)}"><span class="no">${E(r.no)}</span>
     <span class="t"><b>${E(r.kind==="po"?r.vendor||"":r.title||"")}${r.kind==="po"&&r.title?` <span style="font-weight:400">· ${E(r.title)}</span>`:""}</b>
-    <span>${(r.jobs||[]).map(id=>`<span class="chip">${E(jobTag(id))}</span>`).join("")}${r.kind==="rfq"?`asked ${E((r.vendors||[]).join(", ")||"-")}`:""}${r.rfq_no?` · from ${E(r.rfq_no)}`:""}${r.vendor_ref?` · ${E(r.vendor_ref)}`:""}${recTotal(r)!=null?` · <b>${recRev(r)?"previous quote ":""}${money(recTotal(r))}</b>`:""}${delivSum(r)?` · ${delivSum(r)}`:""}</span></span>
+    <span>${(r.jobs||[]).map(id=>`<span class="chip">${E(jobTag(id))}</span>`).join("")}${r.kind==="rfq"?`asked ${E((r.vendors||[]).join(", ")||"-")}`:""}${r.rfq_no?` · from ${E(r.rfq_no)}`:""}${recTotal(r)!=null?` · <b>${recRev(r)?"previous quote ":""}${money(recTotal(r))}</b>`:""}${delivSum(r)?` · ${delivSum(r)}`:""}</span></span>
     <span class="st">${E(recStatus(r))}</span></button>`;
   const rf=L.filter(r=>r.kind==="rfq"), po=L.filter(r=>r.kind==="po");
   B.innerHTML=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2>RFQs & POs</h2><span style="flex:1"></span>

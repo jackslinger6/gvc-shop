@@ -59,6 +59,8 @@ css.textContent=`
 .pboard .pbk .jj{display:flex;gap:4px;flex-wrap:wrap}.pboard .pbk .jj i{font-style:normal;font:600 11.5px var(--font-ui,Inter,sans-serif);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
 .pboard .pbk .na{align-self:flex-start;font:700 11.5px var(--font-ui,Inter,sans-serif);color:#111;background:var(--accent,#ff8a2a);border-radius:999px;padding:2px 8px}
 .pboard .pnone{color:var(--muted);font-size:13px;padding:6px 4px}
+.pboard .pbempty{min-height:0;opacity:.6}
+@media (max-width:700px){ .pboard{grid-template-columns:1fr;overflow:visible} .pboard .pbempty{display:none} }
 @media (max-width:600px){ .pur .prow{grid-template-columns:4px minmax(0,1fr)} .pur .prow .pr{grid-column:2;justify-self:start} }
 `;
 document.head.appendChild(css);
@@ -132,11 +134,11 @@ function rowHtml(r,i){
 let ROWS=[], BROWS=[];
 function boardHtml(rows){ BROWS=rows;
   return `<div class="pboard">${BCOLS.map(([k,t,c])=>{ const L=rows.map((r,i)=>({r,i})).filter(({r})=>stgOf(r)===k);
-    return `<section class="pbc" style="--c:${c}"><div class="pbh">${t}<span>${L.length}</span></div>${L.map(({r,i})=>`<button type="button" class="pbk" data-pbk="${i}">
+    return `<section class="pbc${L.length?"":" pbempty"}" style="--c:${c}"><div class="pbh">${t}<span>${L.length}</span></div>${L.map(({r,i})=>`<button type="button" class="pbk" data-pbk="${i}">
       <span>${r.no?`<b>${esc(r.no)}</b> `:""}<span class="v">${esc(r.vendor||r.kl)}</span></span>
       ${r.title?`<small>${esc(r.title.length>90?r.title.slice(0,88)+"…":r.title)}</small>`:""}
       ${r.jobs.length?`<span class="jj">${r.jobs.map(j=>`<i>${esc(jnum(j)||j.name)}</i>`).join("")}</span>`:r.kind==="stock"?`<span class="jj"><i>Stock</i></span>`:""}
-      <small>${esc(r.lab)}${r.refs.length?" · ref "+esc(r.refs.join(", ")):""}</small>${r.need?`<span class="na">Needs action</span>`:""}</button>`).join("")||`<div class="pnone">None</div>`}</section>`; }).join("")}</div>`; }
+      ${String(r.lab).toLowerCase()!==String(t).toLowerCase()?`<small>${esc(r.lab)}</small>`:""}${r.need?`<span class="na">Needs action</span>`:""}</button>`).join("")}</section>`; }).join("")}</div>`; }   // refs are on the order itself (Nov 28 review)
 function render(){
   const B=$("#board"); B.className="home"; B.style.gridTemplateColumns="";
   const {rows,prac,loaded}=build();
