@@ -65,6 +65,8 @@ function run(api,jobNo,D,rec){
   api.W.appendChild(css);
   const C=document.createElement("div"); C.className="insp"; C.setAttribute("role","region"); C.setAttribute("aria-label","Pre-paint inspection"); api.W.appendChild(C);
   /* the viewer's own bottom card would sit under ours on a phone */
+  /* make room: the Assemblies tree closes while inspecting (the toolbar button still opens it) */
+  const pan=api.W.querySelector("#a3panel"), ba=api.W.querySelector("#a3asm"); if(pan&&!pan.hidden&&ba) ba.click();
   const foot=api.W.querySelector("#a3foot"); if(foot&&innerWidth<=760) foot.style.display="none";
 
   const doneN=()=>steps.filter(s=>R[s.key]).length, probs=()=>steps.filter(s=>R[s.key]&&R[s.key].res==="problem");
@@ -108,7 +110,7 @@ function run(api,jobNo,D,rec){
       <div class="is">${s.free?"Hardware, lights, brackets, anything not in the parts list":`${s.parts.length} parts · ${pcs(s)} pcs - in orange`}</div>`)+
       `<div class="ib">${s.free?`<p style="color:#cfd5dc">Walk around the truck: lights, hinges, latches, fittings, hoses, mud flaps, anything bolted on. Anything wrong? Tap <b>Something's wrong</b> and write it down.</p>`
         :`<div class="ilbl">Check</div>${CHECKS.map(([,l])=>`<div style="padding:3px 0;color:#cfd5dc">· ${E(l)}</div>`).join("")}
-        <div class="ilbl">Parts <span style="text-transform:none;letter-spacing:0">(tap one to see it alone)</span></div>${s.parts.map(p=>`<div class="ipr"><button class="pn" type="button" data-pn="${E(p.part_no)}">${E(p.part_no)}${p.name&&p.name!==p.part_no?`<small>${E(p.name)}</small>`:""}</button><span class="q">× ${p.qty||1}${!api.has(p.part_no)?` <small title="Not in the 3D">· not in 3D</small>`:""}</span></div>`).join("")}`}
+        <div class="ilbl">Parts <span style="text-transform:none;letter-spacing:0">(tap one to see it alone)</span></div>${s.parts.map(p=>`<div class="ipr"><button class="pn" type="button" data-pn="${E(p.part_no)}">${E(p.part_no)}${p.name&&p.name!==p.part_no&&clean(p.name).toLowerCase()!==s.name.toLowerCase()?`<small>${E(p.name)}</small>`:""}</button><span class="q">× ${p.qty||1}${!api.has(p.part_no)?` <small title="Not in the 3D">· not in 3D</small>`:""}</span></div>`).join("")}`}
         ${r&&r.res==="problem"?`<div class="iprob"><b>Problem saved</b>${r.note?`<div>“${E(r.note)}”</div>`:""}</div>`:""}</div>
       <div class="if"><button class="ibt" type="button" data-a="prev" ${i?"":"disabled"} aria-label="Previous assembly">‹</button><button class="ibt bad" type="button" data-a="bad">Something's wrong</button><button class="ibt pri" type="button" data-a="ok">${s.free?"Nothing else":"All good"} →</button></div>`;
     wire();
