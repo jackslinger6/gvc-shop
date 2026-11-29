@@ -51,6 +51,10 @@ css.textContent=`
 .posv .tabs{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap}
 .posv .rc{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;width:100%;text-align:left;font:inherit;color:inherit;background:var(--panel,#1d2025);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
 .posv .no{font:600 18px var(--font-display);letter-spacing:.03em;white-space:nowrap}
+.posv .pit{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;background:var(--panel2)}.posv .pit summary{cursor:pointer}
+.posv .pitm{display:grid;gap:3px;margin:8px 0}.posv .pitm div{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:baseline}
+.posv .pitl{column-width:260px;font-size:13px;border-top:1px dashed var(--line);padding-top:6px}.posv .pitl div{break-inside:avoid;padding:1px 0}
+.posv .rc2{grid-template-columns:1fr}.posv .rc2 .rj{display:block;font-weight:800;font-size:17px;color:var(--text)}.posv .rc2 .rs{display:block;font-weight:700;font-size:14.5px;color:var(--text);margin-top:2px}.posv .rc2 .rr{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
 .posv .rc .t{min-width:0}.posv .rc .t b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14.5px}.posv .rc .t span{font-size:12.5px;color:var(--muted)}
 .posv .st{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--c);color:#fff;white-space:nowrap}
 .posv .chip{display:inline-block;font-size:12px;padding:2px 8px;border-radius:6px;background:rgba(255,255,255,.08);margin:2px 4px 2px 0}
@@ -125,10 +129,11 @@ const delivSum=r=>{ const D=r.deliveries||[]; return D.length?`${D.filter(d=>d.s
 function renderList(B){
   const open=POS.filter(r=>r.kind==="rfq"?r.status==="open":!["received","cancelled"].includes(r.status));
   const L=tab==="open"?open:POS;
-  const card=r=>`<button type="button" class="rc${(r.jobs||[]).length?" jgrad":""}" data-no="${E(r.no)}" style="--c:${recColor(r)};${window.jobGrad?jobGrad(r.jobs||[]):""}"><span class="no">${E(r.no)}</span>
-    <span class="t"><b>${E(r.kind==="po"?r.vendor||"":r.title||"")}${r.kind==="po"&&r.title?` <span style="font-weight:400">· ${E(r.title)}</span>`:""}</b>
-    <span>${(r.jobs||[]).map(id=>`<span class="chip">${E(jobTag(id))}</span>`).join("")}${r.kind==="rfq"?`asked ${E((r.vendors||[]).join(", ")||"-")}`:""}${r.rfq_no?` · from ${E(r.rfq_no)}`:""}${recTotal(r)!=null?` · <b>${recRev(r)?"previous quote ":""}${money(recTotal(r))}</b>`:""}${delivSum(r)?` · ${delivSum(r)}`:""}</span></span>
-    <span class="st">${E(recStatus(r))}</span></button>`;
+  /* Kyle, Nov 28: the job(s) first and big, then the status in bold, then the RFQ/PO number + supplier small */
+  const card=r=>`<button type="button" class="rc rc2${(r.jobs||[]).length?" jgrad":""}" data-no="${E(r.no)}" style="--c:${recColor(r)};${window.jobGrad?jobGrad(r.jobs||[]):""}">
+    <span class="t"><span class="rj">${(r.jobs||[]).length?(r.jobs||[]).map(id=>E(jobTag(id))).join(" + "):E(r.title||"No job")}</span>
+      <span class="rs">${E(recStatus(r))}${recTotal(r)!=null?` · ${recRev(r)?"previous quote ":""}${money(recTotal(r))}`:""}${delivSum(r)?` · ${delivSum(r)}`:""}</span>
+      <span class="rr">${E(r.no)} · ${E(r.kind==="po"?r.vendor||"":(r.vendors||[]).join(", ")||"no vendor yet")}${r.rfq_no?` · from ${E(r.rfq_no)}`:""}</span></span></button>`;
   const rf=L.filter(r=>r.kind==="rfq"), po=L.filter(r=>r.kind==="po");
   B.innerHTML=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2>RFQs & POs</h2><span style="flex:1"></span>
       ${isKyle()?`<button class="btn" type="button" id="pNR">+ New RFQ</button><button class="btn primary" type="button" id="pNP">+ New PO</button>`:""}</div>
@@ -238,11 +243,29 @@ function renderPo(B,r){
   B.querySelectorAll("[data-dx]").forEach(b=>b.onclick=()=>{ const d=D[+b.dataset.dx]; if(!confirm(`Remove delivery ${d.ref||""}?`)) return; saveRec(r,{deliveries:D.filter((_,i)=>i!==+b.dataset.dx)},`removed delivery ${d.ref||""}`); });
   const ad=B.querySelector("#pAddD"); if(ad) ad.onclick=()=>saveRec(r,{deliveries:[...D,{id:Math.random().toString(36).slice(2,9),ref:"",what:"",status:"production"}]},"");
 }
+/* "What's on this order" (Kyle, Nov 28): the parts that point at this RFQ/PO (gvc_job_parts.order_ref), per job and
+   material - laser parts by material + thickness, saw parts by profile - with the full part list folded under each job. */
+async function fillItems(B,r){
+  const box=B.querySelector("#pItems"); if(!box) return;
+  const q=await sb.from("gvc_job_parts").select("job_no,part_no,name,material,thickness,qty,process,profile,cut_len,bends").eq("order_ref",r.no);
+  const L=q.data||[];
+  if(!L.length){ box.innerHTML=`<h3>What's on this order</h3><div class="lbl">No parts are linked to ${E(r.no)} in the parts lists.${r.kind==="po"?" Check the order ack / count list.":""}</div>`; return; }
+  const jobsN=[...new Set(L.map(p=>p.job_no))].sort();
+  const mat=p=>p.process==="saw"?(p.profile||p.material||"Structural"):(window.jpMatText?window.jpMatText(p):[p.thickness?(+p.thickness).toFixed(3).replace(/0+$/,"")+'"':"",p.material].filter(Boolean).join(" "));
+  const tot=L.reduce((a,p)=>a+(p.qty||1),0);
+  box.innerHTML=`<h3>What's on this order</h3><div class="lbl" style="margin-bottom:6px">${L.length} part numbers · ${tot} pcs${jobsN.length>1?` across ${jobsN.join(", ")}`:""}</div>`+
+    jobsN.map(jn=>{ const J=L.filter(p=>p.job_no===jn), by={}; J.forEach(p=>{ const k=mat(p); (by[k]=by[k]||{n:0,pcs:0,b:0}); by[k].n++; by[k].pcs+=p.qty||1; if(p.bends>0) by[k].b++; });
+      const ks=Object.keys(by).sort((a,b)=>by[b].pcs-by[a].pcs);
+      return `<details class="pit"><summary><b>${E(jn)}</b> · ${J.length} parts · ${J.reduce((a,p)=>a+(p.qty||1),0)} pcs <span class="lbl">(tap for the part list)</span></summary>
+        <div class="pitm">${ks.map(k=>`<div><span>${E(k)}</span><b>${by[k].pcs} pcs</b><span class="lbl">${by[k].n} part${by[k].n>1?"s":""}${by[k].b?` · ${by[k].b} bent`:""}</span></div>`).join("")}</div>
+        <div class="pitl">${J.sort((a,b)=>String(a.part_no).localeCompare(String(b.part_no),undefined,{numeric:true})).map(p=>`<div>${E(p.part_no)} <span class="lbl">· ${E(mat(p))}${p.process==="saw"&&p.cut_len?` @ ${(+p.cut_len).toFixed(3).replace(/\.?0+$/,"")}"`:""}${p.bends>0?` · ${p.bends} bend${p.bends>1?"s":""}`:""}</span> <b>×${p.qty||1}</b></div>`).join("")}</div></details>`; }).join("");
+}
 function notesLog(r){
-  return `<div class="psc"><h3>Notes</h3><textarea id="pNotes" rows="3" style="width:100%;font:inherit;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px" ${isKyle()?"":"disabled"} placeholder="Anything to remember about this ${r.kind==="po"?"order":"RFQ"}">${E(r.notes||"")}</textarea>
+  return `<div class="psc" id="pItems"><h3>What's on this order</h3><div class="lbl">Loading…</div></div><div class="psc"><h3>Notes</h3><textarea id="pNotes" rows="3" style="width:100%;font:inherit;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px" ${isKyle()?"":"disabled"} placeholder="Anything to remember about this ${r.kind==="po"?"order":"RFQ"}">${E(r.notes||"")}</textarea>
     <div style="margin-top:10px">${(r.log||[]).slice().reverse().slice(0,15).map(l=>`<div class="lg">${day(l.at)} · ${E(l.t)}</div>`).join("")}</div></div>`;
 }
 function wireCommon(B,r){
+  fillItems(B,r);
   if(B.dataset.panel){ B.querySelector("#pBack").onclick=closePanel;
     const all=B.querySelector("#pAll"); if(all) all.onclick=()=>{ closePanel(false); selNo=null; if(typeof cur!=="undefined"&&cur!=="pos") shellGo("pos"); else render(); toTop(); };
     B.querySelectorAll("[data-oj]").forEach(c=>c.onclick=()=>{ if(panel.from&&panel.from.jid===c.dataset.oj) return closePanel(); closePanel(false); openJobAt(c.dataset.oj,{no:r.no}); }); }

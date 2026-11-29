@@ -59,6 +59,10 @@ css.textContent=`
 .pboard .pbk:hover{background:var(--panel3,#22262b)}.pboard .pbk b{font-size:14.5px}.pboard .pbk .v{font-weight:600}.pboard .pbk small{color:var(--muted);font-size:12.5px;line-height:1.3}
 .pboard .pbk .jj{display:flex;gap:4px;flex-wrap:wrap}.pboard .pbk .jj i{font-style:normal;font:600 11.5px var(--font-ui,Inter,sans-serif);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
 .pboard .pbk .na{align-self:flex-start;font:700 11.5px var(--font-ui,Inter,sans-serif);color:#111;background:var(--accent,#ff8a2a);border-radius:999px;padding:2px 8px}
+.pboard .pbk .pj,.pur .pcard .pj{font-weight:800;font-size:17px;letter-spacing:.01em;color:var(--text);line-height:1.2}
+.pboard .pbk .pstat,.pur .pcard .pstat{font-weight:700;font-size:14.5px;color:var(--text)}
+.pur .pcard .pm{display:flex;flex-direction:column;gap:3px;min-width:0}
+.pur .pcard .pref2{font-size:12.5px;color:var(--muted)}
 .pboard .pnone{color:var(--muted);font-size:13px;padding:6px 4px}
 .pboard .pbempty{min-height:0;opacity:.6}
 @media (max-width:700px){ .pboard{grid-template-columns:1fr;overflow:visible} .pboard .pbempty{display:none} }
@@ -124,22 +128,26 @@ function build(){
 }
 const VIEWS=[["action","Needs action",r=>r.need],["req","Shop requests",r=>r.kind==="req"],["quotes","RFQs & quotes",r=>r.b==="quotes"],["order","On order",r=>r.b==="order"&&r.kind!=="req"],["recv","Receiving",r=>r.b==="recv"],["all","All open",()=>true]];
 const hay=r=>[r.no,r.title,r.vendor,r.kl,r.lab,...r.refs,...r.jobs.map(j=>j.name)].join(" ").toLowerCase();
+/* card text order (Kyle, Nov 28): the JOB first (big), then the status (bold), then the RFQ/PO number + supplier (small).
+   The long package description is only shown when there's no job to say what it is (stock orders, requests). */
+const jobsLine=r=>r.jobs.length?r.jobs.map(j=>esc(jnum(j)||j.name)).join(" + "):esc(r.kind==="stock"?"Stock order":r.kind==="req"?(r.title||"Supply request"):(r.title||r.kl));
+const refLine=r=>[r.no,r.vendor].filter(Boolean).map(esc).join(" · ")||esc(r.kl);
 function rowHtml(r,i){
   const c=COL[r.b]||"#8e96a3";
-  return `<button type="button" class="prow${r.jobs.length?" jgrad":""}" data-pr="${i}" style="--c:${c};${window.jobGrad?jobGrad(r.jobs.map(j=>j.id)):""}"><span class="pc"></span>
-    <span class="pm"><span class="pn"><span class="kind ${r.kind}">${r.kl}</span>${r.no?`<b>${esc(r.no)}</b>`:""}<b style="font-weight:600">${esc(r.vendor||"")}</b></span>
-      ${r.title?`<div class="pdsc">${esc(r.title)}</div>`:""}
-      <div class="pref">${r.jobs.length?`<span>Job: ${r.jobs.map(j=>esc(jnum(j)||j.name)).join(", ")}</span>`:""}${r.refs.length?`<span>Supplier ref: ${r.refs.map(esc).join(", ")}</span>`:""}${r.sub?`<span>${esc(r.sub)}</span>`:""}${r.lines>1?`<span>${r.lines} job lines</span>`:""}</div></span>
-    <span class="pr"><span class="pst">${esc(r.lab)}</span>${r.need?`<span class="pna">Needs action</span>`:""}</span></button>`;
+  return `<button type="button" class="prow pcard${r.jobs.length?" jgrad":""}" data-pr="${i}" style="--c:${c};${window.jobGrad?jobGrad(r.jobs.map(j=>j.id)):""}"><span class="pc"></span>
+    <span class="pm"><span class="pj">${jobsLine(r)}</span>
+      <span class="pstat">${esc(r.lab)}</span>
+      <span class="pref2">${refLine(r)}${!r.jobs.length&&r.kind!=="req"&&r.title?` · ${esc(r.title.length>70?r.title.slice(0,68)+"…":r.title)}`:""}</span></span>
+    <span class="pr">${r.need?`<span class="pna">Needs action</span>`:""}</span></button>`;
 }
 let ROWS=[], BROWS=[];
 function boardHtml(rows){ BROWS=rows;
   return `<div class="pboard">${BCOLS.map(([k,t,c])=>{ const L=rows.map((r,i)=>({r,i})).filter(({r})=>stgOf(r)===k);
     return `<section class="pbc${L.length?"":" pbempty"}" style="--c:${c}"><div class="pbh">${t}<span>${L.length}</span></div>${L.map(({r,i})=>`<button type="button" class="pbk${r.jobs.length?" jgrad":""}" data-pbk="${i}" style="${window.jobGrad?jobGrad(r.jobs.map(j=>j.id)):""}">
-      <span>${r.no?`<b>${esc(r.no)}</b> `:""}<span class="v">${esc(r.vendor||r.kl)}</span></span>
-      ${r.title?`<small>${esc(r.title.length>90?r.title.slice(0,88)+"…":r.title)}</small>`:""}
-      ${r.jobs.length?`<span class="jj">${r.jobs.map(j=>`<i>${esc(jnum(j)||j.name)}</i>`).join("")}</span>`:r.kind==="stock"?`<span class="jj"><i>Stock</i></span>`:""}
-      ${String(r.lab).toLowerCase()!==String(t).toLowerCase()?`<small>${esc(r.lab)}</small>`:""}${r.need?`<span class="na">Needs action</span>`:""}</button>`).join("")}</section>`; }).join("")}</div>`; }   // refs are on the order itself (Nov 28 review)
+      <span class="pj">${jobsLine(r)}</span>
+      <span class="pstat">${esc(r.lab)}</span>
+      <small>${refLine(r)}</small>
+      ${r.need?`<span class="na">Needs action</span>`:""}</button>`).join("")}</section>`; }).join("")}</div>`; }   // refs are on the order itself (Nov 28 review)
 function render(){
   const B=$("#board"); B.className="home"; B.style.gridTemplateColumns="";
   const {rows,prac,loaded}=build();
