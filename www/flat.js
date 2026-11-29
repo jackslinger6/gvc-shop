@@ -26,8 +26,20 @@ function parse(text){
         else if(c===40) cur.r=n; else if(c===50) cur.a1=n; else if(c===51) cur.a2=n; else if(c===42) cur.b=n; else if(c===70) cur.fl=n;
     }
     if(c===8) cur.ly=v;
+    if(c===230) cur.ez=n;   // OCS extrusion: -1 = drawn mirrored (Fusion does this for some arcs, circles and slots)
   }
-  push(); return ents;
+  push();
+  /* Nov 28: entities with extrusion (0,0,-1) live in a mirrored coordinate system - X is flipped. Ignoring it put arcs,
+     holes and slots on the wrong side of the part (87.HT.2.1L read 73.5" wide instead of 42"). Flip them back to world X. */
+  const mir=e=>{ if(!(e.ez<0)) return;
+    if(e.t==="LWPOLYLINE"){ e.v.forEach(q=>{ q.x=-q.x; q.b=-(q.b||0); }); }
+    else if(e.t==="ARC"){ e.x=-e.x; const a1=e.a1, a2=e.a2; e.a1=180-a2; e.a2=180-a1; }
+    else if(e.t==="CIRCLE"){ e.x=-e.x; }
+    else if(e.t==="ELLIPSE"){ e.x=-e.x; if(e.x2!=null) e.x2=-e.x2; const p1=e.p1, p2=e.p2; if(p1!=null&&p2!=null){ e.p1=Math.PI-p2; e.p2=Math.PI-p1; } }
+    else if(e.t==="POLYLINE"){ (e.v||[]).forEach(q=>{ q.x=-q.x; q.b=-(q.b||0); }); }
+    else { if(e.x!=null) e.x=-e.x; if(e.x2!=null) e.x2=-e.x2; } };
+  ents.forEach(mir);
+  return ents;
 }
 // B-spline (de Boor), rational when weights are given
 function spline(e){

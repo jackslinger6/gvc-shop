@@ -574,3 +574,8 @@ body.ovwv #allJobs{margin-top:8px}
 .sawlen small{font-weight:400;font-size:12px;color:var(--muted)}
 .jprev{font-size:11px;font-weight:700;padding:1px 5px;border-radius:6px;border:1px solid var(--line);color:var(--muted)}
 .jprevs{margin-top:4px;font-size:12px}.jprevs summary{cursor:pointer;color:var(--muted)}
+
+/* job colour gradient (Kyle, Nov 28): every job card and every part card carries its job's colour - a bar on the left
+   fading across, always on (not just on hover). --jc is the job colour (window.jobColor). Works in every theme. */
+.jgrad{border-left:4px solid var(--jc,#6c727a)!important;background:linear-gradient(90deg,color-mix(in srgb,var(--jc,#6c727a) 16%,var(--panel2)),var(--panel2) 62%)!important}
+.jgrad:hover{background:linear-gradient(90deg,color-mix(in srgb,var(--jc,#6c727a) 24%,var(--panel2)),var(--panel2) 70%)!important}

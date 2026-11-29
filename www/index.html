@@ -686,7 +686,7 @@ function ajRow(j){
   else if(j.stage==="done"||j.archived){ const f=finAt(j); stg=`<span class="jlst" style="--c:var(--green)">Done${f?" "+new Date(f).toLocaleDateString("en-CA",{month:"short",day:"numeric"}):""}</span>${j.archived?`<span class="jlsb">archived</span>`:""}`; }
   else { const s=stOf(j); stg=`<span class="jlst" style="--c:${s.bc}">${esc([s,...alsoIn(j).map(k=>STAGES[SIDX[k]])].map(x=>x.t).join(" + "))}</span><span class="jlsb">${esc(s.bt)}</span>`; }
   const nd=ajNeeds(j); const open=ajOpen.has(j.id);
-  return `<div class="jlrow${nd.length?" att":""}${ONGOING(j)?" ongo":""}" data-aj="${esc(j.id)}">
+  return `<div class="jlrow jgrad${nd.length?" att":""}${ONGOING(j)?" ongo":""}" style="--jc:${window.jobColor?jobColor(j.id):"#6c727a"}" data-aj="${esc(j.id)}">
     <button type="button" class="jlo" data-id="${esc(j.id)}" title="Open ${esc(j.name)}">
       <span class="jln">${num?`<span class="jnum">${esc(num)}</span>`:`<span class="jnum none">no #</span>`}</span>
       <span class="jlp">${jc?`<i class="jc" style="background:${jc}"></i>`:""}${esc(rest)}${j.sample?' <span class="jlsb">(sample)</span>':""}</span>
@@ -860,7 +860,7 @@ function renderCore(){
   $("#board").innerHTML=jump+(ORD?`<div class="ostages" role="tablist" aria-label="Order stages">${COLS.map(c=>`<button type="button" role="tab" class="ostg ${c.s.k===ordSel?"on":""}" style="--c:${c.s.c}" aria-selected="${c.s.k===ordSel}" data-osel="${c.s.k}"><span class="sw"></span>${esc(c.s.t)}<span class="ccount">${jobsN(c.n)}</span>${/npill late/.test(c.needs)?`<span class="npill late">overdue</span>`:""}</button>`).join("")}</div>`:"")+COLS.map(({s,list,extra,n,att})=>{
     if(ORD) return ordCol(s,list,extra,n,att);
     return `<section class="col ${list.length+extra.length?"":"emptycol"}" style="--c:${s.c}"><div class="colhead"><h2>${s.t}</h2><span class="none">none</span><div class="n">${(list.length+extra.length)||""}</div></div>
-      <div class="cards">${list.map(j=>`<button class="card" type="button" style="--c:${s.c}" data-id="${esc(j.id)}" title="${esc(j.summary||"")}">
+      <div class="cards">${list.map(j=>`<button class="card jgrad" type="button" style="--c:${s.c};--jc:${window.jobColor?jobColor(j.id):"#6c727a"}" data-id="${esc(j.id)}" title="${esc(j.summary||"")}">
         ${cardTitle(j)}
         ${FAB_STAGES.includes(s.k)&&(j.stage!==s.k||alsoIn(j).length)?`<div class="offtag">Also in ${[j.stage,...alsoIn(j)].filter(k=>k!==s.k).map(k=>STAGES[SIDX[k]].t).join(" + ")}</div>`:""}
         ${""/* narrative summary lives in the job (Nov 28 review: cards = job, stage, progress, next action) */}

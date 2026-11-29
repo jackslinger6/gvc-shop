@@ -133,7 +133,8 @@ const natural=(a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true})
 
 window.openJobParts=async function(jobNo, jobName, from){
   origin=from||null; openId=null; const D=$("#dlg"); $("#scrim").classList.add("on");
-  D.innerHTML=`<div class="jp"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">${esc(jobNo)} · Parts & drawings</h3><button class="btn ghost" type="button" id="jpBack">${origin?"Close":"Back to job"}</button></div><div class="tnote">Loading…</div></div>`;
+  const jcol=(()=>{ const jj=(typeof jobs!=="undefined"?jobs:[]).concat(typeof archivedJobs!=="undefined"?archivedJobs:[]).find(x=>window.jobNum&&jobNum(x.name)===jobNo); return jj&&window.jobColor?jobColor(jj.id):"#6c727a"; })();
+  D.innerHTML=`<div class="jp" style="--jc:${jcol}"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">${esc(jobNo)} · Parts & drawings</h3><button class="btn ghost" type="button" id="jpBack">${origin?"Close":"Back to job"}</button></div><div class="tnote">Loading…</div></div>`;
   $("#jpBack").onclick=()=>backOut(jobNo);
   const rows=await load(jobNo);
   await sign(rows.map(r=>r.thumb_path));
@@ -173,7 +174,7 @@ function partRow(p){
   const primary=canBend&&here(p)?`<button class="btn sm${isBent(p)?"":" primary"}" type="button" data-bend="${p.id}">${isBent(p)?"Change / undo":"Mark bent"}</button>`:"";
   const kv=[[p.bends>0?"Bends":"",p.bends>0?String(p.bends):""],["Flat size",p.flat_w?`${n3(p.flat_w)} × ${n3(p.flat_h)}`:""],["Order",p.not_ordered?"Not ordered yet":orderWord(p)],
     ["Group",grouped!=="asm"&&realAsm(p.assembly)&&p.assembly!==desc?p.assembly:""],["Notes",p.notes||""]].filter(x=>x[0]&&x[1]);
-  return `<div class="pt p2" data-id="${p.id}">
+  return `<div class="pt p2 jgrad" data-id="${p.id}">
     <div class="ptop">${p.dxf_path?`<div class="fth" data-flt="${p.id}" role="button" tabindex="0" aria-label="Enlarge the flat pattern of ${esc(p.part_no)}">${FLT[p.part_no]?FLT[p.part_no].thumb:"<span>…</span>"}</div>`:`<div class="fth" aria-hidden="true"><span>no DXF</span></div>`}<div class="pid">
       <div class="pn">${esc(p.part_no)}${p.rev?`<span class="rv">R${p.rev}</span>`:""}${(p.revs||[]).some(v=>v.status==="pending")?` <span class="jsb part" style="vertical-align:2px">New rev waiting</span>`:""}</div>
       ${desc?`<div class="pd">${esc(desc)}</div>`:""}
@@ -457,7 +458,7 @@ function sawStatus(p){ const q=p.qty||1, c=stepQty(p,"cut"), b=stepQty(p,"bevel_
 function sawRow(p){ const q=p.qty||1, left=Math.max(0,q-Math.min(q,stepQty(p,"cut")));
   const warn=[/SHORT:/.test(p.notes||"")?"Only 1 of 3 in stock - order ~10 ft more":"",/check before cutting/.test(p.notes||"")?"Sch 40 came - check wall first":"",/CHECK/.test(p.notes||"")&&!/check before cutting/.test(p.notes||"")?"Check size":""].filter(Boolean);
   const kv=[["Order",p.not_ordered?"Not ordered yet":p.order_ref?`Stock on ${p.order_ref}`:""],["Assembly",realAsm(p.assembly)?p.assembly:""],["Notes",(p.notes||"").replace(/ ?\| ?CUT - done[^|]*/,"")]].filter(x=>x[1]);
-  return `<div class="pt p2 sawpt2" data-id="${p.id}">
+  return `<div class="pt p2 sawpt2 jgrad" data-id="${p.id}">
     <div class="ptop"><div class="sawlen2">${frac16(p.cut_len)}<div style="font-weight:600;font-size:13px;color:var(--muted);margin-top:4px">× ${q}${left&&left<q?` · ${left} left`:""}</div></div>
       <div class="pid"><div class="pn" style="font-size:15px">${esc(p.part_no)}</div>
         <div class="pm" style="margin-top:2px"><span>${p.end_cuts&&p.end_cuts!=="square"?"Ends: "+esc(p.end_cuts):"Square ends"}</span>${p.holes?`<span>· Drill ${esc(p.holes)}</span>`:""}</div>
