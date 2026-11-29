@@ -50,13 +50,13 @@ css.textContent=`
 .jp .pt.p2{display:block;padding:10px 12px}
 .jp .p2 .ptop{display:flex;gap:12px;align-items:flex-start}
 .jp .p2 .pid{flex:1;min-width:0}
-.jp .p2 .pn{font:700 16px/1.25 inherit;letter-spacing:.01em;word-break:break-word}
-.jp .p2 .rv{display:inline-block;font:600 12px/1 inherit;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:3px 5px;margin-left:6px;vertical-align:2px}
+.jp .p2 .pn{font-weight:700;font-size:16px;line-height:1.25;letter-spacing:.01em;word-break:break-word}
+.jp .p2 .rv{display:inline-block;font-weight:600;font-size:12px;line-height:1;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:3px 5px;margin-left:6px;vertical-align:2px}
 .jp .p2 .pd{font-size:14px;color:var(--text);opacity:.85;margin-top:2px}
 .jp .p2 .pm{font-size:13.5px;color:var(--muted);margin-top:4px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
 .jp .p2 .th{flex:none;width:72px;height:50px}
-.jp .sb{display:inline-block;font:700 12px/1 inherit;letter-spacing:.03em;padding:4px 7px;border-radius:6px;border:1px solid currentColor}
-.jp .sb.flat{color:#ffb14a}.jp .sb.ok{color:var(--ok,#3ad06b)}.jp .sb.part{color:#ffb14a}.jp .sb.wait{color:#8fb3ff}.jp .sb.no{color:#ff8a7a}.jp .sb.none{color:var(--muted);border-style:dashed}
+.jp .jsb{display:inline-block;width:auto;flex:none;font-weight:700;font-size:12px;line-height:1;letter-spacing:.03em;padding:4px 7px;border-radius:6px;border:1px solid currentColor;background:transparent;margin:0}
+.jp .jsb.flat{color:#ffb14a}.jp .jsb.ok{color:var(--ok,#3ad06b)}.jp .jsb.part{color:#ffb14a}.jp .jsb.wait{color:#8fb3ff}.jp .jsb.no{color:#ff8a7a}.jp .jsb.none{color:var(--muted);border-style:dashed}
 .jp .p2 .bt{margin-top:8px}
 .jp .p2 .bt .btn{min-height:38px}
 .jp .p2 .pmore{display:none;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);font-size:13px;color:var(--muted)}
@@ -64,9 +64,9 @@ css.textContent=`
 .jp .p2 .pmore .kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px}
 .jp .p2 .pmore .kv b{color:var(--text);font-weight:600}
 .jp .p2 .pmore .bt{margin-top:8px}
-.jp .sawlen2{font:700 20px/1 inherit;color:var(--text);white-space:nowrap}
+.jp .sawlen2{font-weight:700;font-size:20px;line-height:1;color:var(--text);white-space:nowrap}
 @media (max-width:420px){ .jp .p2 .th{display:none} }
-body.light .jp .sb.flat,body.light .jp .sb.part{color:#a35a00} body.light .jp .sb.ok{color:#137a3a} body.light .jp .sb.wait{color:#2456b3} body.light .jp .sb.no{color:#b42318}
+body.light .jp .jsb.flat,body.light .jp .jsb.part{color:#a35a00} body.light .jp .jsb.ok{color:#137a3a} body.light .jp .jsb.wait{color:#2456b3} body.light .jp .jsb.no{color:#b42318}
 `;
 document.head.appendChild(css);
 
@@ -147,13 +147,13 @@ function orderWord(p){ const r=p.order_ref&&POSMAP&&POSMAP[p.order_ref]; if(!r) 
   return r.kind==="rfq"?(r.status==="open"?`Quote requested (${r.no})`:`${r.no} - ${r.status}`):`${r.no} - ${r.status}`; }
 const toBend=p=>p.bends>0&&!p.not_ordered&&here(p)&&!isBent(p);
 function partStatus(p){
-  if(p.not_ordered) return `<span class="sb no">Not ordered</span>`;
-  if(!(p.bends>0)) return `<span class="sb none">Flat - no bending</span>`;
-  if(!here(p)&&!stepQty(p,"bent")) return `<span class="sb wait">Not here yet</span>`;
+  if(p.not_ordered) return `<span class="jsb no">Not ordered</span>`;
+  if(!(p.bends>0)) return `<span class="jsb none">Flat - no bending</span>`;
+  if(!here(p)&&!stepQty(p,"bent")) return `<span class="jsb wait">Not here yet</span>`;
   const q=p.qty||1, n=stepQty(p,"bent"), i=stepInfo(p,"bent");
-  if(n>=q) return `<span class="sb ok">Bent${q>1?` ${q}/${q}`:""}</span>${i.by&&!/before/i.test(i.by)?` <span>${esc(i.by)} ${esc(fmtD(i.at))}</span>`:""}`;
-  if(n>0) return `<span class="sb part">Bent ${n} of ${q}</span>`;
-  return `<span class="sb flat">Still flat</span>`; }
+  if(n>=q) return `<span class="jsb ok">Bent${q>1?` ${q}/${q}`:""}</span>${i.by&&!/before/i.test(i.by)?` <span>${esc(i.by)} ${esc(fmtD(i.at))}</span>`:""}`;
+  if(n>0) return `<span class="jsb part">Bent ${n} of ${q}</span>`;
+  return `<span class="jsb flat">Still flat</span>`; }
 function partRow(p){
   const desc=(p.name&&p.name!==p.part_no?p.name:"")||(realAsm(p.assembly)?p.assembly:"");
   const canBend=p.bends>0&&!p.not_ordered;
@@ -162,11 +162,11 @@ function partRow(p){
     ["Group",grouped!=="asm"&&realAsm(p.assembly)&&p.assembly!==desc?p.assembly:""],["Notes",p.notes||""]].filter(x=>x[0]&&x[1]);
   return `<div class="pt p2" data-id="${p.id}">
     <div class="ptop"><div class="pid">
-      <div class="pn">${esc(p.part_no)}${p.rev?`<span class="rv">R${p.rev}</span>`:""}${(p.revs||[]).some(v=>v.status==="pending")?` <span class="sb part" style="vertical-align:2px">New rev waiting</span>`:""}</div>
+      <div class="pn">${esc(p.part_no)}${p.rev?`<span class="rv">R${p.rev}</span>`:""}${(p.revs||[]).some(v=>v.status==="pending")?` <span class="jsb part" style="vertical-align:2px">New rev waiting</span>`:""}</div>
       ${desc?`<div class="pd">${esc(desc)}</div>`:""}
       <div class="pm"><span>${esc(matText(p))}</span><span>· Qty ${p.qty||1}</span>${partStatus(p)}</div></div>
       ${p.thumb_path&&urls[p.thumb_path]?`<div class="th" data-jv="${p.id}"><img src="${urls[p.thumb_path]}" alt="" loading="lazy"></div>`:""}</div>
-    <div class="bt">${primary}${p.pdf_path?`<button class="btn sm" type="button" data-jv="${p.id}">Bend drawing</button>`:""}<button class="btn sm ghost" type="button" data-more="${p.id}" aria-expanded="false">More ▾</button></div>
+    <div class="bt">${primary}${p.pdf_path?`<button class="btn sm" type="button" data-jv="${p.id}">${p.bends>0?"Bend drawing":"Drawing"}</button>`:""}<button class="btn sm ghost" type="button" data-more="${p.id}" aria-expanded="false">More ▾</button></div>
     <div class="pmore">${kv.length?`<div class="kv">${kv.map(([k,v])=>`<span>${k}</span><b>${esc(v)}</b>`).join("")}</div>`:""}
       ${(p.revs||[]).length?`<details class="jprevs"><summary>Revisions (${p.revs.length})</summary>${p.revs.map(v=>`<div>R${v.rev} · ${esc(String(v.at).slice(0,10))} · ${esc(v.what)}${v.source?` (${esc(v.source)})`:""}${v.status==="pending"?" · <b>waiting for Kyle</b>":""}</div>`).join("")}</details>`:""}
       ${stepHist(p)}
@@ -413,19 +413,19 @@ function sawBody(list){
 /* saw card v2 (Nov 28 review): cut length big, qty left, part, ends/drill (needed at the saw), cut + prep status;
    Mark cut / Bevel & deburr / Drawing / More. Order ref, history and Show on truck are under More. */
 function sawStatus(p){ const q=p.qty||1, c=stepQty(p,"cut"), b=stepQty(p,"bevel_deburr"), ci=stepInfo(p,"cut");
-  if(p.not_ordered) return `<span class="sb no">Not ordered</span>`;
-  const cut=c>=q?`<span class="sb ok">Cut</span>${ci.by?` <span>${esc(ci.by)} ${esc(fmtD(ci.at))}</span>`:""}`:c>0?`<span class="sb part">Cut ${c} of ${q}</span>`:`<span class="sb flat">Not cut</span>`;
-  const bev=b>=q?` <span class="sb ok">Beveled</span>`:b>0?` <span class="sb part">Beveled ${b} of ${q}</span>`:"";
+  if(p.not_ordered) return `<span class="jsb no">Not ordered</span>`;
+  const cut=c>=q?`<span class="jsb ok">Cut</span>${ci.by?` <span>${esc(ci.by)} ${esc(fmtD(ci.at))}</span>`:""}`:c>0?`<span class="jsb part">Cut ${c} of ${q}</span>`:`<span class="jsb flat">Not cut</span>`;
+  const bev=b>=q?` <span class="jsb ok">Beveled</span>`:b>0?` <span class="jsb part">Beveled ${b} of ${q}</span>`:"";
   return cut+bev; }
 function sawRow(p){ const q=p.qty||1, left=Math.max(0,q-Math.min(q,stepQty(p,"cut")));
   const warn=[/SHORT:/.test(p.notes||"")?"Only 1 of 3 in stock - order ~10 ft more":"",/check before cutting/.test(p.notes||"")?"Sch 40 came - check wall first":"",/CHECK/.test(p.notes||"")&&!/check before cutting/.test(p.notes||"")?"Check size":""].filter(Boolean);
   const kv=[["Order",p.not_ordered?"Not ordered yet":p.order_ref?`Stock on ${p.order_ref}`:""],["Assembly",realAsm(p.assembly)?p.assembly:""],["Notes",(p.notes||"").replace(/ ?\| ?CUT - done[^|]*/,"")]].filter(x=>x[1]);
   return `<div class="pt p2 sawpt2" data-id="${p.id}">
-    <div class="ptop"><div class="sawlen2">${frac16(p.cut_len)}<div style="font:600 13px inherit;color:var(--muted);margin-top:4px">× ${q}${left&&left<q?` · ${left} left`:""}</div></div>
+    <div class="ptop"><div class="sawlen2">${frac16(p.cut_len)}<div style="font-weight:600;font-size:13px;color:var(--muted);margin-top:4px">× ${q}${left&&left<q?` · ${left} left`:""}</div></div>
       <div class="pid"><div class="pn" style="font-size:15px">${esc(p.part_no)}</div>
         <div class="pm" style="margin-top:2px"><span>${p.end_cuts&&p.end_cuts!=="square"?"Ends: "+esc(p.end_cuts):"Square ends"}</span>${p.holes?`<span>· Drill ${esc(p.holes)}</span>`:""}</div>
         <div class="pm">${sawStatus(p)}</div>
-        ${warn.map(w=>`<div class="pm"><span class="sb no">${esc(w)}</span></div>`).join("")}</div></div>
+        ${warn.map(w=>`<div class="pm"><span class="jsb no">${esc(w)}</span></div>`).join("")}</div></div>
     <div class="bt">${p.not_ordered?"":stepDone(p,"cut")?(stepDone(p,"bevel_deburr")?"":`<button class="btn sm primary" type="button" data-step="bevel_deburr" data-sid="${p.id}">Bevel &amp; deburr</button>`):`<button class="btn sm primary" type="button" data-step="cut" data-sid="${p.id}">Mark cut</button>`}${p.pdf_path?`<button class="btn sm" type="button" data-jv="${p.id}">Drawing</button>`:""}<button class="btn sm ghost" type="button" data-more="${p.id}" aria-expanded="false">More ▾</button></div>
     <div class="pmore">${kv.length?`<div class="kv">${kv.map(([k,v])=>`<span>${k}</span><b>${esc(v)}</b>`).join("")}</div>`:""}${stepHist(p)}
       <div class="bt">${p.not_ordered?"":`${stepDone(p,"cut")?`<button class="btn sm" type="button" data-step="cut" data-sid="${p.id}">Change / undo cut</button>`:""}${stepDone(p,"bevel_deburr")?`<button class="btn sm" type="button" data-step="bevel_deburr" data-sid="${p.id}">Change / undo bevel</button>`:!stepDone(p,"cut")?`<button class="btn sm" type="button" data-step="bevel_deburr" data-sid="${p.id}">Bevel &amp; deburr</button>`:""}`}<button class="btn sm jpot" type="button" data-ot="${esc(p.part_no)}" hidden>Show on truck</button></div></div>
@@ -456,13 +456,13 @@ function draw(jobNo,jobName,allRows){
   else body=groups(list,rows).map(g=>{ const open=narrowed||openG.has(g.k); const pcs=g.parts.reduce((a,p)=>a+(p.qty||0),0), gb=g.parts.filter(p=>p.bends>0).length;
     const th0=g.parts.find(p=>p.thumb_path&&urls[p.thumb_path]);
     return `<div class="grp ${open?"open":""}"><button class="gh" type="button" data-g="${esc(g.k)}" aria-expanded="${open}"><span class="ar">▶</span>
-      <span><div class="gn">${esc(g.name)}</div><div class="gs">${(()=>{ const tb=g.parts.filter(toBend).length, w=g.parts.filter(p=>p.bends>0&&!p.not_ordered&&!here(p)&&!isBent(p)).length; return tb?`<b style="color:#ffb14a">${tb} to bend</b>`:gb?(w?`${w} not here yet`:"all bent"):"no bending"; })()}</div></span><span class="gc">${g.parts.length}</span></button>
+      <span><div class="gn">${esc(g.name)}</div><div class="gs">${(()=>{ const tb=g.parts.filter(toBend).length, w=g.parts.filter(p=>p.bends>0&&!p.not_ordered&&!here(p)&&!isBent(p)).length; const ob=g.parts.filter(p=>p.bends>0&&!p.not_ordered).length; return tb?`<b style="color:#ffb14a">${tb} to bend</b>${w?` · ${w} not here yet`:""}`:w?`${w} to bend when they arrive`:ob?"all bent":gb?"bent parts not ordered yet":"no bending"; })()}</div></span><span class="gc">${g.parts.length}</span></button>
       <div class="gb">${open?g.parts.map(partRow).join(""):""}</div></div>`; }).join("");
   const fsum=[ordf==="no"?"Not ordered yet":ordf==="yes"?"Ordered":"",mk,th,flt==="bent"?"Has bends":flt==="flat"?"Flat parts":flt==="tobend"?"Still to bend":flt==="done"?"Bent":""].filter(Boolean);
   D.innerHTML=`<div class="jp">
     <div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">${esc(jobNo)} · Parts & drawings</h3><button class="btn ghost" type="button" id="jpBack">${origin?"Close":"Back to job"}</button></div>
-    <div class="sum">${station==="saw"?`${(()=>{ const n=rows.filter(p=>!p.not_ordered&&!stepDone(p,"cut")).length; return n?`<b>${n} cut${n>1?"s":""} still to do</b>`:"<b>Everything ordered is cut</b>"; })()}${nNo?` · ${nNo} not ordered yet`:""}<br><button class="btn sm" type="button" id="jpSawMaster" style="margin-left:6px">Master cut list</button><button class="btn sm primary" type="button" id="jpSawPrint" style="margin-left:6px">🖨 Print cut list</button><button class="btn sm" type="button" id="jpStock" style="margin-left:6px">📋 Stock check &amp; order</button>`:""}${station==="saw"?"":`${nTb?`<button type="button" class="linkb" id="jpTb"><b>${nTb} part${nTb>1?"s":""} still to bend</b></button>`:bent?"<b>Everything here is bent</b>":"No bent parts"}${nWait?` · ${nWait} not here yet`:""}
-      <details class="jpcnt" style="display:inline"><summary style="display:inline;cursor:pointer;margin-left:6px">counts</summary> · ${rows.length-nNo} parts (${rows.filter(p=>!p.not_ordered).reduce((a,p)=>a+(p.qty||0),0)} pcs) · ${bent} with bends · ${rows.length-nNo-bent} flat${nNo?` · <button type="button" class="linkb" id="jpNo">${nNo} in the model, not ordered</button>`:""}</details>`}</div>
+    <div class="sum">${station==="saw"?`${(()=>{ const n=rows.filter(p=>!p.not_ordered&&!stepDone(p,"cut")).length; return n?`<b>${n} cut${n>1?"s":""} still to do</b>`:"<b>Everything ordered is cut</b>"; })()}${nNo?` · ${nNo} not ordered yet`:""}<br><button class="btn sm" type="button" id="jpSawMaster" style="margin-left:6px">Master cut list</button><button class="btn sm primary" type="button" id="jpSawPrint" style="margin-left:6px">🖨 Print cut list</button><button class="btn sm" type="button" id="jpStock" style="margin-left:6px">📋 Stock check &amp; order</button>`:""}${station==="saw"?"":`${nTb?`<button type="button" class="linkb" id="jpTb"><b>${nTb} part${nTb>1?"s":""} still to bend</b></button>`:rows.some(p=>p.bends>0&&!p.not_ordered&&here(p))?"<b>All bent</b>":nWait?"<b>Nothing to bend yet</b>":"No parts to bend"}${nWait?` · ${nWait} to bend when ${nWait>1?"they arrive":"it arrives"}`:""}
+      <details class="jpcnt" style="display:inline"><summary style="display:inline;cursor:pointer;margin-left:6px;text-decoration:underline">all counts</summary> · ${rows.length-nNo} parts (${rows.filter(p=>!p.not_ordered).reduce((a,p)=>a+(p.qty||0),0)} pcs) · ${bent} with bends · ${rows.length-nNo-bent} flat${nNo?` · <button type="button" class="linkb" id="jpNo">${nNo} in the model, not ordered</button>`:""}</details>`}</div>
     ${nSaw?`<div class="jptabs"><button type="button" class="btn sm${station==="laser"?" primary":""}" data-st="laser">Laser &amp; bend</button><button type="button" class="btn sm${station==="saw"?" primary":""}" data-st="saw">Saw cut &amp; prep (${nSaw})</button></div>`:""}
     <div class="jpbar"><input id="jpQ" type="search" placeholder="Search part number, name, assembly, material…" value="${esc(q)}">
       <button class="btn sm${nF?" primary":""}" type="button" id="jpF" aria-haspopup="dialog">Filter${nF?` · ${nF}`:""}</button>
