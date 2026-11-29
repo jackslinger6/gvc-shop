@@ -88,7 +88,7 @@ function paint(){
   clearInterval(tick);
   if(!open||$("#app").hidden){ bar.hidden=true; return; }
   bar.hidden=false;
-  bar.innerHTML=`<i class="dot"></i><div class="t"><b>${esc(open.task_name||open.job_name||"On the clock")}</b><small>${open.task_name?esc(open.job_name||""):"whole job - split it over the tasks when you punch out"}</small></div><span class="clk" id="pClk" title="Fix the start time" style="cursor:pointer">${hm(paidMs(open.start_at))}</span><button type="button" id="pFix" title="Forgot to punch in on time? Fix the start" aria-label="Fix the start time" style="background:rgba(255,255,255,.1);color:#e9e6e1;padding:8px 9px">✎</button><button type="button" id="pOut" title="Stops the clock. The task stays open.">Stop timer</button>`;
+  bar.innerHTML=`<i class="dot"></i><div class="t"><b>${esc(open.task_name||open.job_name||"On the clock")}</b><small>${open.step?esc((open.job_name||"")+(open.note?" · "+open.note:"")):open.task_name?esc(open.job_name||""):"whole job - split it over the tasks when you punch out"}</small></div><span class="clk" id="pClk" title="Fix the start time" style="cursor:pointer">${hm(paidMs(open.start_at))}</span><button type="button" id="pFix" title="Forgot to punch in on time? Fix the start" aria-label="Fix the start time" style="background:rgba(255,255,255,.1);color:#e9e6e1;padding:8px 9px">✎</button><button type="button" id="pOut" title="Stops the clock. The task stays open.">Stop timer</button>`;
   bar.querySelector("#pFix").onclick=e=>{ e.stopPropagation(); fixStartSheet(); };
   bar.querySelector("#pClk").onclick=e=>{ e.stopPropagation(); fixStartSheet(); };
   bar.querySelector("#pOut").onclick=()=>punchOut();
@@ -124,9 +124,55 @@ async function punchIn(jid,aid,startAt){
   delete jobPunches[jid]; await load(); toast(`On the clock: ${a.name}${startAt?" since "+clk12(startAt):""}`);
 }
 /* Punch in on the JOB, not a task (Kyle, Nov 8) - at punch out you split the time over the tasks you did */
-async function punchJob(jid,startAt){
+/* Work steps (Kyle, Nov 28): until each job has real tasks (build headache rack, mount fenders...), you punch in on the job
+   + the kind of work + a few words on what you're doing. Those descriptions are kept (gvc_punches.step / note) so the
+   real task lists can be built from them later. */
+const STEPS=[["ship","Shipping & receiving","Pickups, loading / unloading, counting and sorting parts, to and from paint"],
+  ["prep","Material prep","Saw cutting, drilling, deburring, beveling"],
+  ["bend","Bending","Press brake"],
+  ["fab","Fabrication","Building the apron, headache rack, fenders, belly boxes, chain hangers…"],
+  ["inspect","Inspection","Checking cut parts or finished welds / assemblies"],
+  ["clean","Cleaning / blending","Grinding, blending, cleanup before paint"],
+  ["prepaint","Pre-paint assembly","Putting it all on the truck, proving it works"],
+  ["ppinsp","Pre-paint inspection","Going through every part of the job - nothing missed"],
+  ["final","Final assembly","After paint: hinges, lights, doors, wiring…"],
+  ["shop","Shop / other","Cleanup, maintenance, anything not on a job step"],
+  ["office","Office - drawings, DXFs, ordering","Kyle: models, drawings, DXFs, quotes, orders"]];
+window.gvcSteps=STEPS;
+function stepSheet(j,startAt){
+  const shopJob=/\bshop\b/i.test(j.name)&&!/WT|tote|truck/i.test(j.name);
+  const L=STEPS.filter(([k])=>(k!=="office"||!isCrew())&&(shopJob?["shop","ship","prep","fab","clean"].includes(k):k!=="shop"||true));
+  let pick=shopJob?"shop":null;
+  const ov=document.createElement("div"); ov.className="shov"; ov.innerHTML=`<div class="shsheet" role="dialog" aria-modal="true" style="max-height:88vh;overflow:auto"><h3>What are you working on?</h3>
+    <div class="tnote" style="margin:-4px 0 10px"><b style="color:var(--text)">${esc(j.name)}</b> - pick the kind of work, and say in a few words what you're doing.</div>
+    <div class="stpl">${L.map(([k,t,d])=>`<button type="button" class="stp${pick===k?" on":""}" data-stp="${k}"><b>${esc(t)}</b><small>${esc(d)}</small></button>`).join("")}</div>
+    <label style="display:block;margin-top:10px">What are you doing?<input id="stpNote" placeholder="e.g. bending headache rack plates, building the driver fender" style="width:100%;font-size:16px;min-height:44px" maxlength="200"></label>
+    <div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn" type="button" id="stpX">Cancel</button><button class="btn primary" type="button" id="stpGo" style="min-height:46px" ${pick?"":"disabled"}>▶ Start</button></div></div>`;
+  if(!document.getElementById("stpCss")){ const c=document.createElement("style"); c.id="stpCss"; c.textContent=`.stpl{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px}
+.stp{text-align:left;border:1px solid var(--line2);border-left:4px solid var(--jc,#8e96a3);border-radius:10px;background:var(--panel2);color:var(--text);padding:9px 11px;cursor:pointer;font:inherit}
+.stp b{display:block;font-size:14.5px}.stp small{display:block;color:var(--muted);font-size:12px;margin-top:2px;line-height:1.3}
+.stp.on{background:color-mix(in srgb,var(--jc,#ff8a2a) 22%,var(--panel2));border-color:var(--jc,#ff8a2a);box-shadow:0 0 0 2px color-mix(in srgb,var(--jc,#ff8a2a) 50%,transparent)}`; document.head.appendChild(c); }
+  ov.querySelector(".shsheet").style.setProperty("--jc",window.jobColor?jobColor(j.id):"#ff8a2a");
+  document.body.appendChild(ov); requestAnimationFrame(()=>ov.classList.add("on"));
+  const close=()=>{ ov.classList.remove("on"); setTimeout(()=>ov.remove(),260); };
+  ov.onclick=e=>{ if(e.target===ov) close(); }; ov.querySelector("#stpX").onclick=close;
+  const go=ov.querySelector("#stpGo");
+  ov.querySelectorAll("[data-stp]").forEach(b=>b.onclick=()=>{ pick=b.dataset.stp; ov.querySelectorAll("[data-stp]").forEach(x=>x.classList.toggle("on",x===b)); go.disabled=false; ov.querySelector("#stpNote").focus(); });
+  go.onclick=async()=>{ if(!pick) return; const st=STEPS.find(x=>x[0]===pick); const note=ov.querySelector("#stpNote").value.trim(); close(); await punchStep(j,st,note,startAt); };
+}
+async function punchStep(j,st,note,startAt){
   if(preview()){ toast(PV); return; }
+  const r=await sb.rpc("gvc_punch_in_step",{p_who:me(),p_job:j.id,p_job_name:j.name,p_step:st[0],p_step_name:st[1],p_note:note||""});
+  if(r.error){ toast("Couldn't punch in: "+r.error.message); return; }
+  if(startAt){ await load(); if(open&&!(await moveStart(startAt,true))) startAt=null; }
+  delete jobPunches[j.id]; await load(); toast(`On the clock: ${j.name} · ${st[1]}${startAt?" since "+clk12(startAt):""}`);
+}
+async function punchJob(jid,startAt){
   const j=jobs.find(x=>x.id===jid); if(!j) return;
+  if(!(j.assemblies||[]).some(a=>a.status!=="done")) return stepSheet(j,startAt);   // preview can look; Start is blocked
+  if(preview()){ toast(PV); return; }
+  // no tasks on the job yet (or they aren't the crew's to pick): pick the kind of work instead (Nov 28)
+  if(!(j.assemblies||[]).some(a=>a.status!=="done")) return stepSheet(j,startAt);
   const r=await sb.rpc("gvc_punch_in",{p_who:me(),p_job:jid,p_task:null,p_job_name:j.name,p_task_name:null});
   if(r.error){ toast("Couldn't punch in: "+r.error.message); return; }
   if(startAt){ await load(); if(open&&!(await moveStart(startAt,true))) startAt=null; }
@@ -172,7 +218,7 @@ window.punchFixStart=fixStartSheet;
 async function punchOut(skipSplit){
   if(preview()){ toast(PV); return; }
   const was=open;
-  if(!skipSplit&&was&&was.job_id&&!was.task_id){ const j=jobs.find(x=>x.id===was.job_id); if(j&&(j.assemblies||[]).length) return splitSheet(was,j); } const r=await sb.rpc("gvc_punch_out",{p_who:me()});
+  if(!skipSplit&&was&&was.job_id&&!was.task_id&&!was.step){ const j=jobs.find(x=>x.id===was.job_id); if(j&&(j.assemblies||[]).length) return splitSheet(was,j); } const r=await sb.rpc("gvc_punch_out",{p_who:me()});
   if(r.error){ toast("Couldn't punch out: "+r.error.message); return; }
   if(was) delete jobPunches[was.job_id];
   open=null; paint(); if(was) toast(`Punched out - ${hrs(paidMs(was.start_at))} on ${was.task_name}`);
@@ -324,7 +370,7 @@ window.crewHome=B=>{
 /* ---- job card: ▶ per task + TIME ON THIS JOB ---- */
 async function punchesFor(jid){
   if(jobPunches[jid]) return jobPunches[jid];
-  const r=await sb.from("gvc_punches").select("who,task_id,task_name,start_at,end_at").eq("job_id",jid).order("start_at");
+  const r=await sb.from("gvc_punches").select("who,task_id,task_name,step,note,start_at,end_at").eq("job_id",jid).order("start_at");
   return (jobPunches[jid]=r.data||[]);
 }
 GVC.on("drawDlg:after",()=>{
@@ -345,14 +391,14 @@ GVC.on("drawDlg:after",()=>{
   punchesFor(j.id).then(P=>{
     if(!D.contains(box)) return;
     const now=Date.now(); const by={};
-    P.forEach(p=>{ const k=p.task_id||"-"; const o=by[k]=by[k]||{name:p.task_name,ms:0,who:{}}; const ms=paidMs(p.start_at,p.end_at||now); o.ms+=ms; o.who[p.who]=(o.who[p.who]||0)+ms; });
+    P.forEach(p=>{ const k=p.task_id||(p.step?"s:"+p.step:"-"); const o=by[k]=by[k]||{name:p.task_name,ms:0,who:{}}; const ms=paidMs(p.start_at,p.end_at||now); o.ms+=ms; o.who[p.who]=(o.who[p.who]||0)+ms; });
     const plan=(window.gvcPlan&&gvcPlan.get&&gvcPlan.get())||{}; const H=plan.hours||{};
     const ks=Object.keys(by);
     if(!ks.length){ box.innerHTML=`<summary class="sec" style="cursor:pointer"><span>Time on this job ›</span><span class="tnote" style="margin:0;font-weight:400;letter-spacing:0;text-transform:none">none yet</span></summary><div class="tnote">Nobody has punched in on this job yet. Tap ▶ Start work on a task to start the timer.</div>`; return; }
     let tot=0; const T=ks.reduce((a,k)=>a+by[k].ms,0);
     box.innerHTML=`<summary class="sec" style="cursor:pointer"><span>Time on this job ›</span><span class="tnote" style="margin:0;font-weight:400;letter-spacing:0;text-transform:none">${hrs(T)} total · tap for who / actual vs planned</span></summary><table><thead><tr><th>Task</th><th>Who</th><th>Actual</th><th>Planned</th></tr></thead><tbody>${ks.map(k=>{ const o=by[k]; tot+=o.ms;
       const a=(j.assemblies||[]).find(x=>x.id===k); const est=H[`j:${j.id}:${k}`]; const act=o.ms/36e5;
-      return `<tr><td>${a?esc(a.name):o.name?esc(o.name)+' <span class="tnote" style="margin:0">(task removed)</span>':'<i style="color:var(--muted)">Time not linked to a task</i>'}</td><td>${Object.entries(o.who).map(([w,ms])=>`${esc(w)} ${hrs(ms)}`).join(", ")}</td><td>${hrs(o.ms)}</td><td class="${est?act>est*1.15?"over":act<est*0.85&&a&&a.status==="done"?"under":"":""}">${est?est+"h":"-"}</td></tr>`; }).join("")}
+      return `<tr><td>${a?esc(a.name):k.startsWith("s:")?esc(o.name||""):o.name?esc(o.name)+' <span class="tnote" style="margin:0">(task removed)</span>':'<i style="color:var(--muted)">Time not linked to a task</i>'}</td><td>${Object.entries(o.who).map(([w,ms])=>`${esc(w)} ${hrs(ms)}`).join(", ")}</td><td>${hrs(o.ms)}</td><td class="${est?act>est*1.15?"over":act<est*0.85&&a&&a.status==="done"?"under":"":""}">${est?est+"h":"-"}</td></tr>`; }).join("")}
       <tr><td><b>Total</b></td><td></td><td><b>${hrs(tot)}</b></td><td></td></tr></tbody></table>`;
   });
 });
