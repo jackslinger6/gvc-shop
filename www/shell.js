@@ -200,7 +200,9 @@ const ic={
   mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
 };
 const svg=(k,c="currentColor",s=24,w=1.8)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic[k]}</svg>`;
-const SECT=v=>v==="home"||v==="today"&&window.ME&&ME.role==="crew"?"home":v==="purchasing"?"purchasing":v==="today"?"today":v==="porders"&&window.ME&&ME.role==="parts"?"orders":v==="inv"&&window.ME&&ME.role==="parts"?"inv":["overview","pipeline","ordering","build","archive"].includes(v)?"jobs":v==="crew"?"crew":"more";
+const isKyleNav=()=>!(window.ME&&(ME.role==="crew"||ME.role==="parts"));
+const PURV=["purchasing","pos","porders","requests"];   // Nov 28: one Purchasing place for Kyle - RFQs/POs, stock orders, requests are tabs in it
+const SECT=v=>isKyleNav()&&PURV.includes(v)?"purchasing":v==="home"||v==="today"&&window.ME&&ME.role==="crew"?"home":v==="purchasing"?"purchasing":v==="today"?"today":v==="porders"&&window.ME&&ME.role==="parts"?"orders":v==="inv"&&window.ME&&ME.role==="parts"?"inv":["overview","pipeline","ordering","build","archive"].includes(v)?"jobs":v==="crew"?"crew":"more";
 const go=v=>{ cur=v; try{history.replaceState(null,"","#"+v)}catch(e){} render(); window.scrollTo({top:0,behavior:"smooth"}); };
 window.shellGo=go;
 const lastJobs=()=>{ try{ const v=localStorage.getItem("gvc_last_jobs"); return ["pipeline","build"].includes(v)?v:"pipeline"; }catch(e){ return "pipeline"; } };
@@ -464,7 +466,7 @@ function moreMenu(){
   const CREWOK=["msgs","mytime","supplies","requests","count","inv","ncr","revs","archive","signout"];
   const PARTSOK=["porders","msgs","inv","staging","archive","theme","soon","signout"];   // Robin: no time clock, My time, Count or requests (Kyle, Nov 6)
   const role=window.ME&&ME.role;
-  const items2=role==="crew"?items.filter(x=>CREWOK.includes(x[0])):role==="parts"?PARTSOK.map(k=>items.find(x=>x[0]===k)).filter(Boolean):items.filter(x=>!["mytime","staging","soon"].includes(x[0]));
+  const items2=role==="crew"?items.filter(x=>CREWOK.includes(x[0])):role==="parts"?PARTSOK.map(k=>items.find(x=>x[0]===k)).filter(Boolean):items.filter(x=>!["mytime","staging","soon","pos","porders","requests"].includes(x[0]));   // Kyle: those three are tabs inside Purchasing now
   /* grouped (redesign stage 6, Kyle Nov 14): everyday work first, then purchasing, then tools & settings.
      The "see the app as" previews and Girly mode sit at the bottom instead of the top. Same items and same roles as before. */
   const GRP={drawings:"jobs",today:"day",todo:"day",msgs:"day",time:"day",mytime:"day",count:"day",supplies:"day",newjob:"day",talks:"day",ncr:"jobs",revs:"jobs",inv:"jobs",archive:"jobs",
@@ -674,4 +676,27 @@ function state(){ const lis=mic&&mic.classList.contains("on"); const thk=!!(M&&M
 if(mic) new MutationObserver(state).observe(mic,{attributes:true,attributeFilter:["class"]});
 if(M) new MutationObserver(state).observe(M,{childList:true});
 state();
+})();
+
+/* ---- Purchasing tabs (Kyle, Nov 28): All · Job orders · Stock orders · Requests - one place for buying.
+   Only Kyle's login; Robin keeps her own Orders tab, the crew their own requests. Same records, just one way in. */
+(()=>{
+const isKyleNav=()=>!(window.ME&&(ME.role==="crew"||ME.role==="parts"));
+const PURV=["purchasing","pos","porders","requests"], go=v=>window.shellGo(v);
+const css=document.createElement("style"); css.textContent=`
+.purtabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px;overflow-x:auto;scrollbar-width:none}
+.purtabs::-webkit-scrollbar{display:none}
+.purtabs button{flex:none;font:600 14px var(--font-ui,inherit);border:1px solid var(--line2);border-radius:999px;background:transparent;color:var(--text);padding:7px 14px;cursor:pointer;white-space:nowrap}
+.purtabs button.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1b0f05)}
+.purtabs button span{margin-left:6px;font-size:12px;opacity:.75}
+@media (max-width:600px){ .purtabs{flex-wrap:nowrap} }`; document.head.appendChild(css);
+const TABS=[["purchasing","All"],["pos","Job orders",()=>window.posOpen?window.posOpen():0],["porders","Stock orders",()=>window.pordersOpen?window.pordersOpen():0],["requests","Requests",()=>window.reqCount?window.reqCount():0]];
+GVC.on("render:after",()=>{
+  if(!isKyleNav()||!PURV.includes(cur)) return;
+  const B=document.getElementById("board"); if(!B||B.querySelector(":scope > .purtabs")) return;
+  const bar=document.createElement("div"); bar.className="purtabs"; bar.setAttribute("role","tablist"); bar.setAttribute("aria-label","Purchasing");
+  bar.innerHTML=TABS.map(([k,t,n])=>{ const c=n?n():0; return `<button type="button" role="tab" data-purt="${k}" class="${cur===k?"on":""}" aria-selected="${cur===k}">${t}${c?`<span>${c}</span>`:""}</button>`; }).join("");
+  B.prepend(bar);
+  bar.querySelectorAll("[data-purt]").forEach(b=>b.onclick=()=>go(b.dataset.purt));
+});
 })();
