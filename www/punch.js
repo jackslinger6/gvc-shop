@@ -166,6 +166,8 @@ async function punchStep(j,st,note,startAt){
   if(r.error){ toast("Couldn't punch in: "+r.error.message); return; }
   if(startAt){ await load(); if(open&&!(await moveStart(startAt,true))) startAt=null; }
   delete jobPunches[j.id]; await load(); toast(`On the clock: ${j.name} · ${st[1]}${startAt?" since "+clk12(startAt):""}`);
+  /* Pre-paint inspection step: go straight into the walk-through on the 3D truck */
+  if(st[0]==="ppinsp"&&window.gvcInspect&&window.jobNum&&jobNum(j.name)&&window.gvcAsmPath&&await gvcAsmPath(jobNum(j.name))) gvcInspect(jobNum(j.name));
 }
 async function punchJob(jid,startAt){
   const j=jobs.find(x=>x.id===jid); if(!j) return;

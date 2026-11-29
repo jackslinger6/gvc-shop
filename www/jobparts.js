@@ -607,6 +607,10 @@ window.gvcShowOnTruck=async function(jobNo,pns,label,bodies){
   let rows=[]; try{ rows=await load(jobNo); }catch(e){}
   openAsm3D(r.data.signedUrl,jobNo+" · "+(label||"whole truck"),Object.assign({up:"y",focus:{pns:pns||[],bodies:bodies||[],label:label||""}},asmOpts(jobNo,rows||[])));
 };
+/* for the pre-paint inspection (inspect.js): the job's whole-truck file + parts list + the drawing hooks */
+window.gvcAsmPath=jobNo=>asmPath(jobNo);
+window.gvcAsmData=async jobNo=>{ const path=await asmPath(jobNo); let rows=[]; try{ rows=await load(jobNo); }catch(e){}
+  return {path,rows,opts:asmOpts(jobNo,rows||[]),realAsm}; };
 /* ---- 3D models: STEP files named <part number>.step (folded, from Fusion) -> jobs/<job>/model/, sets model_path ---- */
 function import3dBox(jobNo,jobName,rows){
   const box=$("#jpImpBox");

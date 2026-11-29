@@ -795,6 +795,21 @@ window.openAsm3D=async function(url,title,opts){
     bar.querySelectorAll("[data-fz]").forEach(b=>b.onclick=()=>{ const k=b.dataset.fz;
       if(k==="zoom") zoom(); else if(k==="ghost"){ focGhost=!focGhost; b.textContent=focGhost?"Show whole truck":"See-through"; paint(); } else { FOC.clear(); bar.remove(); paint(); } });
     paint(); if(list.length) setTimeout(zoom,60); }
+  /* Inspection hook (Nov 29): opts.onReady(api) lets a walk-through (inspect.js) light up one group of parts at a time
+     and put its own card over the viewer. pnKey matches the focus rule above (job prefix dropped, upper case). */
+  if(opts.onReady){ const pnKey=x=>String(x||"").trim().toUpperCase().replace(/^\d{3,4}(?:_\d+)?[A-Z]{0,2}\s*[.\-]\s*/,"");
+    const pnsOf=i=>{ const u=meshes[i].userData.pn; return (Array.isArray(u)?u:[u]).filter(Boolean).map(pnKey); };
+    const rootName=i=>{ let n=T.nodes.get(T.leafOf[i]); while(n&&n.parent) n=T.nodes.get(n.parent); return n?n.name:""; };
+    const api={ W, cv, pnKey,
+      /* pn -> name of the top assembly it sits in, for grouping parts the parts list has no assembly for */
+      rootOf:pn=>{ const k=pnKey(pn); const i=meshes.findIndex((m,j)=>pnsOf(j).includes(k)); return i<0?null:rootName(i); },
+      has:pn=>{ const k=pnKey(pn); return meshes.some((m,j)=>pnsOf(j).includes(k)); },
+      focus:(pns,zoomIt)=>{ const P=new Set((pns||[]).map(pnKey)); FOC.clear(); meshes.forEach((m,i)=>{ if(pnsOf(i).some(p=>P.has(p))) FOC.add(i); });
+        focGhost=true; if(sel) setSel(null); else paint(); const list=[...FOC].map(i=>meshes[i]);
+        if(zoomIt!==false&&list.length) frame(boxOf(list).expandByScalar(250),undefined,true); return FOC.size; },
+      ghost:on=>{ focGhost=!!on; paint(); },
+      clear:()=>{ FOC.clear(); paint(); fitVisible(); } };
+    try{ opts.onReady(api); }catch(e){ console.error(e); } }
   window.__a3=window.__a3test?{ctl,PREF,UP,pivot:()=>pivotFn(),applyVis:()=>applyVis(),T,VIS,meshes,setSel:id=>setSel(id),tap,cam,frame,fitVisible,hitAt:hit,state:()=>({sel,mode,mType,mA:!!mA,mB:!!mB,units}),measure:()=>mA&&mB?faceToFace(mA.F,mB.F):null,renderer,boxOf,visibleMeshes}:undefined;
 };
 /* EXPORT NOTE - exact CAD faces in the whole-assembly view
