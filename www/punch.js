@@ -450,17 +450,28 @@ function pickJob(title,fn){
   ov.querySelectorAll("[data-pj]").forEach(b=>b.onclick=()=>{ close(); fn(b.dataset.pj); });
 }
 /* pick a JOB to punch into (jobs I'm on first) - tasks get their hours when you punch out (Kyle, Nov 8) */
+/* who can punch in on what (Kyle, Nov 28): the crew only see jobs that are open for shop work - Kyle turns that on per job
+   (Job → Overview → "Crew can punch in"). Without a setting, jobs on the shop floor (fab, bending, paint, assembly) are open.
+   Kyle also sees the jobs still in drawings / DXFs / ordering, under their own heading, for his office work. */
+const SHOP_ST=["bending","fab","paint","assembly","install","build","arrived"];
+const crewPunch=j=>j.punch===true||(j.punch!==false&&j.id!=="inventory"&&(SHOP_ST.includes(j.stage)||(typeof stOf==="function"&&stOf(j).board==="build"&&j.stage!=="quote")));
+window.crewPunch=crewPunch;
 function pickTask(){
   const act=jobs.filter(j=>j.stage!=="done"&&!j.archived);
-  const minej=act.filter(j=>(j.assemblies||[]).some(a=>a.status!=="done"&&whoList(a).includes(me()))), other=act.filter(j=>!minej.includes(j));
+  const mine=j=>(j.assemblies||[]).some(a=>a.status!=="done"&&whoList(a).includes(me()));
+  const minej=act.filter(mine);
+  const shopj=act.filter(j=>!minej.includes(j)&&crewPunch(j));
+  const office=isCrew()?[]:act.filter(j=>!minej.includes(j)&&!shopj.includes(j)&&j.id!=="inventory");
+  const other=shopj;
   const item=j=>{ const on=open&&open.job_id===j.id; const c=window.jobColor?window.jobColor(j.id):"#8e96a3"; const t=(j.assemblies||[]).filter(a=>a.status!=="done");
     return `<button class="pkt ${on?"on":""}" type="button" data-pj="${esc(j.id)}" style="--c:${c}"><b>${esc(j.name)}</b><small>${t.length?esc(t.slice(0,4).map(a=>a.name).join(" · "))+(t.length>4?` +${t.length-4} more`:""):"no open tasks"}${on?" · ON THE CLOCK":""}</small></button>`; };
   const ov=document.createElement("div"); ov.className="shov"; ov.innerHTML=`<div class="shsheet" role="dialog" aria-modal="true" style="max-height:80vh;overflow:auto"><h3>Punch in on…</h3>
     <div class="tnote" style="margin:-4px 0 10px">Pick the job. When you punch out you say how long you spent on each task.</div>
     <label style="display:flex;gap:10px;align-items:center;margin:0 0 10px">Started<select id="ptStart" style="flex:1;font-size:16px;min-height:44px"><option value="">Now</option>${startOpts().filter(t=>new Date(t)<Date.now()-5*60e3).map(t=>`<option value="${t}">${clk12(t)} - forgot to punch in</option>`).join("")}</select></label>
     ${minej.length?`<div class="pkh">YOUR JOBS</div>${minej.map(item).join("")}`:""}
-    ${other.length?`<div class="pkh">OTHER JOBS</div>${other.map(item).join("")}`:""}
-    ${!act.length?`<div class="tnote">No open jobs.</div>`:""}
+    ${other.length?`<div class="pkh">${minej.length?"OTHER SHOP JOBS":"SHOP JOBS"}</div>${other.map(item).join("")}`:""}
+    ${office.length?`<div class="pkh">OFFICE - DRAWINGS, DXFS, ORDERING</div>${office.map(item).join("")}`:""}
+    ${!minej.length&&!other.length&&!office.length?`<div class="tnote">No jobs open for punching in right now.</div>`:""}
     ${isCrew()?`<button class="pkt" type="button" data-pw="1" style="--c:#3a3e45;margin-top:8px;border-style:dashed;text-align:center"><b>+ It's not on the list - I'm doing something else</b></button>`:""}</div>`;
   document.body.appendChild(ov); requestAnimationFrame(()=>ov.classList.add("on"));
   const close=()=>{ ov.classList.remove("on"); setTimeout(()=>ov.remove(),260); };
@@ -511,3 +522,14 @@ let started=false;
 setInterval(()=>{ if(!started&&typeof db!=="undefined"&&db){ started=true; load();
   try{ sb.channel("gvc_punches").on("postgres_changes",{event:"*",schema:"public",table:"gvc_punches"},p=>{ const r=p.new||p.old||{}; if(r.job_id) delete jobPunches[r.job_id]; if(r.who===me()) load(); }).subscribe(); }catch(e){} } },1000);
 })();
+
+/* Kyle: per-job switch for whether the crew can punch in on it (shown on the job's Overview) */
+GVC.on("drawDlg:after",()=>{ if(isCrew()) return; const j=job(); if(!j||j.archived||j.stage==="done") return; const D=$("#dlg");
+  const anchor=D.querySelector(".jtiles"); if(!anchor||D.querySelector("#jPunchSw")) return;
+  const on=crewPunch(j);
+  const el=document.createElement("label"); el.id="jPunchSw"; el.className="tnote"; el.style.cssText="display:flex;gap:8px;align-items:center;margin:10px 2px 0;cursor:pointer";
+  el.innerHTML=`<input type="checkbox" ${on?"checked":""} style="width:20px;height:20px"> <span><b style="color:var(--text)">Crew can punch in on this job</b> - ${on?"it's on their Start work list":"hidden from the crew's Start work list"}${j.punch==null?" (automatic: "+(on?"on the shop floor":"not on the shop floor yet")+")":""}</span>`;
+  anchor.after(el);
+  el.querySelector("input").onchange=async e=>{ if(preview()){ toast(PV); e.target.checked=on; return; } const v=e.target.checked; const jj=structuredClone(j); jj.punch=v;
+    jj.log=[...(jj.log||[]),{at:new Date().toISOString(),text:v?"Crew can punch in on this job":"Crew can't punch in on this job"}]; await put(jj,v?"Open for crew punch-in":"Closed to crew punch-in"); };
+});
