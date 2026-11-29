@@ -112,7 +112,7 @@ function loadCounts(force){
 const rest=n=>{ const num=window.jobNum?window.jobNum(n):""; return num?String(n).replace(/^\s*\S+\s*[-–:]?\s*/,"").trim()||n:n; };
 function card(no,name,jid,c){
   const col=jid&&window.jobColor?window.jobColor(jid):"#6c727a";
-  return `<button class="dj ${c?"":"none"}" type="button" style="--c:${col}" data-dj="${esc(no)}" data-dn="${esc(name||no)}"><span class="dn">${esc(no)}</span>
+  return `<button class="dj jgrad ${c?"":"none"}" type="button" style="--c:${col};${jid&&window.jobGrad?jobGrad([jid]):""}" data-dj="${esc(no)}" data-dn="${esc(name||no)}"><span class="dn">${esc(no)}</span>
     <span style="min-width:0"><div class="dt">${esc(rest(name||no))}</div><div class="ds">${c?"Drawings ›":"No drawings loaded yet"}</div></span></button>`;   // Nov 28 review: part counts live inside the job's drawings
 }
 function renderDrawings(){

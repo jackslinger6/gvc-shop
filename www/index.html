@@ -498,6 +498,12 @@ window.jobColor=jid=>{ const live=j=>j&&j.stage!=="done"&&!j.archived&&j.id!=="i
   const act=jobs.filter(live).map(j=>j.id).sort(); const i=act.indexOf(jid);
   if(i>=0) return JOB_COLORS[i%JOB_COLORS.length];
   const ids=jobs.map(j=>j.id).sort(); return JOB_COLORS[Math.max(0,ids.indexOf(jid))%JOB_COLORS.length]; };
+/* job colour style for a card (Kyle, Nov 28): one job = its colour; several jobs (RFQ-1008 = 1086 + 1087 + 1088)
+   = the bar and the fade split into equal bands top to bottom, one per job. Used with class="jgrad". */
+window.jobGrad=ids=>{ ids=[...new Set((ids||[]).filter(Boolean))]; if(!ids.length) return "";
+  const cs=ids.map(id=>window.jobColor(id)); if(cs.length===1) return `--jc:${cs[0]}`;
+  const n=cs.length, stop=(c,i,mix)=>{ const a=(i*100/n).toFixed(2), b=((i+1)*100/n).toFixed(2); const v=mix?`color-mix(in srgb,${c} 16%,var(--panel2))`:c; return `${v} ${a}%,${v} ${b}%`; };
+  return `--jc:${cs[0]};--jbar:linear-gradient(180deg,${cs.map((c,i)=>stop(c,i,false)).join(",")});--jbg:linear-gradient(180deg,${cs.map((c,i)=>stop(c,i,true)).join(",")})`; };
 const ST={
  sent:{t:"Sent - waiting",c:"#8e96a3"}, replied:{t:"Replied",c:"#2f8ff0"}, quote:{t:"Quote in",c:"#ff8a2a"},
  approved:{t:"Approved / PO",c:"#9b4dff"}, production:{t:"In production",c:"#9b4dff"}, ready:{t:"Ready for pickup",c:"#22c3e6"},

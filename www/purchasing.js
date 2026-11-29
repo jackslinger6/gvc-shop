@@ -35,6 +35,7 @@ css.textContent=`
 .pur .prow .pdsc{color:#cfd5dc}
 .pur .prow:hover{background:var(--panel3,#22262b)}
 .pur .prow .pc{align-self:stretch;background:var(--c,#8e96a3)}
+.pur .prow.jgrad{grid-template-columns:minmax(0,1fr) auto}.pur .prow.jgrad .pc{display:none}
 .pur .prow .pm{min-width:0}
 .pur .prow .pn{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
 .pur .prow .pn b{font-size:15.5px}
@@ -125,7 +126,7 @@ const VIEWS=[["action","Needs action",r=>r.need],["req","Shop requests",r=>r.kin
 const hay=r=>[r.no,r.title,r.vendor,r.kl,r.lab,...r.refs,...r.jobs.map(j=>j.name)].join(" ").toLowerCase();
 function rowHtml(r,i){
   const c=COL[r.b]||"#8e96a3";
-  return `<button type="button" class="prow" data-pr="${i}" style="--c:${c}"><span class="pc"></span>
+  return `<button type="button" class="prow${r.jobs.length?" jgrad":""}" data-pr="${i}" style="--c:${c};${window.jobGrad?jobGrad(r.jobs.map(j=>j.id)):""}"><span class="pc"></span>
     <span class="pm"><span class="pn"><span class="kind ${r.kind}">${r.kl}</span>${r.no?`<b>${esc(r.no)}</b>`:""}<b style="font-weight:600">${esc(r.vendor||"")}</b></span>
       ${r.title?`<div class="pdsc">${esc(r.title)}</div>`:""}
       <div class="pref">${r.jobs.length?`<span>Job: ${r.jobs.map(j=>esc(jnum(j)||j.name)).join(", ")}</span>`:""}${r.refs.length?`<span>Supplier ref: ${r.refs.map(esc).join(", ")}</span>`:""}${r.sub?`<span>${esc(r.sub)}</span>`:""}${r.lines>1?`<span>${r.lines} job lines</span>`:""}</div></span>
@@ -134,7 +135,7 @@ function rowHtml(r,i){
 let ROWS=[], BROWS=[];
 function boardHtml(rows){ BROWS=rows;
   return `<div class="pboard">${BCOLS.map(([k,t,c])=>{ const L=rows.map((r,i)=>({r,i})).filter(({r})=>stgOf(r)===k);
-    return `<section class="pbc${L.length?"":" pbempty"}" style="--c:${c}"><div class="pbh">${t}<span>${L.length}</span></div>${L.map(({r,i})=>`<button type="button" class="pbk" data-pbk="${i}">
+    return `<section class="pbc${L.length?"":" pbempty"}" style="--c:${c}"><div class="pbh">${t}<span>${L.length}</span></div>${L.map(({r,i})=>`<button type="button" class="pbk${r.jobs.length?" jgrad":""}" data-pbk="${i}" style="${window.jobGrad?jobGrad(r.jobs.map(j=>j.id)):""}">
       <span>${r.no?`<b>${esc(r.no)}</b> `:""}<span class="v">${esc(r.vendor||r.kl)}</span></span>
       ${r.title?`<small>${esc(r.title.length>90?r.title.slice(0,88)+"…":r.title)}</small>`:""}
       ${r.jobs.length?`<span class="jj">${r.jobs.map(j=>`<i>${esc(jnum(j)||j.name)}</i>`).join("")}</span>`:r.kind==="stock"?`<span class="jj"><i>Stock</i></span>`:""}

@@ -125,7 +125,7 @@ const delivSum=r=>{ const D=r.deliveries||[]; return D.length?`${D.filter(d=>d.s
 function renderList(B){
   const open=POS.filter(r=>r.kind==="rfq"?r.status==="open":!["received","cancelled"].includes(r.status));
   const L=tab==="open"?open:POS;
-  const card=r=>`<button type="button" class="rc" data-no="${E(r.no)}" style="--c:${recColor(r)}"><span class="no">${E(r.no)}</span>
+  const card=r=>`<button type="button" class="rc${(r.jobs||[]).length?" jgrad":""}" data-no="${E(r.no)}" style="--c:${recColor(r)};${window.jobGrad?jobGrad(r.jobs||[]):""}"><span class="no">${E(r.no)}</span>
     <span class="t"><b>${E(r.kind==="po"?r.vendor||"":r.title||"")}${r.kind==="po"&&r.title?` <span style="font-weight:400">· ${E(r.title)}</span>`:""}</b>
     <span>${(r.jobs||[]).map(id=>`<span class="chip">${E(jobTag(id))}</span>`).join("")}${r.kind==="rfq"?`asked ${E((r.vendors||[]).join(", ")||"-")}`:""}${r.rfq_no?` · from ${E(r.rfq_no)}`:""}${recTotal(r)!=null?` · <b>${recRev(r)?"previous quote ":""}${money(recTotal(r))}</b>`:""}${delivSum(r)?` · ${delivSum(r)}`:""}</span></span>
     <span class="st">${E(recStatus(r))}</span></button>`;

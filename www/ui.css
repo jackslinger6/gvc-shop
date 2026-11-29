@@ -577,5 +577,7 @@ body.ovwv #allJobs{margin-top:8px}
 
 /* job colour gradient (Kyle, Nov 28): every job card and every part card carries its job's colour - a bar on the left
    fading across, always on (not just on hover). --jc is the job colour (window.jobColor). Works in every theme. */
-.jgrad{border-left:4px solid var(--jc,#6c727a)!important;background:linear-gradient(90deg,color-mix(in srgb,var(--jc,#6c727a) 16%,var(--panel2)),var(--panel2) 62%)!important}
-.jgrad:hover{background:linear-gradient(90deg,color-mix(in srgb,var(--jc,#6c727a) 24%,var(--panel2)),var(--panel2) 70%)!important}
+.jgrad{--jbar:linear-gradient(var(--jc,#6c727a),var(--jc,#6c727a));--jbg:linear-gradient(color-mix(in srgb,var(--jc,#6c727a) 16%,var(--panel2)),color-mix(in srgb,var(--jc,#6c727a) 16%,var(--panel2)));
+  border-left:1px solid var(--line)!important;padding-left:14px!important;
+  background:var(--jbar) left top/4px 100% no-repeat,linear-gradient(90deg,transparent 0,var(--panel2) 62%),var(--jbg)!important}
+.jgrad:hover{background:var(--jbar) left top/5px 100% no-repeat,linear-gradient(90deg,transparent 0,var(--panel2) 72%),var(--jbg)!important}
