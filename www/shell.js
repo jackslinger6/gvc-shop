@@ -691,12 +691,17 @@ const css=document.createElement("style"); css.textContent=`
 .purtabs button span{margin-left:6px;font-size:12px;opacity:.75}
 @media (max-width:600px){ .purtabs{flex-wrap:nowrap} }`; document.head.appendChild(css);
 const TABS=[["purchasing","All"],["pos","Job orders",()=>window.posOpen?window.posOpen():0],["porders","Stock orders",()=>window.pordersOpen?window.pordersOpen():0],["requests","Requests",()=>window.reqCount?window.reqCount():0]];
-GVC.on("render:after",()=>{
-  if(!isKyleNav()||!PURV.includes(cur)) return;
+// screens like Purchasing redraw themselves when their data arrives, so the bar is put back whenever the board changes
+let mo=null;
+const ensure=()=>{ const B=document.getElementById("board"); if(!B) return;
+  if(!mo){ mo=new MutationObserver(()=>{ if(isKyleNav()&&PURV.includes(cur)&&!B.querySelector(":scope > .purtabs")) add(); }); mo.observe(B,{childList:true}); }
+  if(isKyleNav()&&PURV.includes(cur)) add(); };
+GVC.on("render:after",ensure);
+function add(){
   const B=document.getElementById("board"); if(!B||B.querySelector(":scope > .purtabs")) return;
   const bar=document.createElement("div"); bar.className="purtabs"; bar.setAttribute("role","tablist"); bar.setAttribute("aria-label","Purchasing");
   bar.innerHTML=TABS.map(([k,t,n])=>{ const c=n?n():0; return `<button type="button" role="tab" data-purt="${k}" class="${cur===k?"on":""}" aria-selected="${cur===k}">${t}${c?`<span>${c}</span>`:""}</button>`; }).join("");
   B.prepend(bar);
   bar.querySelectorAll("[data-purt]").forEach(b=>b.onclick=()=>go(b.dataset.purt));
-});
+}
 })();
