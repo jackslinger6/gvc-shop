@@ -1039,7 +1039,7 @@ function jobOverviewHTML(j){
   const last=(j.log||[]).length?j.log[j.log.length-1]:null;
   /* Now / Last / Next at the top of every job (Kyle, Nov 28) - the latest log entry lives here now, not at the bottom */
   const wbox=nxt=>{ const s0=stOf(j), si=SIDX[j.stage], ns=si!=null&&STAGES[si+1]&&j.stage!=="done"?STAGES[si+1]:null;
-    const lt=last?String(last.text).replace(/^[A-Z][a-z]{2} \d{1,2}:\s*/,"").split(/\s+\|\s+|\n|\s+\(|(?<=[.!?])\s+/)[0].replace(/[.,;:]$/,""):"";
+    const lt=last?String(last.text).replace(/^[A-Z][a-z]{2} \d{1,2}:\s*/,"").split(/\s+\|\s+|\n|\s+\(|(?<=[.!?])\s+/)[0].replace(/[.,;:]$/,"").replace(/^./,c=>c.toUpperCase()):"";
     const nx=(nxt||[]).filter(Boolean).slice(0,2); if(ns&&nx.length<2) nx.push(`Moves to ${ns.t}`);
     return `<div class="wbox"><span>Now</span><b class="now">${esc(s0.t)}<small>${[A.length?`${done} of ${A.length} tasks done`:"",act.length?`${act.length} open order${act.length>1?"s":""}`:"",ncrN?`${ncrN} open NCR${ncrN>1?"s":""}`:""].filter(Boolean).join(" · ")||"&nbsp;"}</small></b>
       ${last?`<span>Last</span><b><button type="button" class="wlink" data-jgo="notes">${esc(lt.length>160?lt.slice(0,157)+"…":lt)}</button><small>${esc(fmt(last.at))}</small></b>`:""}
