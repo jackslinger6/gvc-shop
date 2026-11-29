@@ -113,14 +113,18 @@ function fromDxf(text){
   const th=Math.min(S*0.045, Math.max(W,H)*0.045), gap=th*1.4, tx=th*0.9;
   const fs=Math.max(th,S*0.03), pad=fs*3.2;
   const ln='stroke="#444" stroke-width="1" vector-effect="non-scaling-stroke" fill="none"';
+  const shortH=H<tx*3.4;   // skinny part (Nov 28 review): arrows go outside pointing in, label beside it, not squeezed between
   const dimH=`<path ${ln} d="M0 ${f(H+gap*0.3)}V${f(H+gap+tx)}M${f(W)} ${f(H+gap*0.3)}V${f(H+gap+tx)}M0 ${f(H+gap)}H${f(W)}"/>
       <path ${ln} d="M${f(W+gap*0.3)} 0H${f(W+gap+tx)}M${f(W+gap*0.3)} ${f(H)}H${f(W+gap+tx)}M${f(W+gap)} 0V${f(H)}"/>
     <g fill="#444"><path d="M0 ${f(H+gap)}l${f(tx)} ${f(-tx*0.35)}v${f(tx*0.7)}zM${f(W)} ${f(H+gap)}l${f(-tx)} ${f(-tx*0.35)}v${f(tx*0.7)}z"/>
-      <path d="M${f(W+gap)} 0l${f(-tx*0.35)} ${f(tx)}h${f(tx*0.7)}zM${f(W+gap)} ${f(H)}l${f(-tx*0.35)} ${f(-tx)}h${f(tx*0.7)}z"/></g>
+      ${shortH?`<path d="M${f(W+gap)} 0l${f(-tx*0.35)} ${f(-tx)}h${f(tx*0.7)}zM${f(W+gap)} ${f(H)}l${f(-tx*0.35)} ${f(tx)}h${f(tx*0.7)}z"/>`
+        :`<path d="M${f(W+gap)} 0l${f(-tx*0.35)} ${f(tx)}h${f(tx*0.7)}zM${f(W+gap)} ${f(H)}l${f(-tx*0.35)} ${f(-tx)}h${f(tx*0.7)}z"/>`}</g>
+    ${shortH?`<path ${ln} d="M${f(W+gap)} ${f(-tx*1.6)}V0M${f(W+gap)} ${f(H)}V${f(H+tx*1.6)}"/>`:""}
     <text x="${f(W/2)}" y="${f(H+gap+fs*1.25)}" font-size="${f(fs)}" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" fill="#111">${inch(W)}</text>
-    <text x="${f(W+gap+fs*0.5)}" y="${f(H/2)}" font-size="${f(fs)}" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" fill="#111" transform="rotate(-90 ${f(W+gap+fs*0.5)} ${f(H/2)})" dy="${f(fs*0.35)}">${inch(H)}</text>`;
-  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${f(-pad*0.5)} ${f(-pad*0.5)} ${f(W+pad*1.6)} ${f(H+pad*1.6)}" preserveAspectRatio="xMidYMid meet"><rect x="${f(-pad*0.5)}" y="${f(-pad*0.5)}" width="${f(W+pad*1.6)}" height="${f(H+pad*1.6)}" fill="#fff"/>${body(1.6,false)}${dimH}</svg>`;
-  return {svg,thumb,W,H,W0,H0,turned:!!bestA,vw:W+pad*1.6,vh:H+pad*1.6};
+    ${shortH?`<text x="${f(W+gap+tx*0.8)}" y="${f(H/2)}" font-size="${f(fs)}" text-anchor="start" font-family="Arial,sans-serif" font-weight="700" fill="#111" dy="${f(fs*0.35)}">${inch(H)}</text>`
+      :`<text x="${f(W+gap+fs*0.5)}" y="${f(H/2)}" font-size="${f(fs)}" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" fill="#111" transform="rotate(-90 ${f(W+gap+fs*0.5)} ${f(H/2)})" dy="${f(fs*0.35)}">${inch(H)}</text>`}`;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${f(-pad*0.5)} ${f(-pad*0.5)} ${f(W+pad*1.6+(shortH?fs*3:0))} ${f(H+pad*1.6)}" preserveAspectRatio="xMidYMid meet"><rect x="${f(-pad*0.5)}" y="${f(-pad*0.5)}" width="${f(W+pad*1.6+(shortH?fs*3:0))}" height="${f(H+pad*1.6)}" fill="#fff"/>${body(1.6,false)}${dimH}</svg>`;
+  return {svg,thumb,W,H,W0,H0,turned:!!bestA,vw:W+pad*1.6+(shortH?fs*3:0),vh:H+pad*1.6};
 }
 
 /* full-screen viewer: material + size up top, the flat pattern fitted to the screen (pinch / +− / double-tap to zoom,

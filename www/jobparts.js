@@ -133,8 +133,7 @@ const natural=(a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true})
 
 window.openJobParts=async function(jobNo, jobName, from){
   origin=from||null; openId=null; const D=$("#dlg"); $("#scrim").classList.add("on");
-  const jcol=(()=>{ const jj=(typeof jobs!=="undefined"?jobs:[]).concat(typeof archivedJobs!=="undefined"?archivedJobs:[]).find(x=>window.jobNum&&jobNum(x.name)===jobNo); return jj&&window.jobColor?jobColor(jj.id):"#6c727a"; })();
-  D.innerHTML=`<div class="jp" style="--jc:${jcol}"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">${esc(jobNo)} · Parts & drawings</h3><button class="btn ghost" type="button" id="jpBack">${origin?"Close":"Back to job"}</button></div><div class="tnote">Loading…</div></div>`;
+  D.innerHTML=`<div class="jp"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">${esc(jobNo)} · Parts & drawings</h3><button class="btn ghost" type="button" id="jpBack">${origin?"Close":"Back to job"}</button></div><div class="tnote">Loading…</div></div>`;
   $("#jpBack").onclick=()=>backOut(jobNo);
   const rows=await load(jobNo);
   await sign(rows.map(r=>r.thumb_path));
@@ -497,7 +496,8 @@ function draw(jobNo,jobName,allRows){
       <span><div class="gn">${esc(g.name)}</div><div class="gs">${(()=>{ const tb=g.parts.filter(toBend).length, w=g.parts.filter(p=>p.bends>0&&!p.not_ordered&&!here(p)&&!isBent(p)).length; const ob=g.parts.filter(p=>p.bends>0&&!p.not_ordered).length; return tb?`<b style="color:#ffb14a">${tb} ready to bend</b>${w?` · ${w} awaiting arrival`:""}`:w?`${w} awaiting arrival`:ob?"all bent":gb?"bend parts not ordered yet":"no bending"; })()}</div></span><span class="gc">${g.parts.length}</span></button>
       <div class="gb">${open?g.parts.map(partRow).join(""):""}</div></div>`; }).join("");
   const fsum=[ordf==="no"?"Not ordered yet":ordf==="yes"?"Ordered":"",mk,th,flt==="bent"?"Has bends":flt==="flat"?"Flat parts":flt==="tobend"?"Still to bend":flt==="ready"?"Ready to bend":flt==="wait"?"Awaiting arrival":flt==="done"?"Bent":""].filter(Boolean);
-  D.innerHTML=`<div class="jp">
+  const jcol=(()=>{ const jj=(typeof jobs!=="undefined"?jobs:[]).concat(typeof archivedJobs!=="undefined"?archivedJobs:[]).find(x=>window.jobNum&&jobNum(x.name)===jobNo); return jj&&window.jobColor?jobColor(jj.id):"#6c727a"; })();
+  D.innerHTML=`<div class="jp" style="--jc:${jcol}">
     <div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">${esc(jobNo)} · Parts & drawings</h3><button class="btn ghost" type="button" id="jpBack">${origin?"Close":"Back to job"}</button></div>
     <div class="sum">${station==="saw"?`${(()=>{ const un=rows.filter(p=>!p.not_ordered&&!stepDone(p,"cut")), r=un.filter(here).length, w=un.length-r;
       return (r?`<b>${r} ready to cut</b>`:un.length?"<b>Nothing here to cut yet</b>":"<b>Everything ordered is cut</b>")+(w?` · ${w} waiting on material`:""); })()}${nNo?` · ${nNo} not ordered yet`:""}<br><button class="btn sm" type="button" id="jpSawMaster" style="margin-left:6px">Master cut list</button><button class="btn sm primary" type="button" id="jpSawPrint" style="margin-left:6px">🖨 Print cut list</button><button class="btn sm" type="button" id="jpStock" style="margin-left:6px">📋 Stock check &amp; order</button>`:""}${station==="saw"?"":`${nTb?`<button type="button" class="linkb" id="jpTb"><b>${nTb} ready to bend</b></button>`:rows.some(p=>p.bends>0&&!p.not_ordered&&here(p))?`<b>All received parts bent</b>`:nWait?"<b>Nothing here to bend yet</b>":"No parts to bend"}${nWait?` · <button type="button" class="linkb" id="jpAw">${nWait} awaiting arrival</button>`:""}

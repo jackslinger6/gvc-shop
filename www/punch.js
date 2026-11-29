@@ -567,8 +567,6 @@ GVC.on("render:after",()=>{
 let started=false;
 setInterval(()=>{ if(!started&&typeof db!=="undefined"&&db){ started=true; load();
   try{ sb.channel("gvc_punches").on("postgres_changes",{event:"*",schema:"public",table:"gvc_punches"},p=>{ const r=p.new||p.old||{}; if(r.job_id) delete jobPunches[r.job_id]; if(r.who===me()) load(); }).subscribe(); }catch(e){} } },1000);
-})();
-
 /* Kyle: per-job switch for whether the crew can punch in on it (shown on the job's Overview) */
 GVC.on("drawDlg:after",()=>{ if(isCrew()) return; const j=job(); if(!j||j.archived||j.stage==="done") return; const D=$("#dlg");
   const anchor=D.querySelector(".jtiles"); if(!anchor||D.querySelector("#jPunchSw")) return;
@@ -579,3 +577,6 @@ GVC.on("drawDlg:after",()=>{ if(isCrew()) return; const j=job(); if(!j||j.archiv
   el.querySelector("input").onchange=async e=>{ if(preview()){ toast(PV); e.target.checked=on; return; } const v=e.target.checked; const jj=structuredClone(j); jj.punch=v;
     jj.log=[...(jj.log||[]),{at:new Date().toISOString(),text:v?"Crew can punch in on this job":"Crew can't punch in on this job"}]; await put(jj,v?"Open for crew punch-in":"Closed to crew punch-in"); };
 });
+})();
+
+
