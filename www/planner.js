@@ -88,11 +88,14 @@ css.textContent=`
 .wkv .ppanel select{font:inherit;font-size:12.5px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 6px;max-width:100%}
 .wkv .ppanel b{font-weight:600;min-width:30px;text-align:center}
 @media (max-width:600px){
- .wkv table.pg{min-width:0;border-spacing:2px}
- .wkv table.pg th.day{width:40px;font-size:10.5px}
- .wkv table.pg td{padding:2px;height:70px}
- .wkv .pblk{font-size:10.5px;padding:2px 4px}
- .wkv .pblk small{font-size:9.5px}
+ /* phone (Nov 28 review): keep each person's column readable (~110px) and scroll sideways, with the day column pinned;
+    role descriptions are hidden here (tap/hover the name shows it) so names don't overlap */
+ .wkv table.pg{min-width:calc(46px + var(--ncrew,6) * 112px);border-spacing:3px}
+ .wkv table.pg th.day{width:46px;font-size:11.5px;position:sticky;left:0;z-index:2;background:var(--bg,#0b0c0e)}
+ .wkv table.pg th .prole{display:none}
+ .wkv table.pg td{padding:3px;height:74px}
+ .wkv .pblk{font-size:12px;padding:3px 5px}
+ .wkv .pblk small{font-size:11px}
  .wkv .ld{font-size:11.5px}
  .wkv .ppool .pblk{max-width:100%}
 }
@@ -435,7 +438,7 @@ function renderWeek(){
   h+=`<div class="pnsh crewhide"><b>Not scheduled (${pool.length})</b>${leftN?` <span class="pleftn">${leftN} left on a past day</span>`:""}
      <div class="lbl">Open tasks (${SS.open.length}) on jobs that aren't finished, plus tasks added here, that aren't on anyone's day from today on. A task left on a past day without being ticked done comes back here. Drag onto someone's day; drag back here to unschedule.</div></div>
    <div class="ppool crewhide">${pool.length?gl.map(g=>{ const st=g.stageIdx>=0?STAGES[g.stageIdx]:null; return `<div class="pgrp"><div class="pgh"><span class="dot" style="background:${g.color}"></span><b>${esc(g.job)}</b>${st?`<span class="lbl">${st.bt} · ${st.t}</span>`:""}<span class="lbl">${g.list.filter(t=>!t.why).length} ready${g.list.some(t=>t.why)?`, ${g.list.filter(t=>t.why).length} not ready`:""}</span></div><div class="pgl">${g.list.map(t=>{ const b=blk(M,t); return t.left?b.replace(/<\/div>$/,`<small class="pleft">Left on ${esc(dlabel(t.left))} - not ticked done</small></div>`):b; }).join("")}</div></div>`; }).join(""):`<span class="lbl">Every open task (${SS.open.length}) is on someone's day from today on.</span>`}</div>`;
-  h+=`<div class="psplit"><div class="pwrap"><table class="pg"><thead><tr><th class="day"></th>${CREW.map(c=>`<th>${c}${window.CREW_ROLE&&CREW_ROLE[c]?`<div style="font-weight:400;font-size:11px;color:var(--muted);text-transform:none;letter-spacing:0">${CREW_ROLE[c]}</div>`:""}</th>`).join("")}</tr></thead><tbody>`;
+  h+=`<div class="psplit"><div class="pwrap"><table class="pg" style="--ncrew:${CREW.length}"><thead><tr><th class="day"></th>${CREW.map(c=>`<th title="${window.CREW_ROLE&&CREW_ROLE[c]?esc(c+" - "+CREW_ROLE[c]):esc(c)}">${c}${window.CREW_ROLE&&CREW_ROLE[c]?`<div class="prole" style="font-weight:400;font-size:11px;color:var(--muted);text-transform:none;letter-spacing:0">${CREW_ROLE[c]}</div>`:""}</th>`).join("")}</tr></thead><tbody>`;
   D.forEach(d=>{ h+=`<tr><th class="day ${d===today?"today":""}">${dlabel(d).replace(", ","<br>")}${d===today?"<br>today":""}</th>`+CREW.map(p=>{
     if(isOff(p,d)) return `<td class="off" data-p="${p}" data-d="${d}"><div class="ld"><span>Day off</span><button data-off="${p}|${d}" title="Working this day">undo</button></div></td>`;
     const ids=M.S[p][d]||[]; const used=ids.reduce((a,k)=>a+(R[p][k]?R[p][k].w:0),0);
@@ -460,7 +463,7 @@ function renderWeek(){
 }
 function panel(M){
   const el=$("#pPanel"); const t=M.T[sel];
-  if(!t){ el.innerHTML=`<div class="pph">Assignment</div><span class="lbl">Tap a task - in Not scheduled, or inside a job block on someone's day - to set who's on it, how long it takes and what it waits for. Tap a job block to open its task list; tick tasks off there.<br><br>🔗 shared (crew-hours split so everyone finishes together) · 🔒 waits on another task · dashed = fixed-time errand · "?" = no estimate yet (counted as 2h).</span>`; return; }
+  if(!t){ el.innerHTML=`<div class="pph">Assignment</div><span class="lbl">Tap a task to set who's on it and how long it takes.</span><details style="margin-top:4px"><summary class="lbl" style="cursor:pointer">How it works</summary><span class="lbl">Tap a task - in Not scheduled, or inside a job block on someone's day - to set who's on it, how long it takes and what it waits for. Tap a job block to open its task list; tick tasks off there.<br><br>🔗 shared (crew-hours split so everyone finishes together) · 🔒 waits on another task · dashed = fixed-time errand · "?" = no estimate yet (counted as 2h).</span></details>`; return; }
   const others=Object.values(M.T).filter(x=>x.key!==t.key&&!x.done).sort((a,b)=>a.job.localeCompare(b.job));
   el.innerHTML=`<div class="pph">Assignment</div><div><span style="color:${t.color}">${esc(t.job)}${(()=>{ const gj=(typeof jobs!=='undefined'?jobs:[]).find(y=>y.id===t.jid); const ga=gj&&(gj.assemblies||[]).find(y=>y.id===t.aid); const n=gj&&ga&&window.taskGroupName?window.taskGroupName(gj,ga):''; return n?' · '+esc(n):''; })()}</span> · <b style="font-weight:600">${esc(t.name)}</b>${t.jid?` <button class="btn sm ghost" id="pOpen">Open job</button>`:""}</div>
    <div class="row"><span class="lbl">${t.who.length>1?"Crew-hours":"Hours"}</span><button class="btn sm" data-ph="-0.5">−</button><b>${t.h==null?"?":(t.full??t.h)}</b><button class="btn sm" data-ph="0.5">+</button>${[1,2,4,8].map(x=>`<button class="btn sm ${(t.full??t.h)===x?"primary":""}" data-phs="${x}">${x}h</button>`).join("")}</div>
