@@ -135,7 +135,8 @@ function renderList(B){
     <div class="lbl" style="margin-top:4px">Our own numbers to keep orders straight. <b>RFQ</b> = sent out for quotes (one or more vendors). <b>PO</b> = ordered from one vendor. A vendor that splits an order = deliveries on the PO.</div>
     <div class="tabs"><button class="btn sm ${tab==="open"?"primary":""}" type="button" data-pt="open">Open ${open.length}</button><button class="btn sm ${tab==="all"?"primary":""}" type="button" data-pt="all">All ${POS.length}</button></div>
     ${po.length?`<div class="grp">PURCHASE ORDERS · ${po.length}</div>${po.map(card).join("")}`:""}
-    ${rf.length?`<div class="grp">OUT FOR QUOTES · ${rf.length}</div>${rf.map(card).join("")}`:""}
+    ${(()=>{ const ro=rf.filter(r=>r.status==="open"), rd=rf.filter(r=>r.status!=="open");
+      return (ro.length?`<div class="grp">OUT FOR QUOTES · ${ro.length}</div>${ro.map(card).join("")}`:"")+(rd.length?`<div class="grp">RFQS DONE (ORDERED OR CLOSED) · ${rd.length}</div>${rd.map(card).join("")}`:""); })()}
     ${!L.length?`<div class="empty" style="text-align:left">${loaded?"Nothing open. Start with + New RFQ (asking for prices) or + New PO (ordering straight).":"Loading…"}</div>`:""}`;
   const nr=B.querySelector("#pNR"); if(nr) nr.onclick=()=>newSheet("rfq");
   const np=B.querySelector("#pNP"); if(np) np.onclick=()=>newSheet("po");
@@ -198,7 +199,9 @@ function renderRfq(B,r){
         y.note=((y.note?y.note+" | ":"")+`${d}: asked for a revised quote (previous ${y.quoteNo?"#"+y.quoteNo:"quote"} kept)`).slice(0,1500); c=true; } }); return c; },`${r.no}: asked ${v} for a revised quote`); });
   B.querySelectorAll("[data-rcnt]").forEach(b=>b.onclick=()=>{ const [jid,sid]=b.dataset.rcnt.split("|"); window.openCount(jid,sid); });
   const av=B.querySelector("#pAddV"); if(av) av.onclick=()=>addVendor(r);
-  const cm=B.querySelector("#pCmp"); if(cm) cm.onclick=()=>{ const jid=(r.jobs||[])[0]; if(jid&&window.compareQuotes) window.compareQuotes(jid); };
+  const cm=B.querySelector("#pCmp"); if(cm) cm.onclick=()=>{ const jid=(r.jobs||[])[0]; if(!jid||!window.compareQuotes) return;
+    const qs=[...new Set(linesOf(r).map(o=>o.x.quoteNo).concat([String(r.vendor_ref||"").match(/\d{5,}/)?.[0]]).filter(Boolean))];
+    window.compareQuotes(jid,{rfq:r.no,quotes:qs,jobs:r.jobs||[jid]}); };
   const cl=B.querySelector("#pClose"); if(cl) cl.onclick=async()=>{ if(!confirm(`Close ${r.no} without ordering? The vendors' lines on the jobs are marked Declined${rfqAhead(r)?" (except a vendor that already confirmed - that order stays as it is)":""}.`)) return;
     await editLines(r.jobs,S=>{ let c=false; S.forEach(x=>{ if(x.rfq===r.no&&!x.po&&x.status!=="declined"&&!PAST.includes(x.status)){ x.status="declined"; x.updated=new Date().toISOString(); c=true; } }); return c; },`${r.no} closed - nothing ordered`);
     saveRec(r,{status:"closed"},"closed without ordering"); };

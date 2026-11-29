@@ -307,7 +307,7 @@ async function stockCheck(jobNo){
       return `<div class="stk" data-pf="${esc(pf)}"><b>${esc(pf)}</b><div class="s">Need ${pcs.length} pcs · ${(tot/12).toFixed(1)} ft · longest ${frac16(Math.max(...pcs))} · ${last}</div>
         <div class="r"><span>Full sticks</span><div class="bcfn" style="margin:0"><button type="button" data-sm>−</button><output style="min-width:50px;font-size:24px">${c.sticks}</output><button type="button" data-sp>+</button></div>
         <label class="s">Stick <select data-ft>${[20,21,24,40].map(f=>`<option${f===c.ft?" selected":""}>${f}</option>`).join("")}</select> ft</label></div>
-        <div class="r"><input class="off" data-off placeholder="Offcuts in inches, e.g. 36, 48 1/2" value="${esc(c.off)}"></div>
+        <div class="r"><input class="off" data-offcuts placeholder="Offcuts in inches, e.g. 36, 48 1/2" value="${esc(c.off)}"></div>
         <div class="res ${r.newSticks||r.tooLong?"bad":"ok"}">${r.tooLong?`${r.tooLong} piece${r.tooLong>1?"s are":" is"} longer than a ${c.ft} ft stick · `:""}${r.newSticks?`ORDER ${r.newSticks} × ${c.ft} ft`:"Enough in the shop"} <span class="s" style="font-weight:400">(uses ${r.usedOff} offcut${r.usedOff===1?"":"s"} + ${r.usedSt} of ${c.sticks} stick${c.sticks===1?"":"s"})</span></div></div>`; }).join("")
       :`<div class="stk">Nothing left to cut for the picked jobs.</div>`;
     box.querySelector("#stkSum").innerHTML=order.length?`<b>To order (Russel)</b>${order.map(o=>`<div>${o.n} × ${o.ft} ft · ${esc(o.pf)}</div>`).join("")}<div class="s">Pieces already marked cut are left out. Stock already on order but not here yet isn't counted - add it as sticks if it's coming.</div>`:"<b>Nothing to order</b> - the shop stock covers it.";
@@ -315,7 +315,7 @@ async function stockCheck(jobNo){
       el.querySelector("[data-sm]").onclick=()=>{ c.sticks=Math.max(0,c.sticks-1); draw(); };
       el.querySelector("[data-sp]").onclick=()=>{ c.sticks++; draw(); };
       el.querySelector("[data-ft]").onchange=e=>{ c.ft=+e.target.value; draw(); };
-      el.querySelector("[data-off]").onchange=e=>{ c.off=e.target.value; draw(); }; });
+      el.querySelector("[data-offcuts]").onchange=e=>{ c.off=e.target.value; draw(); }; });
   };
   box.querySelectorAll("[data-j]").forEach(b=>b.onclick=()=>{ pick.has(b.dataset.j)?pick.delete(b.dataset.j):pick.add(b.dataset.j); draw(); });
   const close=()=>box.remove();

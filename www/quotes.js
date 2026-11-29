@@ -49,14 +49,21 @@ async function call(body){
 const close=`<button class="btn" type="button" onclick="closeDlg()">Close</button>`;
 let state={jobId:null,data:null,q:"",multi:false};
 
-window.compareQuotes=async jobId=>{
-  state={jobId,data:null,q:"",multi:false};
-  show(`<h3>COMPARE QUOTES</h3><div class="wait">Loading the prices on file…</div>`);
-  try{ state.data=await call({action:"parts_table",job_id:jobId}); }catch(e){ return err(e); }
-  state.data=Object.assign({parts:[],prices:[],docs:[]},state.data||{});
-  if(!state.data.prices.length&&!state.data.docs.length) return readNew();
-  table();
+/* opt.rfq (Nov 28 review): compare only the quotes that came back on that RFQ (its quote numbers), across all its jobs.
+   No quotes yet -> says so. Older prices for the job are a separate, labelled "Price history" view. */
+window.compareQuotes=async(jobId,opt={})=>{
+  state={jobId,data:null,q:"",multi:false,rfq:opt.rfq||null,quotes:(opt.quotes||[]).map(String),jobs:opt.jobs&&opt.jobs.length?opt.jobs:[jobId],hist:false};
+  show(`<h3>COMPARE QUOTES${state.rfq?" · "+esc(state.rfq):""}</h3><div class="wait">Loading the prices on file…</div>`);
+  try{
+    const all=[]; for(const j of state.jobs){ all.push(Object.assign({parts:[],prices:[],docs:[]},await call({action:"parts_table",job_id:j})||{})); }
+    const seen=new Set(); state.full={job_no:all.map(d=>d.job_no).filter(Boolean).join(" + "),parts:all.flatMap(d=>d.parts).filter(p=>{ const k=String(p.part_no).toUpperCase(); if(seen.has(k)) return false; seen.add(k); return true; }),prices:all.flatMap(d=>d.prices),docs:all.flatMap(d=>d.docs)};
+  }catch(e){ return err(e); }
+  if(!state.rfq){ state.data=state.full; if(!state.data.prices.length&&!state.data.docs.length) return readNew(); return table(); }
+  rfqScope(); table();
 };
+const docMatch=(no)=>state.quotes.some(q=>q&&String(no||"").includes(q));
+function rfqScope(){ const F=state.full;
+  state.data=state.hist?F:Object.assign({},F,{prices:F.prices.filter(r=>docMatch(r.doc_no)),docs:F.docs.filter(d=>docMatch(d.doc_no))}); }
 function err(e){ show(`<h3>COMPARE QUOTES</h3><div class="err" style="margin:12px 0">${esc(e.message)}</div><div class="row"><button class="btn ghost" type="button" id="cqBack">← Job</button><span style="flex:1"></span>${close}</div>`); $("#cqBack").onclick=()=>openJob(state.jobId); }
 
 /* find quote PDFs for the job and read the ticked ones into per-part prices */
@@ -80,6 +87,7 @@ async function readNew(){
       try{ await call({action:"extract",doc:pick[i].id,job_id:jobId}); }catch(e){ if(/out of credit/.test(e.message)) return err(e); failed.push(pick[i].name+" ("+e.message.slice(0,80)+")"); }
     }
     try{ state.data=await call({action:"parts_table",job_id:jobId}); }catch(e){ return err(e); }
+    if(state.rfq){ state.full=state.data; rfqScope(); }
     state.failed=failed; table();
   };
 }
@@ -119,14 +127,17 @@ function table(){
     const head=p.material!==last?`<tr class="mh"><td colspan="${3+vs.length}">${esc(p.material||"?")}</td></tr>`:""; last=p.material;
     return head+`<tr><td>${esc(p.part_no)}</td><td class="n">${p.qty??""}</td>${ps.map(r=>!r?`<td class="n nq">-</td>`:`<td class="n ${lo!=null&&Number(r.line_total)===lo?"low":""}" title="${esc(r.note||"")}">${r.how==="split"?"~":""}${$$(r.line_total)}${(Number(r.qty)||1)>1?`<small>${r.how==="split"?"~":""}${$$(r.unit_price)} ea</small>`:""}</td>`).join("")}
       <td class="n">${lo!=null?`${$$(hi-lo)}<small>${Math.round((hi-lo)/(lo||1)*100)}%</small>`:""}</td></tr>`; }).join("");
-  show(`<h3>COMPARE QUOTES · BY PART</h3><div class="cqsub">${esc(D.job_no||"")} · ${N} parts on the job · ${vs.length} vendor${vs.length===1?"":"s"} · ~ = shared from a sheet price by part size</div>
+  const rfqBar=state.rfq?`<div class="tnote" style="margin-bottom:10px">${state.hist?`<b>Price history</b> - every older quote and order on file for ${esc(D.job_no||"")}. Not the ${esc(state.rfq)} quotes. <button class="btn sm" type="button" id="cqRfq">← ${esc(state.rfq)} quotes only</button>`:`${vs.length?`Only the quotes that came back on <b>${esc(state.rfq)}</b>.`:`<b>No quotes have come in for ${esc(state.rfq)} yet.</b> When a vendor's quote # is entered on the RFQ (or read from their email) it shows here.`} <button class="btn sm ghost" type="button" id="cqHist">Price history (older quotes)</button>`}</div>`:"";
+  show(`<h3>${state.rfq?(state.hist?"PRICE HISTORY":"COMPARE QUOTES · "+esc(state.rfq)):"COMPARE QUOTES · BY PART"}</h3><div class="cqsub">${esc(D.job_no||"")} · ${N} parts on the job${state.jobs.length>1?"s":""} · ${vs.length} vendor${vs.length===1?"":"s"} · ~ = shared from a sheet price by part size</div>${rfqBar}
     ${state.failed&&state.failed.length?`<div class="err" style="margin-bottom:10px">Couldn't read: ${state.failed.map(esc).join("; ")}</div>`:""}
     ${!N?`<div class="tnote" style="margin-bottom:10px">This job has no parts list yet, so prices can't be matched to parts. Hardware and stock prices are in More → Prices.</div>`:""}
-    <div class="vend">${cards||`<div class="tnote">No quotes read for this job yet.</div>`}</div>${sum}
+    <div class="vend">${cards||(state.rfq?"":`<div class="tnote">No quotes read for this job yet.</div>`)}</div>${sum}
     ${N&&vs.length?`<div class="bar3"><input type="search" id="cqQ" placeholder="Find a part or material" value="${esc(state.q)}"><label style="display:flex;flex-direction:row;gap:6px;align-items:center;font-size:13px;margin:0"><input type="checkbox" id="cqM" ${state.multi?"checked":""} style="width:18px;height:18px"> Only parts with 2+ prices</label></div>
     <div class="tw"><table><thead><tr><th>Part</th><th style="text-align:right">Qty</th>${vs.map(v=>`<th style="text-align:right">${esc(names[v])}</th>`).join("")}<th style="text-align:right">Spread</th></tr></thead><tbody>${body}</tbody></table></div>`:""}
     <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap"><button class="btn ghost" type="button" id="cqBack">← Job</button><button class="btn primary" type="button" id="cqRead">Read new quotes</button><button class="btn" type="button" id="cqPrint">Print / PDF</button><span style="flex:1"></span>${close}</div>`);
-  $("#cqBack").onclick=()=>openJob(state.jobId); $("#cqRead").onclick=readNew;
+  $("#cqBack").onclick=()=>state.rfq&&window.openPo?window.openPo(state.rfq):openJob(state.jobId); $("#cqRead").onclick=readNew;
+  const ch=$("#cqHist"); if(ch) ch.onclick=()=>{ state.hist=true; rfqScope(); table(); };
+  const cr=$("#cqRfq"); if(cr) cr.onclick=()=>{ state.hist=false; rfqScope(); table(); };
   const qi=$("#cqQ"); if(qi) qi.oninput=()=>{ state.q=qi.value; clearTimeout(qi._t); qi._t=setTimeout(()=>{ const pos=qi.selectionStart; table(); const n=$("#cqQ"); if(n){ n.focus(); n.setSelectionRange(pos,pos); } },250); };
   const mc=$("#cqM"); if(mc) mc.onchange=()=>{ state.multi=mc.checked; table(); };
   $("#cqPrint").onclick=()=>{ const w=window.open("","_blank"); if(!w){ toast("Allow pop-ups to print"); return; }
