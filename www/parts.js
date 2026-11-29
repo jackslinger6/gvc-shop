@@ -42,7 +42,7 @@ css.textContent=`
 .hwv .chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
 .hwr{display:grid;grid-template-columns:1fr auto;gap:4px 10px;border:1px solid var(--line);border-left:4px solid var(--c,#4a4f56);border-radius:10px;padding:8px 10px;margin:5px 0;background:rgba(0,0,0,.25);cursor:pointer}
 .hwr.low{--c:#e5483b}.hwr.out{opacity:.6}
-.hwr .d{font-size:14px;font-weight:600;min-width:0}.hwr .s{font-size:12px;color:var(--muted);grid-column:1/-1}
+.hwr .d{font-size:14px;font-weight:600;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.hwr .s{font-size:12px;color:var(--muted);grid-column:1/-1}
 .hwr .q{text-align:right;font:600 17px var(--font-display);white-space:nowrap}.hwr .q small{display:block;font:500 11px Inter,sans-serif;color:var(--muted)}
 .hwr .tg{font-size:10.5px;letter-spacing:.06em;border-radius:6px;padding:1px 6px;margin-left:6px;background:rgba(229,72,59,.18);color:#ff9b91;border:1px solid rgba(229,72,59,.5);vertical-align:2px}
 .pcard{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:#1d2025;border:1px solid var(--line);border-left:4px solid var(--c);border-radius:14px;padding:12px 14px;color:inherit;cursor:pointer;margin-bottom:8px;font:inherit}
@@ -255,11 +255,11 @@ window.renderHw=function(){
       <select id="hwV"><option value="">All vendors</option>${vendors.map(v=>`<option ${hwVendor===v?"selected":""}>${E(v)}</option>`).join("")}<option value="-" ${hwVendor==="-"?"selected":""}>No vendor in the sheet</option></select></div>
     <div class="chips"><button class="btn sm ${!hwKind?"primary":""}" data-hk="">All (${HW.length})</button>${KINDS.filter(k=>HW.some(h=>h.kind===k)).map(k=>`<button class="btn sm ${hwKind===k?"primary":""}" data-hk="${E(k)}">${E(k)} <span style="opacity:.6">${HW.filter(h=>h.kind===k).length}</span></button>`).join("")}
       <button class="btn sm ${hwLow?"primary":""}" id="hwL">Low${window.hwLowCount()?` (${window.hwLowCount()})`:""}</button></div>
-    <div class="tnote">${list.length} item${list.length===1?"":"s"}${val?` · about $${Math.round(val).toLocaleString()} on the shelf (qty × unit cost)`:""} · from Robin's spreadsheet (Complete Inventory)${hwMeta&&hwMeta.at?", synced "+ago(hwMeta.at):""} - her sheet is still the master; change counts there. Min qty is set here.</div>
+    <div class="tnote">${list.length===HW.length?`${list.length} items`:`${list.length} of ${HW.length} items`} <details style="display:inline"><summary style="display:inline;cursor:pointer;text-decoration:underline">about this list</summary> · From Robin's spreadsheet (Complete Inventory)${hwMeta&&hwMeta.at?", synced "+ago(hwMeta.at):""} - her sheet is still the master; change counts there. Min qty is set here (tap an item).${val?` Everything on the shelf (all items, not just the ones shown) is worth about $${Math.round(val).toLocaleString()}.`:""}</details></div>
     ${list.slice(0,hwMax).map(h=>{ const pic=window.hwPic?window.hwPic(h):""; return `<div class="hwr ${pic?"pic":""} ${lowHw(h)?"low":""} ${h.qty===0?"out":""}" data-hw="${E(h.key)}">${pic}
       <div class="d">${E(h.description||h.part_no||"(no description)")}${h.size?` <span style="font-weight:400;color:var(--muted)">${E(h.size)}</span>`:""}${lowHw(h)?`<span class="tg">LOW</span>`:""}</div>
       <div class="q">${h.qty==null?"?":+h.qty}<small>${E(h.unit||"on hand")}</small></div>
-      <div class="s">${[h.vendor?E(h.vendor)+(h.part_no?" #"+E(h.part_no):""):h.part_no?"#"+E(h.part_no):"",h.unit_cost!=null?money(h.unit_cost)+" ea":"no price",h.spec?E(h.spec):"",h.per_truck?`${+h.per_truck} per truck`:"",h.min_qty!=null?`keep ${+h.min_qty}`:"",E(h.kind||"")].filter(Boolean).join(" · ")}</div></div>`; }).join("")}
+      <div class="s">${[h.spec?E(h.spec):"",h.per_truck?`${+h.per_truck} per truck`:""].filter(Boolean).join(" · ")}</div></div>`; }).join("")}
     ${list.length>hwMax?`<button class="btn" type="button" id="hwMore" style="width:100%;margin-top:6px">Show ${Math.min(150,list.length-hwMax)} more</button>`:""}
     ${!HW.length?`<div class="empty" style="text-align:left">${hwLoaded?"Robin's hardware list hasn't been synced yet.":"Loading…"}</div>`:""}`;
   if(window.invModeWire) window.invModeWire();

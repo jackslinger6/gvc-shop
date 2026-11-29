@@ -13,6 +13,7 @@ css.textContent=`
 .tmv .lbl{font-size:12px;color:var(--muted)}
 .tmv .tmsg{font-size:12.5px;color:#ffd28a;min-height:18px;margin:4px 0}
 .tmv .tday{border:1px solid var(--line);border-left:4px solid var(--c,#555);background:rgba(0,0,0,.28);border-radius:8px;padding:10px 12px;margin:8px 0}
+.tmv .tsumm{margin-top:6px;font-size:14px;line-height:1.5}.tmv .tsumm .lbl{font-size:13px}
 .tmv .thd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .tmv .thd .tot{font-weight:600}
 .tmv .tok{font-size:11px;padding:1px 8px;border-radius:999px;background:rgba(58,208,107,.15);color:#7fe3a0;border:1px solid rgba(58,208,107,.45)}
@@ -110,7 +111,7 @@ function renderTime(){
   const s=G.monday(wkT), e=new Date(s); e.setDate(s.getDate()+6);
   let h=`<div class="tbar"><button class="btn sm" data-tw="-1" aria-label="Previous week">‹</button><button class="btn sm" data-tw="0">This week</button><button class="btn sm" data-tw="1" aria-label="Next week">›</button>
     <span style="font-weight:600;margin:0 6px">${s.toLocaleDateString("en-CA",{month:"short",day:"numeric"})} – ${e.toLocaleDateString("en-CA",{month:"short",day:"numeric"})}</span>
-    <button class="btn sm ${showWe?"primary":""}" id="tWe">Sat/Sun</button><span style="flex:1"></span><span class="lbl">A normal day is ${DAY}h. Short days, overtime and days off are fine, just confirm them. Nothing goes to the time invoice app until you press Send.</span></div>
+    <button class="btn sm ${showWe?"primary":""}" id="tWe">Sat/Sun</button><span style="flex:1"></span><details class="lbl"><summary style="cursor:pointer">How it works</summary>A normal day is ${DAY}h. Short days, overtime and days off are fine, just confirm them. Nothing goes to the time invoice app until you press Send.</details></div>
     <div class="tmsg">${esc(tmsg)}</div>`;
   if(plan().timeStart&&iso(G.monday(wkT))<plan().timeStart&&iso(new Date(G.monday(wkT).getTime()+6*864e5))>=plan().timeStart) h+=`<div class="lbl" style="margin:4px 0">Time tracking here started ${G.dlabel(plan().timeStart)} - earlier days are in your time invoice app.</div>`;
   if(sendBox) h+=sendBox.html;
@@ -128,7 +129,8 @@ function renderTime(){
       ${extH?`<span class="twarn">Invoice app already has ${G.fh(extH)} for this day</span>`:""}</div>
       ${r.draft&&r.lines.length?`<div class="draft">Suggested from your week plan. Change anything, then confirm.</div>`:""}
       ${!r.lines.length&&!off&&!extH?`<div class="draft">${future?"Nothing planned yet.":"Nothing logged yet."}</div>`:""}
-      ${r.lines.map((l,i)=>`<div class="tl"><select data-tj="${d}|${i}" aria-label="Job">${jobOpts(l.ti,d)}</select>
+      ${r.ok?`<div class="tsumm">${r.lines.map(l=>{ const tj=tiJobs.find(x=>x.id===l.ti); return `<div><b>${G.fh(Number(l.h)||0)}</b> · ${esc(tj?tj.name:"(no job)")}${l.note?` <span class="lbl">- ${esc(l.note)}</span>`:""}</div>`; }).join("")}</div>`:""}
+      ${r.ok?"":r.lines.map((l,i)=>`<div class="tl"><select data-tj="${d}|${i}" aria-label="Job">${jobOpts(l.ti,d)}</select>
         <textarea data-tn="${d}|${i}" rows="1" placeholder="What you did" aria-label="What you did">${esc(l.note)}</textarea>
         <input data-th="${d}|${i}" type="number" step="0.25" min="0" value="${l.h}" aria-label="Hours">
         <button data-tx="${d}|${i}" title="Remove line" aria-label="Remove line">✕</button></div>`).join("")}
@@ -136,8 +138,8 @@ function renderTime(){
       ${!off&&!future&&!r.ok&&tot<DAY-1e-6&&!(extH&&!r.lines.length)?`<div class="ask">${tot?`That's ${G.fh(tot)}. Short day, or did you do something else for the other ${G.fh(DAY-tot)}?`:`Nothing logged. Did you work this day?`}
         <div class="row">${QUICK.map(([q])=>`<button class="btn sm" data-tq="${d}|${esc(q)}">${esc(q)}</button>`).join("")}<button class="btn sm" data-ta="${d}">Something else…</button>
         ${tot?`<button class="btn sm" data-tc="${d}">That's all, short day</button>`:`<button class="btn sm" data-tc="${d}">Didn't work</button>`}</div></div>`:""}
-      <div class="tft"><button class="btn sm" data-ta="${d}">+ Line</button>${suggest(d).length?`<button class="btn sm" data-tf="${d}">Fill from plan</button>`:""}
-        <span style="flex:1"></span>${r.ok?`<button class="btn sm" data-tu="${d}">Unconfirm</button>`:(r.lines.length?`<button class="btn sm ${tot>=DAY-1e-6?"primary":""}" data-tc="${d}">Confirm ${G.fh(tot)}${tot>DAY+1e-6?" (overtime)":tot<DAY-1e-6?" (short day)":""}</button>`:"")}</div></div>`;
+      <div class="tft">${r.ok?"":`<button class="btn sm" data-ta="${d}">+ Line</button>${suggest(d).length?`<button class="btn sm" data-tf="${d}">Fill from plan</button>`:""}`}
+        <span style="flex:1"></span>${r.ok?`<button class="btn sm" data-tu="${d}" title="Unconfirms the day so you can change it">✎ Edit</button>`:(r.lines.length?`<button class="btn sm ${tot>=DAY-1e-6?"primary":""}" data-tc="${d}">Confirm ${G.fh(tot)}${tot>DAY+1e-6?" (overtime)":tot<DAY-1e-6?" (short day)":""}</button>`:"")}</div></div>`;
   });
   if(!D.length) h+=`<div class="draft" style="margin:12px 0">Nothing to log this week. Tap › for next week, or Sat/Sun if you worked the weekend.</div>`;
   h+=`<div class="tft" style="margin-top:12px"><b>Week: ${G.fh(wkTot)}</b><span style="flex:1"></span>

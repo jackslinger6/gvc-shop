@@ -113,8 +113,7 @@ const rest=n=>{ const num=window.jobNum?window.jobNum(n):""; return num?String(n
 function card(no,name,jid,c){
   const col=jid&&window.jobColor?window.jobColor(jid):"#6c727a";
   return `<button class="dj ${c?"":"none"}" type="button" style="--c:${col}" data-dj="${esc(no)}" data-dn="${esc(name||no)}"><span class="dn">${esc(no)}</span>
-    <span style="min-width:0"><div class="dt">${esc(rest(name||no))}</div><div class="ds">${c?`${c.n} parts · ${c.bent} with bends · ${c.n-c.bent} flat parts`:"No drawings loaded yet"}</div></span>
-    <span class="dc">${c?`${c.n}<small>PARTS</small>`:""}</span></button>`;
+    <span style="min-width:0"><div class="dt">${esc(rest(name||no))}</div><div class="ds">${c?"Drawings ›":"No drawings loaded yet"}</div></span></button>`;   // Nov 28 review: part counts live inside the job's drawings
 }
 function renderDrawings(){
   loadCounts(false);
@@ -139,16 +138,16 @@ function renderDrawings(){
   SECT.forEach(([k,t])=>{ const L=live.filter(j=>life(j)===k), withD=L.filter(j=>C[num(j)]).sort(byNo), noD=L.filter(j=>!C[num(j)]).sort(byNo);
     let act=list(withD); if(k==="active") act+=orphans.filter(hit).map(no=>card(no,no,null,C[no])).join("");
     const none=list(noD), nn=(none.match(/data-dj=/g)||[]).length, open=showNone.has(k)||searching;
-    if(!act&&!nn&&k!=="active") return;
+    if(!act&&!nn&&(k!=="active"||searching)) return;   // searching: no empty headings (Nov 28 review)
     html+=`<h4><span>${t}</span><span>${k==="active"&&!counts?"LOADING…":""}</span></h4>`+
       (act||(k==="active"?`<div class="empty2">${counts?(searching?"No active job with drawings matches.":"No drawings loaded on an active job yet. Open a job → Parts & drawings → More → Import ZIP."):""}</div>`:""))+
       (nn?`<button class="fold ${open?"open":""}" type="button" data-dwn="${k}"><span>${t.split(" ")[0]} · NO DRAWINGS YET (${nn})</span><span>▶</span></button>${open?none:""}`:""); });
   const done=list(finD);
   B.innerHTML=`<div class="dw shanim">
     <input type="search" id="dwQ" placeholder="Find a job - number or name…" value="${esc(dwQ)}">
-    ${html}
-    <button class="fold ${showFin||searching?"open":""}" type="button" id="dwFin"><span>FINISHED JOBS (${(done.match(/data-dj=/g)||[]).length})</span><span>▶</span></button>
-    ${showFin||searching?(done||`<div class="empty2">No finished jobs${searching?" match":""}.</div>`):""}
+    ${html||(searching&&!done?`<div class="empty2">No job matches "${esc(dwQ)}".</div>`:"")}
+    ${searching&&!done?"":""}<button class="fold ${showFin||searching?"open":""}" type="button" id="dwFin" ${searching&&!done?"hidden":""}><span>FINISHED JOBS (${(done.match(/data-dj=/g)||[]).length})</span><span>▶</span></button>
+    ${showFin||searching?(done||(searching?"":`<div class="empty2">No finished jobs.</div>`)):""}
   </div>`;
   const qi=$("#dwQ"); qi.oninput=()=>{ dwQ=qi.value; const p=qi.selectionStart; renderDrawings(); const n=$("#dwQ"); n.focus(); n.setSelectionRange(p,p); };
   B.querySelectorAll("[data-dwn]").forEach(b=>b.onclick=()=>{ const k=b.dataset.dwn; showNone.has(k)?showNone.delete(k):showNone.add(k); renderDrawings(); });
