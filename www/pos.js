@@ -168,7 +168,7 @@ function head(r,B){
       <button class="btn sm ghost" type="button" id="pAll">All RFQs & POs</button></div>`:`<button class="btn sm" type="button" id="pBack">‹ All RFQs & POs</button>`}
     <div class="dhd${J.length?" jgrad":""}" style="${grad}">
       <div class="dj">${J.length?J.map(id=>`<button type="button" data-oj="${E(id)}" title="Open ${E(jobOf(id)?jobOf(id).name:id)}" style="color:${window.jobColor?window.jobColor(id):"inherit"}">${E(window.jobShort?jobShort(id):jnOf(id))}</button>`).join(`<span style="color:var(--muted);font-weight:400"> · </span>`):E(r.title||r.no)}</div>
-      <div class="dr">${E(r.no)}${vend?" · "+E(vend):""}${famOf(r).length?` · sent together with ${famOf(r).map(x=>`<button type="button" class="wlink" data-opo="${E(x.no)}">${E(x.no.replace(/^.*-/,""))}</button>`).join(", ")}`:""}${r.vendor_ref?" · their # "+E(r.vendor_ref):""}${tot!=null?` · <b style="color:var(--text)">${totLbl(r)} ${money(tot)}</b>`:""}</div>
+      <div class="dr">${E(r.no)}${vend?" · "+E(vend):""}${famOf(r).length?` · sent together with ${famOf(r).sort((a,b)=>String(a.no).localeCompare(String(b.no))).map(x=>`<button type="button" class="wlink" data-opo="${E(x.no)}">${E(x.no.replace(/^.*-/,""))}</button>`).join(", ")}`:""}${r.vendor_ref?" · their # "+E(r.vendor_ref):""}${tot!=null?` · <b style="color:var(--text)">${totLbl(r)} ${money(tot)}</b>`:""}</div>
     </div>
     ${whereBox(r)}`;
 }
@@ -304,7 +304,7 @@ async function fillItems(B,r){
   const jobsN=[...new Set(L.map(p=>p.job_no))].sort();
   const one=jn=>{ const J=L.filter(p=>p.job_no===jn), by={}; J.forEach(p=>{ (by[mat(p)]=by[mat(p)]||[]).push(p); });
     const ks=Object.keys(by).sort((a,b)=>pcs(by[b])-pcs(by[a]));
-    const sum=`<div class="mtab">${ks.map(k=>`<div><span>${E(k)}</span><b>${pcs(by[k])} pcs</b><small>${by[k].length} part${by[k].length>1?"s":""}</small></div>`).join("")}</div>`;
+    const sum=`<div class="mtab">${ks.map(k=>`<div><span>${E(k)}</span><b>${pcs(by[k])} pc${pcs(by[k])===1?"":"s"}</b><small>${by[k].length} part${by[k].length>1?"s":""}</small></div>`).join("")}</div>`;
     const list=`<details class="omore vparts"><summary>View the ${J.length} parts</summary>${ks.map(k=>`<div class="mgh">${E(k)}</div>${by[k].sort((a,b)=>String(a.part_no).localeCompare(String(b.part_no),undefined,{numeric:true})).map(p=>`<div class="prw"><span>${E(p.part_no)}${p.name&&p.name!==p.part_no?`<small>${E(window.shortWhat?shortWhat(p.name,60):p.name)}</small>`:""}${p.process==="saw"&&p.cut_len?`<small>cut ${(+p.cut_len).toFixed(3).replace(/\.?0+$/,"")}"</small>`:""}</span><b>× ${p.qty||1}</b></div>`).join("")}`).join("")}</details>`;
     return {J,ks,sum,list}; };
   const head=`<h3>What's on this order</h3>`;
