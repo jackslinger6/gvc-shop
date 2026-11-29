@@ -503,9 +503,9 @@ function appearanceSheet(){ if(!window.gvcTheme) return;
   const opt=(k,t,d,sw)=>`<button type="button" class="apo${cur===k?" on":""}" data-ap="${k}" aria-pressed="${cur===k}"><span class="aps">${sw}</span><span><b>${t}</b><small>${d}</small></span>${cur===k?"<i>✓</i>":""}</button>`;
   const sw=(a,b,c)=>`<i style="background:${a}"></i><i style="background:${b}"></i><i style="background:${c}"></i>`;
   sheet(`<h3>Appearance</h3><div class="apl">
-    ${opt("dark","Dark","Charcoal and orange - the default",sw("#111315","#181a1e","#ff8a2a"))}
+    ${opt("dark","Dark","Charcoal and orange - the default",sw("#0e1012","#1a1d21","#ff8a2a"))}
     ${opt("light","Light","Soft gray page, white cards, burnt orange",sw("#f3f5f7","#ffffff","#b84d00"))}
-    ${opt("system","Match phone","Light or dark, same as the phone / computer",sw("#111315","#f3f5f7","#ff8a2a"))}
+    ${opt("system","Match phone","Light or dark, same as the phone / computer",sw("#0e1012","#f3f5f7","#ff8a2a"))}
     ${opt("girly","Girly","Pastel pink theme",sw("#fff4fa","#ffb3d1","#cbb6f3"))}</div>
     <div class="tnote" style="margin-top:8px">Saved on this phone / computer only.</div>`,(el,close)=>{
     el.querySelectorAll("[data-ap]").forEach(b=>b.onclick=()=>{ const k=b.dataset.ap; if(k==="girly") T.set("girly"); else { T.set(""); T.setAppear(k); } close(); });

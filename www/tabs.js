@@ -176,8 +176,9 @@ GVC.on("render:before",()=>{
 });
 GVC.on("render:after",()=>{
   if(cur===homeView()||["punch","today","purchasing","drawings","mytodo","crewjobs","crew"].includes(cur)){ const sub=$("#subnav"); if(sub) sub.hidden=true; }
-  { const L=document.querySelector("#app>section.list"); if(L){ if(!(window.ME&&ME.role==="parts")) L.classList.toggle("shhide",!(cur==="crewjobs"||["overview","pipeline","ordering","build","archive"].includes(cur)));
-    else L.classList.toggle("shhide",cur!=="crewjobs"); } }
+  { const L=document.querySelector("#app>section.list"); if(L){ if(!(window.ME&&ME.role==="parts")) L.classList.toggle("shhide",!(cur==="crewjobs"||["overview","pipeline","ordering","build"].includes(cur)));   // not under Finished jobs (Nov 28 retest)
+    else L.classList.toggle("shhide",cur!=="crewjobs");
+    if(cur==="crewjobs") L.classList.remove("closed"); } }   // crew/Robin: the list IS their Jobs page
   navState();
 });
 })();

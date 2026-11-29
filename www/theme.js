@@ -177,7 +177,7 @@ function apply(){ const a=forced||active();
   if(a==="girly") font();
   if(a!=="dark"){ CUR=a; build(); } else if(sheet) sheet.textContent="";
   document.body.classList.toggle("girly",a==="girly"); document.body.classList.toggle("light",a==="light");
-  const m=document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute("content",a==="light"?"#f3f5f7":a==="girly"?"#fff4fa":"#111315"); }
+  const m=document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute("content",a==="light"?"#f3f5f7":a==="girly"?"#fff4fa":"#0e1012"); }
 if(mq&&mq.addEventListener) mq.addEventListener("change",()=>{ if(getAppear()==="system") apply(); });
 window.gvcTheme={ get, active, appear:getAppear,
   set:v=>{ try{ localStorage.setItem(KEY,v); }catch(e){} apply(); },

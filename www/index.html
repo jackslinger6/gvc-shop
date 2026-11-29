@@ -31,8 +31,9 @@ window.addEventListener("unhandledrejection",function(e){ var r=e.reason; __show
 :root{
   /* ---- GVC Vault design tokens (redesign stage 1, Nov 14 2026) - every screen builds on these ---- */
   /* surfaces: solid charcoal, each step a little lighter */
-  --bg:#111315; --panel:#181a1e; --panel2:#1f2227; --panel3:#272a30; --inset:#0e0f11;
-  --line:#2c3036; --line2:#3b4048; --text:#ecebe8; --muted:#a9afb7; --dim:#878e97;
+  /* Nov 28 retest: a bit more step between page and cards, and easier-to-read grey text */
+  --bg:#0e1012; --panel:#1a1d21; --panel2:#22262b; --panel3:#2a2e34; --inset:#0b0c0e;
+  --line:#32373e; --line2:#424851; --text:#eeede9; --muted:#b6bcc4; --dim:#959ca5;
   /* accent + status (always paired with a text label) */
   --accent:#ff8a2a; --accent-hi:#ff9d4a; --on-accent:#1b0f05; --accent-soft:rgba(255,138,42,.14); --accent-line:rgba(255,138,42,.5);
   --orange:#ff8a2a; --amber:#f5b041; --red:#e5483b; --blue:#2f8ff0; --purple:#9b4dff; --cyan:#22c3e6; --green:#3ad06b; --pink:#e04fa0;
@@ -1444,8 +1445,8 @@ GVC.on("render:after",()=>{ const t=$("#toList"); if(t) t.style.display=cur==="o
 { const b=$("#toList"); if(b) b.onclick=()=>{ const L=$("#allJobs"); if(!L) return; if(L.classList.contains("closed")) $("#allJobsHead").click();
     L.scrollIntoView({behavior:"smooth",block:"start"}); }; }
 /* "All jobs" is on every board; let it fold away and remember that */
-{ const L=$("#allJobs"), H=$("#allJobsHead"); const set=open=>{ L.classList.toggle("closed",!open); H.setAttribute("aria-expanded",open); try{localStorage.setItem("gvc_alljobs",open?"1":"0")}catch(e){} };
-  let open=true; try{ open=localStorage.getItem("gvc_alljobs")!=="0"; }catch(e){} set(open);
+{ const L=$("#allJobs"), H=$("#allJobsHead"); const set=open=>{ L.classList.toggle("closed",!open); H.setAttribute("aria-expanded",open); try{localStorage.setItem("gvc_alljobs2",open?"1":"0")}catch(e){} };
+  let open=false; try{ open=localStorage.getItem("gvc_alljobs2")==="1"; }catch(e){} set(open);   // Nov 28 retest: starts folded under the boards (secondary); remembers if you open it
   H.onclick=()=>set(L.classList.contains("closed")); H.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); H.click(); } }; }
 const START_HASH=location.hash||"";
 const VIEWS=["todo","overview",...BOARDS.map(b=>b.k),"crew","time","inv","ncr","ideas","archive","revs","today","purchasing","punch","mytodo","drawings","pos","porders","requests","crewjobs"];   // deep links (role guards in tabs.js / punch.js send each role to what it may see)

@@ -111,13 +111,13 @@ window.renderRevs=function(){
         ${r.status==="sent"?`<span class="lbl">Jessie marks it done from his link.</span>`:""}
         ${r.status==="question"?`<button class="btn sm primary" type="button" data-rst="${r.id}|sent">Answered - back to Jessie</button>`:""}
         ${r.status==="done"?`<button class="btn sm primary" type="button" data-rst="${r.id}|checked">✓ Checked it</button><button class="btn sm" type="button" data-rst="${r.id}|sent">Not right - back to Jessie</button>`:""}
-        ${["checked","dropped"].includes(r.status)?`<button class="btn sm" type="button" data-rst="${r.id}|open">Reopen</button>`:`<button class="btn sm ghost" type="button" data-rst="${r.id}|dropped">Not doing</button>`}`}
+        ${["checked","dropped"].includes(r.status)?`<span class="lbl">${esc(s[0])}</span>`:`<button class="btn sm ghost" type="button" data-rst="${r.id}|dropped">Not doing</button>`}`}
       </div>
       <details class="rdet" ${edit===r.id?"open":""}><summary class="lbl" style="cursor:pointer">Details${(r.photos||[]).length?` · ${r.photos.length} photo${r.photos.length>1?"s":""}`:""}</summary>
         ${(r.photos||[]).length?`<div class="ph">${r.photos.map(p=>photoUrls[p]?`<img src="${photoUrls[p]}" alt="Photo for ${tagOf(r)}" data-rzoom="${esc(p)}">`:"").join("")}</div>`:""}
         <div class="lbl" style="margin-top:6px">Logged ${fmt(r.created_at)}${r.sent_at?" · sent "+fmt(r.sent_at):""}${r.done_at?" · Jessie done "+fmt(r.done_at):""}${r.checked_at?" · checked "+fmt(r.checked_at):""}</div>
         ${["done","checked"].includes(r.status)||Object.values(f).some(Boolean)?`<div class="row"><span class="lbl">Updated:</span>${FILES.map(([k,t])=>`<label class="chk"><input type="checkbox" data-rfile="${r.id}|${k}" ${f[k]?"checked":""}>${t}</label>`).join("")}</div>`:""}
-        <div class="row"><button class="btn sm ghost" type="button" data-rph="${r.id}">📷 + Photo</button>
+        <div class="row">${isAdm()&&["checked","dropped"].includes(r.status)?`<button class="btn sm" type="button" data-rst="${r.id}|open">Reopen</button>`:""}<button class="btn sm ghost" type="button" data-rph="${r.id}">📷 + Photo</button>
         ${isAdm()?`<button class="btn sm ghost" type="button" data-rnote="${r.id}">Note</button>`:""}
         <button class="btn sm ghost" type="button" data-redit="${r.id}">Edit</button></div></details></div>`; }).join("")||`<div class="empty" style="text-align:left">${loaded?"Nothing here. Tap + Revision when something in the shop needs a model change.":"Loading…"}</div>`;
   B.innerHTML=h;
