@@ -6,6 +6,7 @@
 const css=document.createElement("style");
 css.textContent=`
 .jp .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.jp .jpev svg{display:block;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:8px}
 .jp .jpbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
 .jp .jpgb{display:flex!important;flex-direction:row!important;gap:6px;align-items:center;font-size:12.5px;color:var(--muted);margin:0!important;white-space:nowrap}
 .jp .jpgb select{font:inherit;font-size:13.5px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:36px}
@@ -220,7 +221,7 @@ function bcfCss(){
 .bcfa button{min-height:50px;border-radius:12px;border:1px solid #3a3e45;background:rgba(255,255,255,.06);color:#e9ebee;font:600 15px inherit;cursor:pointer}
 .bcfa .go{background:#ff8a2a;border-color:#ff8a2a;color:#1b0f05}
 .bcfa .go.flat{background:#b42318;border-color:#b42318;color:#fff}
-body.light .bcfb{background:#fff;color:#14161a;border-color:#d6d9de} body.light .bcfn button,body.light .bcfa button,body.light .bcfw select,body.light .bcfw input{background:#f2f3f5;color:#14161a;border-color:#cfd3d8} .bcfb.wide{width:min(760px,100%)} .stk{border:1px solid #2a2e35;border-radius:12px;padding:10px;margin-top:10px} .stk .r{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px} .stk input.off{flex:1;min-width:160px;min-height:40px;border-radius:10px;border:1px solid #3a3e45;background:#0f1114;color:#e9ebee;padding:0 8px;font:15px inherit} .stk .res{margin-top:6px;font-weight:700} .stk .res.ok{color:#3ad06b} .stk .res.bad{color:#ffb14a} .bcfj{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px} .bcfj button{min-height:36px;border-radius:18px;border:1px solid #3a3e45;background:transparent;color:inherit;padding:0 12px} .bcfj button.on{background:#ff8a2a;border-color:#ff8a2a;color:#1b0f05} body.light .stk input.off{background:#f2f3f5;color:#14161a} body.light .bcfa .go{background:#b84d00;border-color:#b84d00;color:#fff}`; document.head.appendChild(st); }
+body.light .bcfb{background:#fff;color:#14161a;border-color:#d6d9de} body.light .bcfn button,body.light .bcfa button,body.light .bcfw select,body.light .bcfw input{background:#f2f3f5;color:#14161a;border-color:#cfd3d8} .bcfb.wide{width:min(760px,100%)} .stk{border:1px solid #2a2e35;border-radius:12px;padding:10px;margin-top:10px} .stk .r{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px} .stk input.off{flex:1;min-width:160px;min-height:40px;border-radius:10px;border:1px solid #3a3e45;background:#0f1114;color:#e9ebee;padding:0 8px;font:15px inherit} .stk .res{margin-top:6px;font-weight:700} .stk .res.ok{color:#3ad06b} .stk .res.bad{color:#ffb14a} .bcfj{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px} .bcfj button{min-height:36px;border-radius:18px;border:1px solid #3a3e45;background:transparent;color:inherit;padding:0 12px} .bcfj button.on{background:#ff8a2a;border-color:#ff8a2a;color:#1b0f05} body.light .stk input.off{background:#f2f3f5;color:#14161a} body.light .bcfa .go{background:#b84d00;border-color:#b84d00;color:#fff} .stk .stktalk{min-height:44px;border-radius:12px;border:1px solid #3a3e45;background:rgba(255,255,255,.06);color:inherit;padding:0 12px;font:600 14px inherit;cursor:pointer} .stk .stkgo{min-height:48px;border-radius:12px;border:1px solid #ff8a2a;background:#ff8a2a;color:#1b0f05;padding:0 16px;font:700 15px inherit;cursor:pointer} .stk input.kp{min-height:36px;border-radius:8px;border:1px solid #3a3e45;background:#0f1114;color:#e9ebee;padding:0 6px;font:14px inherit} body.light .stk input.kp{background:#f2f3f5;color:#14161a} body.light .stk .stkgo{background:#b84d00;border-color:#b84d00;color:#fff}`; document.head.appendChild(st); }
 }
 function stepConfirm(p,k,after){
   bcfCss();
@@ -311,11 +312,13 @@ function printSaw(jobs,rows,onlyLeft){
     tr.done td{color:#777;background:#f3f3f3} tr.done td.len,tr.done td.q{text-decoration:line-through}
     .bx{display:inline-block;width:16px;height:16px;border:1.5px solid #000;text-align:center;line-height:16px;font-weight:bold}
     .sign{display:flex;gap:30px;margin-top:16px}.sign span{flex:1;border-top:1px solid #000;padding-top:4px}
+    .ev{display:flex;gap:10px;align-items:center;margin:6px 0;break-inside:avoid}.ev svg{border:1px solid #bbb;border-radius:6px}
     @media print{ body{margin:8mm} }</style></head><body>
     <div class="top"><div><h1>Saw cut &amp; prep - ${esc(jl)}</h1><div class="meta">${L.length} cuts · ${pcs} pcs · ${left?`<b>${left} pcs still to cut</b>`:"all cut"}${onlyLeft?" · only what's left to cut":""}</div></div>
     <div class="meta">Printed ${new Date().toLocaleString("en-CA",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"})}<br>Grey + crossed out = already cut in the app. Don't cut again.<br>Tick as you go, then Mark cut in the app (part no. → drawing).</div></div>
     ${Object.keys(by).sort(natural).map(k=>{ const G=by[k].sort((a,b)=>b.len-a.len); const ft=G.reduce((a,m)=>a+m.len*(m.qty-m.cut),0)/12;
-      return `<h2>${esc(k)} · ${G.reduce((a,m)=>a+m.qty-m.cut,0)} pcs to cut · ${ft.toFixed(1)} ft</h2><table><tr><th>Cut</th><th>Bev/<br>deburr</th><th>Length</th><th>Qty</th><th>Parts (job: qty)</th><th>Ends</th><th>Drill</th><th>Status</th></tr>
+      const pi=window.gvcProfile?gvcProfile.info(G[0].profile):null;
+      return `<h2>${esc(k)} · ${G.reduce((a,m)=>a+m.qty-m.cut,0)} pcs to cut · ${ft.toFixed(1)} ft</h2>${pi?`<div class="ev">${gvcProfile.svg(G[0].profile,90)}<div><b>${esc(pi.label)}</b><br>${esc(pi.dims.join(" · "))}${pi.grade?" · "+esc(pi.grade):""}<br><span class="meta">Check the end of the stick matches before cutting.</span></div></div>`:""}<table><tr><th>Cut</th><th>Bev/<br>deburr</th><th>Length</th><th>Qty</th><th>Parts (job: qty)</th><th>Ends</th><th>Drill</th><th>Status</th></tr>
       ${G.map(m=>`<tr class="${m.cut>=m.qty?"done":""}"><td>${box(m.cut>=m.qty)}</td><td>${box(m.bev)}</td><td class="len">${frac16(m.len)}</td><td class="q">${m.qty}</td><td>${m.ps.map(p=>`<b>${esc(p.part_no)}</b> ×${p.qty||1}`).join("<br>")}<br><span class="meta">${esc(m.ps[0].assembly||"")}</span></td><td>${esc(m.ends)}</td><td>${esc(m.holes)}</td><td>${stat(m)}</td></tr>`).join("")}</table>`; }).join("")}
     <div class="sign"><span>Cut by</span><span>Date</span><span>Notes</span></div>
     <script>window.onload=()=>setTimeout(()=>print(),400)<\/script></body></html>`;
@@ -341,57 +344,89 @@ function planCuts(pieces,sticks,offcuts,stickIn){
   return {newSticks,tooLong,usedSt,usedOff};
 }
 async function stockCheck(jobNo){
+  /* Nov 30: end view per material (so anyone can check it's the right stuff), Talk per material, crops/keep length,
+     plan from gvcNest (same math as the saw screen), and Start/Continue cutting -> sawplan.js (Kyle only for now). */
   bcfCss();
   const me=(window.ME&&ME.name)||"";
-  const jr=await sb.from("gvc_job_parts").select("id,job_no,part_no,profile,material,qty,cut_qty,cut_len,not_ordered").eq("process","saw");
+  const canCut=!!(window.gvcSawStart&&window.ME&&ME.role==="admin"&&!ME.preview);
+  const jr=await sb.from("gvc_job_parts").select("id,job_no,part_no,profile,material,qty,cut_qty,cut_len,not_ordered,end_cuts,thumb_path,pdf_path").eq("process","saw");
   const all=(jr.data||[]).filter(p=>p.profile&&+p.cut_len>0);
   const jobsList=[...new Set(all.map(p=>p.job_no))].sort(natural);
   const pick=new Set([jobNo]);
   const st=await sb.from("gvc_structural_stock").select("*"); const S={}; (st.data||[]).forEach(x=>{ S[x.profile]=x; });
+  let RUS=new Set(); try{ const rm=await sb.from("gvc_russel_materials").select("profile"); RUS=new Set((rm.data||[]).map(x=>x.profile)); }catch(e){}
+  let ACT={}; const loadAct=async()=>{ ACT={}; if(window.gvcSawActive) (await gvcSawActive()).forEach(x=>{ ACT[x.profile]=x; }); }; await loadAct();
   const box=document.createElement("div"); box.className="bcf";
   box.innerHTML=`<div class="bcfb wide" role="alertdialog" aria-label="Stock check"><div class="t">Stock check &amp; order</div>
-    <div class="s">Count what's in the shop for each material. Offcuts: usable lengths in inches, comma between (e.g. 36, 48 1/2). It plans the cuts and says what to order.</div>
+    <div class="s">Count what's in the shop for each material - tap 🎤 Talk and say it ("3 full sticks at 24 feet and a 61 inch crop"), or type it. Crops: usable lengths in inches, comma between. It plans the cuts and says what to order.</div>
     <div class="s" style="margin-top:8px">Jobs to cut for:</div><div class="bcfj">${jobsList.map(j=>`<button type="button" data-j="${esc(j)}">${esc(j)}</button>`).join("")}</div>
     <div id="stkL"></div><div class="stk" id="stkSum"></div>
     <div class="bcfa"><button type="button" class="go" data-save>Save counts</button><button type="button" data-copy>Copy order list</button><button type="button" data-x>Close</button></div></div>`;
   document.body.appendChild(box);
-  const parseIn=t=>String(t||"").split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean).map(x=>{ const m=x.replace(/"/g,"").match(/^(\d+(?:\.\d+)?)(?:[\s-]+(\d+)\/(\d+))?$|^(\d+)\/(\d+)$/); if(!m) return NaN; if(m[4]) return +m[4]/+m[5]; return +m[1]+(m[2]?+m[2]/+m[3]:0); }).filter(x=>x>0);
-  const cnt={};   // profile -> {sticks, ft, off:"text"}
-  const need=()=>{ const by={}; all.filter(p=>pick.has(p.job_no)).forEach(p=>{ const left=Math.max(0,(p.qty||1)-(p.cut_qty||0)); if(!left) return; (by[p.profile]=by[p.profile]||[]); for(let i=0;i<left;i++) by[p.profile].push(+p.cut_len); }); return by; };
+  const N=window.gvcNest;
+  const parseIn=t=>String(t||"").split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean).map(x=>N?N.parseIn(x):NaN).filter(x=>x>0);
+  const cnt={};   // profile -> {sticks, ft, off:"text", keep}
+  const parts=pf=>all.filter(p=>pick.has(p.job_no)&&p.profile===pf&&!p.not_ordered);
+  const need=()=>{ const by={}; all.filter(p=>pick.has(p.job_no)&&!p.not_ordered).forEach(p=>{ const left=Math.max(0,(p.qty||1)-(p.cut_qty||0)); if(!left) return; (by[p.profile]=by[p.profile]||[]); for(let i=0;i<left;i++) by[p.profile].push({id:p.id+":"+i,part_no:p.part_no,len:+p.cut_len,ends:p.end_cuts||""}); }); return by; };
   let order=[];
   const draw=()=>{
     box.querySelectorAll("[data-j]").forEach(b=>b.classList.toggle("on",pick.has(b.dataset.j)));
     const by=need(); const profs=Object.keys(by).sort(natural); order=[];
-    box.querySelector("#stkL").innerHTML=profs.length?profs.map(pf=>{ const c=cnt[pf]||(cnt[pf]={sticks:S[pf]?S[pf].sticks:0,ft:S[pf]?+S[pf].stick_ft:stickFt(pf),off:S[pf]?(S[pf].offcuts||[]).join(", "):""});
-      const pcs=by[pf], tot=pcs.reduce((a,x)=>a+x,0);
-      const r=planCuts(pcs,c.sticks,parseIn(c.off),c.ft*12);
-      if(r.newSticks) order.push({pf,n:r.newSticks,ft:c.ft});
+    box.querySelector("#stkL").innerHTML=profs.length?profs.map(pf=>{ const c=cnt[pf]||(cnt[pf]={sticks:S[pf]?S[pf].sticks:0,ft:S[pf]?+S[pf].stick_ft:stickFt(pf),off:S[pf]?(S[pf].offcuts||[]).map(x=>N?N.inch(x).replace(/"$/,""):x).join(", "):"",keep:S[pf]&&S[pf].keep_in!=null?+S[pf].keep_in:12});
+      const pcs=by[pf], tot=pcs.reduce((a,x)=>a+x.len,0), crops=parseIn(c.off);
+      const r=N?N.plan(pcs,{crops:crops.map((x,i)=>({key:"c"+i,len:x})),sticks:c.sticks,stickLen:c.ft*12},{keep:c.keep}):null;
+      const usedSt=r?r.bins.filter(b=>b.kind==="stick").length:0, usedOff=r?r.bins.filter(b=>b.kind==="crop").length:0, newSt=r?r.order:0, tooLong=r?r.tooLong.length:0;
+      if(newSt) order.push({pf,n:newSt,ft:c.ft});
       const last=S[pf]?`last count ${esc(S[pf].counted_by||"?")} ${esc(fmtD(S[pf].counted_at))}`:"not counted yet";
-      return `<div class="stk" data-pf="${esc(pf)}"><b>${esc(pf)}</b><div class="s">Need ${pcs.length} pcs · ${(tot/12).toFixed(1)} ft · longest ${frac16(Math.max(...pcs))} · ${last}</div>
-        <div class="r"><span>Full sticks</span><div class="bcfn" style="margin:0"><button type="button" data-sm>−</button><output style="min-width:50px;font-size:24px">${c.sticks}</output><button type="button" data-sp>+</button></div>
+      const act=ACT[pf], as=act&&window.gvcSawSummary?gvcSawSummary(act.plan):null;
+      const noDraw=parts(pf).filter(p=>!p.thumb_path).length;
+      return `<div class="stk" data-pf="${esc(pf)}">${window.gvcProfile?gvcProfile.card(pf,96):`<b>${esc(pf)}</b>`}<div style="font-weight:700;margin-top:2px">${esc(pf)}${RUS.size&&!RUS.has(pf)?` <span class="s" style="font-weight:400">· not on Russel's list yet</span>`:""}</div>
+        <div class="s">Need ${pcs.length} pcs · ${(tot/12).toFixed(1)} ft · longest ${frac16(Math.max(...pcs.map(x=>x.len)))} · ${last}${noDraw?` · <b style="color:#ff8a7a">${noDraw} part${noDraw>1?"s":""} without a drawing</b>`:""}</div>
+        <div class="r"><button type="button" class="stktalk" data-talk>🎤 Talk</button><span>Full sticks</span><div class="bcfn" style="margin:0"><button type="button" data-sm>−</button><output style="min-width:50px;font-size:24px">${c.sticks}</output><button type="button" data-sp>+</button></div>
         <label class="s">Stick <select data-ft>${[20,21,24,40].map(f=>`<option${f===c.ft?" selected":""}>${f}</option>`).join("")}</select> ft</label></div>
-        <div class="r"><input class="off" data-offcuts placeholder="Offcuts in inches, e.g. 36, 48 1/2" value="${esc(c.off)}"></div>
-        <div class="res ${r.newSticks||r.tooLong?"bad":"ok"}">${r.tooLong?`${r.tooLong} piece${r.tooLong>1?"s are":" is"} longer than a ${c.ft} ft stick · `:""}${r.newSticks?`ORDER ${r.newSticks} × ${c.ft} ft`:"Enough in the shop"} <span class="s" style="font-weight:400">(uses ${r.usedOff} of ${parseIn(c.off).length} offcut${parseIn(c.off).length===1?"":"s"} + ${r.usedSt} of ${c.sticks} stick${c.sticks===1?"":"s"})${String(c.off).trim()&&parseIn(c.off).length<String(c.off).split(/[,;\n]+/).filter(x=>x.trim()).length?` · <b style="color:#ff8a7a">couldn't read some offcuts - use inches like 36 or 48 1/2</b>`:""}</span></div></div>`; }).join("")
+        <div class="r"><input class="off" data-offcuts placeholder="Crops in inches, e.g. 36, 48 1/2" value="${esc(c.off)}"><label class="s">Keep crops over <input class="kp" data-keep inputmode="decimal" value="${c.keep}" style="width:52px"> "</label></div>
+        <div class="res ${newSt||tooLong?"bad":"ok"}">${tooLong?`${tooLong} piece${tooLong>1?"s are":" is"} longer than a ${c.ft} ft stick · `:""}${newSt?`ORDER ${newSt} × ${c.ft} ft`:"Enough in the shop"} <span class="s" style="font-weight:400">(uses ${usedOff} of ${crops.length} crop${crops.length===1?"":"s"} + ${usedSt} of ${c.sticks} stick${c.sticks===1?"":"s"}${r?` · scrap ${frac16(r.scrap)}`:""})${String(c.off).trim()&&crops.length<String(c.off).split(/[,;\n]+/).filter(x=>x.trim()).length?` · <b style="color:#ff8a7a">couldn't read some crops - use inches like 36 or 48 1/2</b>`:""}</span></div>
+        ${canCut?`<div class="r">${as?`<button type="button" class="stkgo" data-cont>✂ Continue cutting (${as.cutsDone} of ${as.cutsDone+as.cutsLeft} cut)</button><button type="button" class="stktalk" data-start>Start over</button>`:`<button type="button" class="stkgo" data-start>✂ Start cutting</button>`}</div>`:""}</div>`; }).join("")
       :`<div class="stk">Nothing left to cut for the picked jobs.</div>`;
     box.querySelector("#stkSum").innerHTML=order.length?`<b>To order (Russel)</b>${order.map(o=>`<div>${o.n} × ${o.ft} ft · ${esc(o.pf)}</div>`).join("")}<div class="s">Pieces already marked cut are left out. Stock already on order but not here yet isn't counted - add it as sticks if it's coming.</div>`:"<b>Nothing to order</b> - the shop stock covers it.";
     box.querySelectorAll(".stk[data-pf]").forEach(el=>{ const pf=el.dataset.pf, c=cnt[pf];
       el.querySelector("[data-sm]").onclick=()=>{ c.sticks=Math.max(0,c.sticks-1); draw(); };
       el.querySelector("[data-sp]").onclick=()=>{ c.sticks++; draw(); };
       el.querySelector("[data-ft]").onchange=e=>{ c.ft=+e.target.value; draw(); };
+      const kp=el.querySelector("[data-keep]"); kp.onchange=()=>{ const v=N?N.parseIn(kp.value):+kp.value; if(v>0){ c.keep=v; } draw(); };
       const oi=el.querySelector("[data-offcuts]");   // kept as you type (a later redraw never wipes it); worked out on leave / Enter
       oi.oninput=e=>{ c.off=e.target.value; }; oi.onchange=oi.onblur=()=>{ if(oi.dataset.done===c.off) return; oi.dataset.done=c.off; draw(); };
-      oi.onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); c.off=oi.value; draw(); } }; });
+      oi.onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); c.off=oi.value; draw(); } };
+      el.querySelector("[data-talk]").onclick=async()=>{ if(!window.gvcDictate||!N) return;
+        const said=await gvcDictate(pf); if(said==null) return;
+        const h=N.parseStockSpeech(said);
+        const parts2=[h.sticks!=null?`${h.sticks} full stick${h.sticks===1?"":"s"}${h.stickFt?` at ${h.stickFt} ft`:""}`:"",h.crops.length?`crop${h.crops.length>1?"s":""} ${h.crops.map(x=>frac16(x)).join(", ")}`:""].filter(Boolean);
+        const cf=document.createElement("div"); cf.className="bcf"; cf.style.zIndex=10070;
+        cf.innerHTML=`<div class="bcfb" role="alertdialog" aria-label="Check what was heard"><div class="t">${esc(pf)}</div>
+          <div class="s" style="margin-top:6px">You said: “${esc(said)}”</div>
+          <div style="font-size:17px;font-weight:700;margin-top:10px">${parts2.length?"Heard: "+esc(parts2.join(" · ")):"Couldn't pick out any sticks or lengths - try again or type it."}</div>
+          ${parts2.length?`<div class="s">This replaces the count for ${esc(pf)}${h.sticks==null?" (sticks stay "+c.sticks+")":""}${!h.crops.length?" (crops stay as they are)":""}.</div>`:""}
+          <div class="bcfa">${parts2.length?`<button type="button" class="go" data-ok>Use this</button>`:""}<button type="button" data-again>🎤 Say it again</button><button type="button" data-x>Cancel</button></div></div>`;
+        document.body.appendChild(cf);
+        cf.querySelector("[data-x]").onclick=()=>cf.remove();
+        cf.querySelector("[data-again]").onclick=()=>{ cf.remove(); el.querySelector("[data-talk]").click(); };
+        const okb=cf.querySelector("[data-ok]"); if(okb) okb.onclick=()=>{ if(h.sticks!=null) c.sticks=h.sticks; if(h.stickFt&&[20,21,24,40].includes(h.stickFt)) c.ft=h.stickFt; if(h.crops.length) c.off=h.crops.map(x=>N.inch(x).replace(/"$/,"")).join(", "); cf.remove(); draw(); }; };
+      const cont=el.querySelector("[data-cont]"); if(cont) cont.onclick=()=>window.gvcSawOpen(pf,async()=>{ await loadAct(); draw(); });
+      const stb=el.querySelector("[data-start]"); if(stb) stb.onclick=async()=>{ await saveCounts(); window.gvcSawStart({profile:pf,parts:parts(pf),sticks:c.sticks,stickFt:c.ft,crops:parseIn(c.off),keep:c.keep,jobs:[...pick].sort(natural),
+        onClose:async()=>{ const s2=await sb.from("gvc_structural_stock").select("*"); (s2.data||[]).forEach(x=>{ S[x.profile]=x; }); delete cnt[pf]; const j2=await sb.from("gvc_job_parts").select("id,cut_qty").eq("process","saw"); const m=new Map((j2.data||[]).map(x=>[x.id,x.cut_qty])); all.forEach(p=>{ if(m.has(p.id)) p.cut_qty=m.get(p.id); }); await loadAct(); draw(); }}); }; });
   };
   box.querySelectorAll("[data-j]").forEach(b=>b.onclick=()=>{ pick.has(b.dataset.j)?pick.delete(b.dataset.j):pick.add(b.dataset.j); draw(); });
   const close=()=>box.remove();
   box.querySelector("[data-x]").onclick=close;
   box.querySelector("[data-copy]").onclick=async()=>{ const t=order.length?order.map(o=>`${o.n} x ${o.ft}' ${o.pf}`).join("\n"):"Nothing to order"; try{ await navigator.clipboard.writeText(t); box.querySelector("[data-copy]").textContent="Copied ✓"; }catch(e){ prompt("Copy this:",t); } };
+  const saveCounts=async()=>{ if(window.ME&&ME.preview) return false;
+    const rows=Object.entries(cnt).map(([pf,c])=>({profile:pf,sticks:c.sticks,stick_ft:c.ft,offcuts:parseIn(c.off),keep_in:c.keep,counted_by:me||null,counted_at:new Date().toISOString()}));
+    if(!rows.length) return true; const r=await sb.from("gvc_structural_stock").upsert(rows,{onConflict:"profile"});
+    if(r.error){ alert("Couldn't save: "+r.error.message); return false; } rows.forEach(x=>{ S[x.profile]=x; }); return true; };
   box.querySelector("[data-save]").onclick=async e=>{
     if(window.ME&&ME.preview){ if(typeof todoToast==="function") todoToast("Preview - nothing is saved.",null); return; }
-    const rows=Object.entries(cnt).map(([pf,c])=>({profile:pf,sticks:c.sticks,stick_ft:c.ft,offcuts:parseIn(c.off),counted_by:me||null,counted_at:new Date().toISOString()}));
-    e.target.disabled=true; const r=await sb.from("gvc_structural_stock").upsert(rows,{onConflict:"profile"}); e.target.disabled=false;
-    if(r.error){ alert("Couldn't save: "+r.error.message); return; }
-    rows.forEach(x=>{ S[x.profile]=x; }); e.target.textContent="Saved ✓"; draw(); };
+    e.target.disabled=true; const ok=await saveCounts(); e.target.disabled=false;
+    if(ok){ e.target.textContent="Saved ✓"; draw(); } };
   draw();
 }
 /* flat-pattern thumbnails from the laser DXF (flat.js draws them) - lazy, cached per part number */
@@ -443,7 +478,7 @@ function sawBody(list){
   const by={}; list.forEach(p=>{ const k=(p.profile||p.name||"?")+(/^alum/i.test(p.material||"")?" · aluminum":""); (by[k]=by[k]||[]).push(p); });
   return Object.keys(by).sort(natural).map(k=>{ const L=by[k].sort((a,b)=>(+b.cut_len||0)-(+a.cut_len||0)); const tot=L.reduce((a,p)=>a+(+p.cut_len||0)*(p.qty||1),0), pcs=L.reduce((a,p)=>a+(p.qty||0),0);
     const open=true;
-    return `<div class="grp open"><div class="gh" style="cursor:default;grid-template-columns:1fr auto"><span><div class="gn">${esc(k)}</div><div class="gs">${(()=>{ /* same rule as the cards (review Nov 28): not ordered -> not ready; on an order not here yet -> waiting */
+    return `<div class="grp open"><div class="gh" style="cursor:default;grid-template-columns:auto 1fr auto">${window.gvcProfile&&gvcProfile.info(L[0].profile)?`<span class="jpev" title="${esc(gvcProfile.info(L[0].profile).label+" - "+gvcProfile.info(L[0].profile).dims.join(", "))}">${gvcProfile.svg(L[0].profile,72)}</span>`:"<span></span>"}<span><div class="gn">${esc(k)}</div><div class="gs">${(()=>{ /* same rule as the cards (review Nov 28): not ordered -> not ready; on an order not here yet -> waiting */
       const lq=p=>Math.max(0,(p.qty||1)-Math.min(p.qty||1,stepQty(p,"cut")));
       const lf=L.reduce((a,p)=>a+lq(p),0), ln=L.filter(p=>p.not_ordered).reduce((a,p)=>a+lq(p),0), lw=L.filter(p=>!p.not_ordered&&!here(p)).reduce((a,p)=>a+lq(p),0), lr=lf-ln-lw;
       return lf?[lr?`<b style="color:#ffb14a">${lr} pcs ready to cut</b>`:"",lw?`${lw} pcs waiting on material`:"",ln?`${ln} pcs not ordered`:""].filter(Boolean).join(" · ")+` · ${pcs} total · ${(tot/12).toFixed(1)} ft`:`all ${pcs} pcs cut`; })()}</div></span></div>
@@ -502,7 +537,7 @@ function draw(jobNo,jobName,allRows){
   D.innerHTML=`<div class="jp" style="--jc:${jcol}">
     <div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">${esc(jobNo)} · Parts & drawings</h3><button class="btn ghost" type="button" id="jpBack">${origin?"Close":"Back to job"}</button></div>
     <div class="sum">${station==="saw"?`${(()=>{ const un=rows.filter(p=>!p.not_ordered&&!stepDone(p,"cut")), r=un.filter(here).length, w=un.length-r;
-      return (r?`<b>${r} ready to cut</b>`:un.length?"<b>Nothing here to cut yet</b>":"<b>Everything ordered is cut</b>")+(w?` · ${w} waiting on material`:""); })()}${nNo?` · ${nNo} not ordered yet`:""}<br><button class="btn sm" type="button" id="jpSawMaster" style="margin-left:6px">Master cut list</button><button class="btn sm primary" type="button" id="jpSawPrint" style="margin-left:6px">🖨 Print cut list</button><button class="btn sm" type="button" id="jpStock" style="margin-left:6px">📋 Stock check &amp; order</button>`:""}${station==="saw"?"":`${nTb?`<button type="button" class="linkb" id="jpTb"><b>${nTb} ready to bend</b></button>`:rows.some(p=>p.bends>0&&!p.not_ordered&&here(p))?`<b>All received parts bent</b>`:nWait?"<b>Nothing here to bend yet</b>":"No parts to bend"}${nWait?` · <button type="button" class="linkb" id="jpAw">${nWait} awaiting arrival</button>`:""}
+      return (r?`<b>${r} ready to cut</b>`:un.length?"<b>Nothing here to cut yet</b>":"<b>Everything ordered is cut</b>")+(w?` · ${w} waiting on material`:""); })()}${nNo?` · ${nNo} not ordered yet`:""}<br><button class="btn sm" type="button" id="jpSawMaster" style="margin-left:6px">Master cut list</button><button class="btn sm primary" type="button" id="jpSawPrint" style="margin-left:6px">🖨 Print cut list</button><button class="btn sm" type="button" id="jpStock" style="margin-left:6px">📋 Stock check &amp; cut plan</button>`:""}${station==="saw"?"":`${nTb?`<button type="button" class="linkb" id="jpTb"><b>${nTb} ready to bend</b></button>`:rows.some(p=>p.bends>0&&!p.not_ordered&&here(p))?`<b>All received parts bent</b>`:nWait?"<b>Nothing here to bend yet</b>":"No parts to bend"}${nWait?` · <button type="button" class="linkb" id="jpAw">${nWait} awaiting arrival</button>`:""}
       <details class="jpcnt" style="display:inline"><summary style="display:inline;cursor:pointer;margin-left:6px;text-decoration:underline">all counts</summary> · ${rows.length-nNo} parts (${rows.filter(p=>!p.not_ordered).reduce((a,p)=>a+(p.qty||0),0)} pcs) · ${bent} with bends · ${rows.length-nNo-bent} flat${nNo?` · <button type="button" class="linkb" id="jpNo">${nNo} in the model, not ordered</button>`:""}</details>`}</div>
     ${nSaw?`<div class="jptabs"><button type="button" class="btn sm${station==="laser"?" primary":""}" data-st="laser">Laser &amp; bend</button><button type="button" class="btn sm${station==="saw"?" primary":""}" data-st="saw">Saw cut &amp; prep (${nSaw})</button></div>`:""}
     <div class="jpbar"><input id="jpQ" type="search" placeholder="Search part number, name, assembly, material…" value="${esc(q)}">
@@ -609,6 +644,7 @@ window.gvcShowOnTruck=async function(jobNo,pns,label,bodies){
 };
 /* for the pre-paint inspection (inspect.js): the job's whole-truck file + parts list + the drawing hooks */
 window.gvcAsmPath=jobNo=>asmPath(jobNo);
+window.gvcStockCheck=jobNo=>stockCheck(jobNo);   // also opened from the saw screen tests
 window.gvcAsmData=async jobNo=>{ const path=await asmPath(jobNo); let rows=[]; try{ rows=await load(jobNo); }catch(e){}
   return {path,rows,opts:asmOpts(jobNo,rows||[]),realAsm}; };
 /* ---- 3D models: STEP files named <part number>.step (folded, from Fusion) -> jobs/<job>/model/, sets model_path ---- */
