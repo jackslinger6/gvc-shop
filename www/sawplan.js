@@ -37,6 +37,8 @@ body.light .spv .acts .go{background:#b84d00;border-color:#b84d00;color:#fff} bo
 document.head.appendChild(css);
 
 const N=()=>window.gvcNest, PF=()=>window.gvcProfile;
+// the phone app's own recorder plugin (index.html), null in a browser
+const NAT=()=>{ try{ return (typeof Native!=="undefined"&&Native&&Native.recStart)?Native:null; }catch(e){ return null; } };
 const E=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const me=()=>(window.ME&&ME.name)||"";
 const readOnly=()=>!!(window.ME&&(ME.preview||ME.role==="viewer"));
@@ -53,18 +55,33 @@ window.gvcDictate=function(title){
     ov.innerHTML=`<div class="bcfb" role="alertdialog" aria-label="Talk"><div class="t">🎤 ${E(title||"Talk")}</div><div class="s" data-st>Starting the mic…</div>
       <div class="bcfa"><button type="button" class="go" data-stop disabled>Done talking</button><button type="button" data-x>Cancel</button></div></div>`;
     document.body.appendChild(ov);
-    const st=ov.querySelector("[data-st]"), stop=ov.querySelector("[data-stop]"); let mrec=null, stream=null, cancelled=false, chunks=[];
-    const end=v=>{ try{ stream&&stream.getTracks().forEach(t=>t.stop()); }catch(e){} ov.remove(); resolve(v); };
+    const st=ov.querySelector("[data-st]"), stop=ov.querySelector("[data-stop]"); let mrec=null, stream=null, cancelled=false, chunks=[], nat=false, finished=false;
+    const end=v=>{ if(finished) return; finished=true; try{ stream&&stream.getTracks().forEach(t=>t.stop()); }catch(e){} if(nat&&v===null){ try{ NAT().recStop().catch(()=>{}); }catch(e){} } ov.remove(); resolve(v); };
+    // mic failed: say why and turn "Done talking" into Close so the sheet never gets stuck (Kyle, Dec 1 - phone froze here)
+    const fail=msg=>{ st.textContent=msg; stop.textContent="Close"; stop.disabled=false; stop.onclick=()=>end(null); };
     ov.querySelector("[data-x]").onclick=()=>{ cancelled=true; try{ mrec&&mrec.state!=="inactive"&&mrec.stop(); }catch(e){} end(null); };
+    const stt=async(b64,mime)=>{ st.textContent="Listening back…"; stop.disabled=true;
+      const { data, error }=await sb.functions.invoke("gvc-ai",{body:{action:"stt",audio:b64,mime}});
+      if(error||data?.error){ fail("Couldn't hear that: "+(data?.error||error.message)); return; }
+      end(String(data.text||"").trim()); };
     (async()=>{
-      try{ stream=await navigator.mediaDevices.getUserMedia({audio:true}); }catch(e){ st.textContent="No microphone access: "+(e.message||e); return; }
+      // phone app: the web mic inside the app gets "Permission denied", so use the app's own recorder
+      // (same one as the Record button - it asks Android for the microphone itself)
+      if(NAT()){
+        try{ await NAT().recStart(); nat=true; }
+        catch(e){ fail("No microphone access: "+(e.message||e)+". Allow the microphone for GVC Vault in the phone's Settings → Apps → GVC Vault → Permissions, then try again."); return; }
+        if(cancelled||finished){ try{ await NAT().recStop(); }catch(e){} return; }
+        st.textContent="Listening - say it, then tap Done talking."; stop.disabled=false;
+        stop.onclick=async()=>{ stop.disabled=true; let r; try{ r=await NAT().recStop(); nat=false; }catch(e){ nat=false; fail("Couldn't stop the recording: "+(e.message||e)); return; }
+          if(!cancelled) await stt(r.base64,"audio/mp4"); };
+        return;
+      }
+      try{ stream=await navigator.mediaDevices.getUserMedia({audio:true}); }catch(e){ fail("No microphone access: "+(e.message||e)+". Allow the microphone for this site, then try again."); return; }
       mrec=new MediaRecorder(stream); mrec.ondataavailable=e=>{ if(e.data.size) chunks.push(e.data); };
       mrec.onstop=async()=>{ if(cancelled) return; st.textContent="Listening back…"; stop.disabled=true;
         const blob=new Blob(chunks,{type:mrec.mimeType||"audio/webm"});
         const b64=await new Promise(r=>{ const f=new FileReader(); f.onload=()=>r(String(f.result).split(",")[1]); f.readAsDataURL(blob); });
-        const { data, error }=await sb.functions.invoke("gvc-ai",{body:{action:"stt",audio:b64,mime:blob.type}});
-        if(error||data?.error){ st.textContent="Couldn't hear that: "+(data?.error||error.message); stop.textContent="Close"; stop.disabled=false; stop.onclick=()=>end(null); return; }
-        end(String(data.text||"").trim()); };
+        await stt(b64,blob.type); };
       mrec.start(); st.textContent="Listening - say it, then tap Done talking."; stop.disabled=false; stop.onclick=()=>{ try{ mrec.stop(); }catch(e){} };
     })();
   });
