@@ -9,6 +9,9 @@ Gordeyville Customs Vault: the shop app (To do, Pipeline, Orders, Shop floor, Cr
 - Every push to `main` builds a new APK with GitHub Actions and publishes it as the latest release.
 - The APK is signed with `android/app/gvc-debug.keystore` so each build installs over the last one.
 
+## Words
+Use the terms in [`GLOSSARY.md`](GLOSSARY.md) for code, tables and screens. Its change list at the bottom is the naming cleanup still to do.
+
 ## Layout
 - `www/index.html` - the board (web app inside the Android shell)
 - `android/app/src/main/java/com/gordeyville/shop/` - `ShopWidgetProvider`, `ShopWidgetService`, `Feed` (widget) and `WidgetBridge` (app <-> widget)
