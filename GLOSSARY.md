@@ -15,13 +15,15 @@ The **Changes to make** list at the bottom is what the code doesn't match yet.
 Table: `gvc_jobs`. Never call it an "order" or "work order".
 
 **Job number** (`job_no`) — the shop's number for a job: `1086WT`, `2011G`, `2006PT`, `INV`. Digits + suffix.
-This is how every table points at a job.
+`gvc_jobs.job_no` is filled in by the database from the job name (same rule as `jobNum()`), so renaming the job renumbers it.
+Tables link to a job by its **job key** (`job_id`), never by number — numbers can get corrected, keys never change.
+Tables that also store `job_no` are kept in step by triggers (`supabase/job-no.sql`).
 - Write `1086WT`, never `1086_7W` or `1086_7 W` (that's Jesse's model file name, not the job number).
 - The Prime Towing job is `2018G`, not `job-prime-towing`.
 
-**Job key** — the app's internal row ID in `gvc_jobs.id` (`winch-1086-7w`, `gk5r5vk2`). Never shown, never used to link tables.
+**Job key** — the app's internal row ID in `gvc_jobs.id` (`winch-1086-7w`, `gk5r5vk2`). Never shown to people; used for links.
 
-**Job name** — the description after the number ("Avalanche Winch Tractor"). Stored only on the job. Other tables look it up; they don't keep a copy.
+**Job name** — the full name, number first ("1086WT - Avalanche Winch Tractor"). Punches keep a display copy, updated automatically when the job is renamed.
 
 **Customer** — who the job is for (Avalanche, Mark's Hauling, Nordic, Kirby, Prime Towing).
 
@@ -144,7 +146,7 @@ Dropped after reading the code:
 - ~~Remove the "prep" stage~~ — "Preparing order" is a real Orders stage; only the stray marker was removed.
 
 Still to do, one per session, on a branch with a preview (every push to `main` ships a new APK to the crew):
-1. Add `job_no` to every job; backfill from the job name; fix `job-prime-towing` → `2018G`. Link `job_files`, `punches`, `counts`, `todos`, `suggestions`, `revisions`, `prices`, `quote_parts`, `requests` by `job_no`; stop copying `job_name` into punches. (~135 places in the app + edge functions + widget feed.)
+1. ~~Job number on every table~~ — done Nov 30 differently than first planned: `gvc_jobs.job_no` is now a real field worked out from the name; links stay on the job key (they were already consistent); job_no copies and punch job names update themselves; 11 Prime Towing files fixed `job-prime-towing` → `2018G`. No app code change needed.
 2. Move material/thickness out of `gvc_job_parts.assembly` into `material` + `thickness`.
 3. NCRs into their own table (`gvc_ncrs`); `gvc_revisions.ncr` points at it. (`www/ncr.js`)
 4. Job card reads RFQ/PO status from `gvc_pos` instead of its own `suppliers` copy. (This is the core of the Orders board — biggest change.)
