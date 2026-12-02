@@ -327,107 +327,15 @@ function printSaw(jobs,rows,onlyLeft){
   const f=document.createElement("iframe"); f.style.cssText="position:fixed;width:0;height:0;border:0"; document.body.appendChild(f);
   f.contentDocument.open(); f.contentDocument.write(html.replace(/<script>[\s\S]*?<\/script>/,"")); f.contentDocument.close(); setTimeout(()=>{ try{ f.contentWindow.print(); }catch(e){ alert("Printing isn't available here - open the app on the PC to print."); } setTimeout(()=>f.remove(),60000); },600);
 }
-/* Stock check & order (Kyle Nov 28): count what structural is in the shop (full sticks + usable offcuts, per profile),
-   then it plans the uncut pieces of the picked jobs onto offcuts first, then full sticks, and says how many new sticks to order.
-   Counts are shop-wide (gvc_structural_stock) - last count is kept with who/when. Stick lengths from Russel acks:
-   HSS/HSR 24 ft, pipe 21 ft, flat/round/angle/channel/aluminum 20 ft. Kerf 1/8". */
-const stickFt=prof=>/HSS|HSR/i.test(prof)&&!/RD CRN|6061/i.test(prof)?24:/SCH\s*\d+/i.test(prof)?21:20;
-function planCuts(pieces,sticks,offcuts,stickIn){
-  const K=0.125; const P=pieces.slice().sort((a,b)=>b-a);
-  const bins=offcuts.map(x=>({left:x,src:"off"})).concat(Array.from({length:sticks},()=>({left:stickIn,src:"stick"})));
-  let newSticks=0, tooLong=0, usedSt=0, usedOff=0; const used=new Set();
-  for(const L of P){ if(L>stickIn){ tooLong++; continue; }
-    let best=-1; bins.forEach((b,i)=>{ if(b.left>=L&&(best<0||b.left<bins[best].left)) best=i; });
-    if(best<0){ bins.push({left:stickIn,src:"new"}); best=bins.length-1; newSticks++; }
-    bins[best].left-=L+K; used.add(best); }
-  used.forEach(i=>{ if(bins[i].src==="stick") usedSt++; else if(bins[i].src==="off") usedOff++; });
-  return {newSticks,tooLong,usedSt,usedOff};
-}
-async function stockCheck(jobNo){
-  /* Nov 30: end view per material (so anyone can check it's the right stuff), Talk per material, crops/keep length,
-     plan from gvcNest (same math as the saw screen), and Start/Continue cutting -> sawplan.js (Kyle only for now). */
-  bcfCss();
-  const me=(window.ME&&ME.name)||"";
-  const canCut=!!(window.gvcSawStart&&window.ME&&ME.role==="admin"&&!ME.preview);
-  const jr=await sb.from("gvc_job_parts").select("id,job_no,part_no,profile,material,qty,cut_qty,cut_len,not_ordered,end_cuts,thumb_path,pdf_path").eq("process","saw");
-  const all=(jr.data||[]).filter(p=>p.profile&&+p.cut_len>0);
-  const jobsList=[...new Set(all.map(p=>p.job_no))].sort(natural);
-  const pick=new Set([jobNo]);
-  const st=await sb.from("gvc_structural_stock").select("*"); const S={}; (st.data||[]).forEach(x=>{ S[x.profile]=x; });
-  let RUS=new Set(); try{ const rm=await sb.from("gvc_russel_materials").select("profile"); RUS=new Set((rm.data||[]).map(x=>x.profile)); }catch(e){}
-  let ACT={}; const loadAct=async()=>{ ACT={}; if(window.gvcSawActive) (await gvcSawActive()).forEach(x=>{ ACT[x.profile]=x; }); }; await loadAct();
-  const box=document.createElement("div"); box.className="bcf";
-  box.innerHTML=`<div class="bcfb wide" role="alertdialog" aria-label="Stock check"><div class="t">Stock check &amp; order</div>
-    <div class="s">Count what's in the shop for each material - tap 🎤 Talk and say it ("3 full sticks at 24 feet and a 61 inch crop"), or type it. Crops: usable lengths in inches, comma between. It plans the cuts and says what to order.</div>
-    <div class="s" style="margin-top:8px">Jobs to cut for:</div><div class="bcfj">${jobsList.map(j=>`<button type="button" data-j="${esc(j)}">${esc(j)}</button>`).join("")}</div>
-    <div id="stkL"></div><div class="stk" id="stkSum"></div>
-    <div class="bcfa"><button type="button" class="go" data-save>Save counts</button><button type="button" data-copy>Copy order list</button><button type="button" data-x>Close</button></div></div>`;
-  document.body.appendChild(box);
-  const N=window.gvcNest;
-  const parseIn=t=>String(t||"").split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean).map(x=>N?N.parseIn(x):NaN).filter(x=>x>0);
-  const cnt={};   // profile -> {sticks, ft, off:"text", keep}
-  const parts=pf=>all.filter(p=>pick.has(p.job_no)&&p.profile===pf&&!p.not_ordered);
-  const need=()=>{ const by={}; all.filter(p=>pick.has(p.job_no)&&!p.not_ordered).forEach(p=>{ const left=Math.max(0,(p.qty||1)-(p.cut_qty||0)); if(!left) return; (by[p.profile]=by[p.profile]||[]); for(let i=0;i<left;i++) by[p.profile].push({id:p.id+":"+i,part_no:p.part_no,len:+p.cut_len,ends:p.end_cuts||""}); }); return by; };
-  let order=[];
-  const draw=()=>{
-    box.querySelectorAll("[data-j]").forEach(b=>b.classList.toggle("on",pick.has(b.dataset.j)));
-    const by=need(); const profs=Object.keys(by).sort(natural); order=[];
-    box.querySelector("#stkL").innerHTML=profs.length?profs.map(pf=>{ const c=cnt[pf]||(cnt[pf]={sticks:S[pf]?S[pf].sticks:0,ft:S[pf]?+S[pf].stick_ft:stickFt(pf),off:S[pf]?(S[pf].offcuts||[]).map(x=>N?N.inch(x).replace(/"$/,""):x).join(", "):"",keep:S[pf]&&S[pf].keep_in!=null?+S[pf].keep_in:12});
-      const pcs=by[pf], tot=pcs.reduce((a,x)=>a+x.len,0), crops=parseIn(c.off);
-      const r=N?N.plan(pcs,{crops:crops.map((x,i)=>({key:"c"+i,len:x})),sticks:c.sticks,stickLen:c.ft*12},{keep:c.keep}):null;
-      const usedSt=r?r.bins.filter(b=>b.kind==="stick").length:0, usedOff=r?r.bins.filter(b=>b.kind==="crop").length:0, newSt=r?r.order:0, tooLong=r?r.tooLong.length:0;
-      if(newSt) order.push({pf,n:newSt,ft:c.ft});
-      const last=S[pf]?`last count ${esc(S[pf].counted_by||"?")} ${esc(fmtD(S[pf].counted_at))}`:"not counted yet";
-      const act=ACT[pf], as=act&&window.gvcSawSummary?gvcSawSummary(act.plan):null;
-      const noDraw=parts(pf).filter(p=>!p.thumb_path).length;
-      return `<div class="stk" data-pf="${esc(pf)}">${window.gvcProfile?gvcProfile.card(pf,96):`<b>${esc(pf)}</b>`}<div style="font-weight:700;margin-top:2px">${esc(pf)}${RUS.size&&!RUS.has(pf)?` <span class="s" style="font-weight:400">· not on Russel's list yet</span>`:""}</div>
-        <div class="s">Need ${pcs.length} pcs · ${(tot/12).toFixed(1)} ft · longest ${frac16(Math.max(...pcs.map(x=>x.len)))} · ${last}${noDraw?` · <b style="color:#ff8a7a">${noDraw} part${noDraw>1?"s":""} without a drawing</b>`:""}</div>
-        <div class="r"><button type="button" class="stktalk" data-talk>🎤 Talk</button><span>Full sticks</span><div class="bcfn" style="margin:0"><button type="button" data-sm>−</button><output style="min-width:50px;font-size:24px">${c.sticks}</output><button type="button" data-sp>+</button></div>
-        <label class="s">Stick <select data-ft>${[20,21,24,40].map(f=>`<option${f===c.ft?" selected":""}>${f}</option>`).join("")}</select> ft</label></div>
-        <div class="r"><input class="off" data-offcuts placeholder="Crops in inches, e.g. 36, 48 1/2" value="${esc(c.off)}"><label class="s">Keep crops over <input class="kp" data-keep inputmode="decimal" value="${c.keep}" style="width:52px"> "</label></div>
-        <div class="res ${newSt||tooLong?"bad":"ok"}">${tooLong?`${tooLong} piece${tooLong>1?"s are":" is"} longer than a ${c.ft} ft stick · `:""}${newSt?`ORDER ${newSt} × ${c.ft} ft`:"Enough in the shop"} <span class="s" style="font-weight:400">(uses ${usedOff} of ${crops.length} crop${crops.length===1?"":"s"} + ${usedSt} of ${c.sticks} stick${c.sticks===1?"":"s"}${r?` · scrap ${frac16(r.scrap)}`:""})${String(c.off).trim()&&crops.length<String(c.off).split(/[,;\n]+/).filter(x=>x.trim()).length?` · <b style="color:#ff8a7a">couldn't read some crops - use inches like 36 or 48 1/2</b>`:""}</span></div>
-        ${canCut?`<div class="r">${as?`<button type="button" class="stkgo" data-cont>✂ Continue cutting (${as.cutsDone} of ${as.cutsDone+as.cutsLeft} cut)</button><button type="button" class="stktalk" data-start>Start over</button>`:`<button type="button" class="stkgo" data-start>✂ Start cutting</button>`}</div>`:""}</div>`; }).join("")
-      :`<div class="stk">Nothing left to cut for the picked jobs.</div>`;
-    box.querySelector("#stkSum").innerHTML=order.length?`<b>To order (Russel)</b>${order.map(o=>`<div>${o.n} × ${o.ft} ft · ${esc(o.pf)}</div>`).join("")}<div class="s">Pieces already marked cut are left out. Stock already on order but not here yet isn't counted - add it as sticks if it's coming.</div>`:"<b>Nothing to order</b> - the shop stock covers it.";
-    box.querySelectorAll(".stk[data-pf]").forEach(el=>{ const pf=el.dataset.pf, c=cnt[pf];
-      el.querySelector("[data-sm]").onclick=()=>{ c.sticks=Math.max(0,c.sticks-1); draw(); };
-      el.querySelector("[data-sp]").onclick=()=>{ c.sticks++; draw(); };
-      el.querySelector("[data-ft]").onchange=e=>{ c.ft=+e.target.value; draw(); };
-      const kp=el.querySelector("[data-keep]"); kp.onchange=()=>{ const v=N?N.parseIn(kp.value):+kp.value; if(v>0){ c.keep=v; } draw(); };
-      const oi=el.querySelector("[data-offcuts]");   // kept as you type (a later redraw never wipes it); worked out on leave / Enter
-      oi.oninput=e=>{ c.off=e.target.value; }; oi.onchange=oi.onblur=()=>{ if(oi.dataset.done===c.off) return; oi.dataset.done=c.off; draw(); };
-      oi.onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); c.off=oi.value; draw(); } };
-      el.querySelector("[data-talk]").onclick=async()=>{ if(!window.gvcDictate||!N) return;
-        const said=await gvcDictate(pf); if(said==null) return;
-        const h=N.parseStockSpeech(said);
-        const parts2=[h.sticks!=null?`${h.sticks} full stick${h.sticks===1?"":"s"}${h.stickFt?` at ${h.stickFt} ft`:""}`:"",h.crops.length?`crop${h.crops.length>1?"s":""} ${h.crops.map(x=>frac16(x)).join(", ")}`:""].filter(Boolean);
-        const cf=document.createElement("div"); cf.className="bcf"; cf.style.zIndex=10070;
-        cf.innerHTML=`<div class="bcfb" role="alertdialog" aria-label="Check what was heard"><div class="t">${esc(pf)}</div>
-          <div class="s" style="margin-top:6px">You said: “${esc(said)}”</div>
-          <div style="font-size:17px;font-weight:700;margin-top:10px">${parts2.length?"Heard: "+esc(parts2.join(" · ")):"Couldn't pick out any sticks or lengths - try again or type it."}</div>
-          ${parts2.length?`<div class="s">This replaces the count for ${esc(pf)}${h.sticks==null?" (sticks stay "+c.sticks+")":""}${!h.crops.length?" (crops stay as they are)":""}.</div>`:""}
-          <div class="bcfa">${parts2.length?`<button type="button" class="go" data-ok>Use this</button>`:""}<button type="button" data-again>🎤 Say it again</button><button type="button" data-x>Cancel</button></div></div>`;
-        document.body.appendChild(cf);
-        cf.querySelector("[data-x]").onclick=()=>cf.remove();
-        cf.querySelector("[data-again]").onclick=()=>{ cf.remove(); el.querySelector("[data-talk]").click(); };
-        const okb=cf.querySelector("[data-ok]"); if(okb) okb.onclick=()=>{ if(h.sticks!=null) c.sticks=h.sticks; if(h.stickFt&&[20,21,24,40].includes(h.stickFt)) c.ft=h.stickFt; if(h.crops.length) c.off=h.crops.map(x=>N.inch(x).replace(/"$/,"")).join(", "); cf.remove(); draw(); }; };
-      const cont=el.querySelector("[data-cont]"); if(cont) cont.onclick=()=>window.gvcSawOpen(pf,async()=>{ await loadAct(); draw(); });
-      const stb=el.querySelector("[data-start]"); if(stb) stb.onclick=async()=>{ await saveCounts(); window.gvcSawStart({profile:pf,parts:parts(pf),sticks:c.sticks,stickFt:c.ft,crops:parseIn(c.off),keep:c.keep,jobs:[...pick].sort(natural),
-        onClose:async()=>{ const s2=await sb.from("gvc_structural_stock").select("*"); (s2.data||[]).forEach(x=>{ S[x.profile]=x; }); delete cnt[pf]; const j2=await sb.from("gvc_job_parts").select("id,cut_qty").eq("process","saw"); const m=new Map((j2.data||[]).map(x=>[x.id,x.cut_qty])); all.forEach(p=>{ if(m.has(p.id)) p.cut_qty=m.get(p.id); }); await loadAct(); draw(); }}); }; });
-  };
-  box.querySelectorAll("[data-j]").forEach(b=>b.onclick=()=>{ pick.has(b.dataset.j)?pick.delete(b.dataset.j):pick.add(b.dataset.j); draw(); });
-  const close=()=>box.remove();
-  box.querySelector("[data-x]").onclick=close;
-  box.querySelector("[data-copy]").onclick=async()=>{ const t=order.length?order.map(o=>`${o.n} x ${o.ft}' ${o.pf}`).join("\n"):"Nothing to order"; try{ await navigator.clipboard.writeText(t); box.querySelector("[data-copy]").textContent="Copied ✓"; }catch(e){ prompt("Copy this:",t); } };
-  const saveCounts=async()=>{ if(window.ME&&ME.preview) return false;
-    const rows=Object.entries(cnt).map(([pf,c])=>({profile:pf,sticks:c.sticks,stick_ft:c.ft,offcuts:parseIn(c.off),keep_in:c.keep,counted_by:me||null,counted_at:new Date().toISOString()}));
-    if(!rows.length) return true; const r=await sb.from("gvc_structural_stock").upsert(rows,{onConflict:"profile"});
-    if(r.error){ alert("Couldn't save: "+r.error.message); return false; } rows.forEach(x=>{ S[x.profile]=x; }); return true; };
-  box.querySelector("[data-save]").onclick=async e=>{
-    if(window.ME&&ME.preview){ if(typeof todoToast==="function") todoToast("Preview - nothing is saved.",null); return; }
-    e.target.disabled=true; const ok=await saveCounts(); e.target.disabled=false;
-    if(ok){ e.target.textContent="Saved ✓"; draw(); } };
-  draw();
+/* Stock check & order -> the Saw station (sawplan.js, Dec 1): Materials -> Count -> Plan -> Cut, one screen at a time.
+   (The old Stock check sheet showed every material at once and the cut screen opened on top of it - Back broke.) */
+function stockCheck(jobNo){
+  if(!window.gvcSawStation){ alert("The saw station didn't load - restart the app."); return; }
+  // when the station closes, the Saw cut & prep list here shows the new cut counts
+  window.gvcSawClosed=()=>{ window.gvcSawClosed=null; const D=document.getElementById("dlg"); const h=D&&D.querySelector(".jp h3");
+    if(!h||h.textContent.indexOf(jobNo)!==0) return; const y=D.scrollTop;
+    load(jobNo,true).then(rows=>{ draw(jobNo,((typeof jobs!=="undefined"?jobs:[]).concat(typeof archivedJobs!=="undefined"?archivedJobs:[]).map(j=>j.name).find(n=>window.jobNum&&jobNum(n)===jobNo))||jobNo,rows); requestAnimationFrame(()=>{ D.scrollTop=y; }); }).catch(()=>{}); };
+  window.gvcSawStation(jobNo);
 }
 /* flat-pattern thumbnails from the laser DXF (flat.js draws them) - lazy, cached per part number */
 const FLT={}, fltQ=new Map();
@@ -537,7 +445,7 @@ function draw(jobNo,jobName,allRows){
   D.innerHTML=`<div class="jp" style="--jc:${jcol}">
     <div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">${esc(jobNo)} · Parts & drawings</h3><button class="btn ghost" type="button" id="jpBack">${origin?"Close":"Back to job"}</button></div>
     <div class="sum">${station==="saw"?`${(()=>{ const un=rows.filter(p=>!p.not_ordered&&!stepDone(p,"cut")), r=un.filter(here).length, w=un.length-r;
-      return (r?`<b>${r} ready to cut</b>`:un.length?"<b>Nothing here to cut yet</b>":"<b>Everything ordered is cut</b>")+(w?` · ${w} waiting on material`:""); })()}${nNo?` · ${nNo} not ordered yet`:""}<br><button class="btn sm" type="button" id="jpSawMaster" style="margin-left:6px">Master cut list</button><button class="btn sm primary" type="button" id="jpSawPrint" style="margin-left:6px">🖨 Print cut list</button><button class="btn sm" type="button" id="jpStock" style="margin-left:6px">📋 Stock check &amp; cut plan</button>`:""}${station==="saw"?"":`${nTb?`<button type="button" class="linkb" id="jpTb"><b>${nTb} ready to bend</b></button>`:rows.some(p=>p.bends>0&&!p.not_ordered&&here(p))?`<b>All received parts bent</b>`:nWait?"<b>Nothing here to bend yet</b>":"No parts to bend"}${nWait?` · <button type="button" class="linkb" id="jpAw">${nWait} awaiting arrival</button>`:""}
+      return (r?`<b>${r} ready to cut</b>`:un.length?"<b>Nothing here to cut yet</b>":"<b>Everything ordered is cut</b>")+(w?` · ${w} waiting on material`:""); })()}${nNo?` · ${nNo} not ordered yet`:""}<br><button class="btn sm" type="button" id="jpSawMaster" style="margin-left:6px">Master cut list</button><button class="btn sm primary" type="button" id="jpSawPrint" style="margin-left:6px">🖨 Print cut list</button><button class="btn sm" type="button" id="jpStock" style="margin-left:6px">✂ Saw station</button>`:""}${station==="saw"?"":`${nTb?`<button type="button" class="linkb" id="jpTb"><b>${nTb} ready to bend</b></button>`:rows.some(p=>p.bends>0&&!p.not_ordered&&here(p))?`<b>All received parts bent</b>`:nWait?"<b>Nothing here to bend yet</b>":"No parts to bend"}${nWait?` · <button type="button" class="linkb" id="jpAw">${nWait} awaiting arrival</button>`:""}
       <details class="jpcnt" style="display:inline"><summary style="display:inline;cursor:pointer;margin-left:6px;text-decoration:underline">all counts</summary> · ${rows.length-nNo} parts (${rows.filter(p=>!p.not_ordered).reduce((a,p)=>a+(p.qty||0),0)} pcs) · ${bent} with bends · ${rows.length-nNo-bent} flat${nNo?` · <button type="button" class="linkb" id="jpNo">${nNo} in the model, not ordered</button>`:""}</details>`}</div>
     ${nSaw?`<div class="jptabs"><button type="button" class="btn sm${station==="laser"?" primary":""}" data-st="laser">Laser &amp; bend</button><button type="button" class="btn sm${station==="saw"?" primary":""}" data-st="saw">Saw cut &amp; prep (${nSaw})</button></div>`:""}
     <div class="jpbar"><input id="jpQ" type="search" placeholder="Search part number, name, assembly, material…" value="${esc(q)}">

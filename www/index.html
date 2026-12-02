@@ -1651,6 +1651,8 @@ async function autoArchive(){
 }
 function showLogin(msg,bad){ $("#login").hidden=false; $("#app").hidden=true; $("#chatFab").hidden=true; $("#chatP").classList.remove("on"); if(msg){ $("#lMsg").textContent=msg; $("#lMsg").className="msg"+(bad?" bad":""); } }
 async function startApp(){
+  // the shop login (role 'board', supabase/shop-board.sql): the task board is the whole app - no menus, chat or drawings (Kyle, Dec 1)
+  try{ const r0=await sb.rpc("gvc_me"); if(r0.data&&r0.data.role==="board"&&window.gvcBoardMode){ window.ME=r0.data; db=sb; window.gvcBoardMode(); return; } }catch(e){}
   const { data:key, error } = await sb.rpc("gvc_widget_key");
   if(error){ await sb.auth.signOut(); showLogin("This account isn't on the shop list yet. Ask Kyle to add your email.", true); return; }
   try{ Widget && await Widget.setKey({ key }); }catch(e){}
@@ -2421,6 +2423,7 @@ render();
 <script src="profiles.js"></script>
 <script src="jobparts.js"></script>
 <script src="sawplan.js"></script>
+<script src="board.js"></script>
 <script src="viewer3d.js"></script>
 <script src="asm3d.js"></script>
 <script src="inspect.js"></script>

@@ -1,0 +1,358 @@
+/* ---------- Shop task board + photo tasks (Kyle, Dec 1 2026) ----------
+   1. Photo task: Kyle walks the truck and adds the little jobs - "grind here", "drill a hole here", "weld this" -
+      with photos and a spoken description (🎤 Talk). Each one is a normal task on the job (job.assemblies) with
+      .photos (paths in the private gvc-photos bucket) and .meta (the description). The form keeps a draft on the
+      phone (GVCDraft) so the camera can't lose it.
+   2. Shop board: one screen for the shop TV / office PC - TODAY only. Columns: Available (nobody on it), one per
+      person, Check (done, waiting for Kyle to check). Drag a card onto your name to take it (mouse or touch), or tap
+      it and press your name. Taking a task punches that person in on it; Done → Check (punches them out); Kyle checks
+      it off from Check. Tap a card to see its photos and what needs doing.
+      Signed in as the shop login (role 'board' - supabase/shop-board.sql) the app shows ONLY this board.
+      Kyle opens it from More → Shop board.
+   Changes go through gvc_board_task() in the database (one change at a time, nothing overwritten); before that SQL
+   is run they fall back to editing the job directly (works on Kyle's login). */
+(()=>{
+/* the shared pop-up sheet look (.bcf) - same as jobparts.js bcfCss(), here too because the board, the photo task
+   form and the saw station can open before anything in jobparts.js has added it */
+if(!document.getElementById("bcfBase")){ const b=document.createElement("style"); b.id="bcfBase"; b.textContent=`.bcf{position:fixed;inset:0;background:rgba(5,6,8,.6);display:flex;align-items:flex-end;justify-content:center;z-index:9999}
+.bcfb{width:min(520px,100%);max-height:96vh;overflow:auto;background:#17191d;border:1px solid #2a2e35;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));color:#e9ebee;font-size:14px}
+.bcfb .t{font-size:17px;font-weight:700} .bcfb .s{color:#9aa0a8;margin-top:2px}
+.bcfb img{max-width:100%;max-height:20vh;display:block;margin:10px auto;background:#fff;border-radius:8px}
+.bcfn{display:flex;align-items:center;justify-content:center;gap:14px;margin:12px 0 4px}
+.bcfn button{width:56px;height:56px;border-radius:14px;border:1px solid #3a3e45;background:rgba(255,255,255,.06);color:#e9ebee;font:700 26px inherit;cursor:pointer}
+.bcfn output{font:700 30px inherit;min-width:110px;text-align:center}
+.bcfw{display:flex;gap:8px;margin-top:10px} .bcfw label{flex:1;display:flex;flex-direction:column;gap:3px;color:#9aa0a8;font-size:12px}
+.bcfw select,.bcfw input{min-height:42px;border-radius:10px;border:1px solid #3a3e45;background:#0f1114;color:#e9ebee;padding:0 8px;font:15px inherit}
+.bcfa{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.bcfa button{min-height:50px;border-radius:12px;border:1px solid #3a3e45;background:rgba(255,255,255,.06);color:#e9ebee;font:600 15px inherit;cursor:pointer}
+.bcfa .go{background:#ff8a2a;border-color:#ff8a2a;color:#1b0f05}
+.bcfa .go.flat{background:#b42318;border-color:#b42318;color:#fff}
+body.light .bcfb{background:#fff;color:#14161a;border-color:#d6d9de} body.light .bcfn button,body.light .bcfa button,body.light .bcfw select,body.light .bcfw input{background:#f2f3f5;color:#14161a;border-color:#cfd3d8} .bcfb.wide{width:min(760px,100%)} .stk{border:1px solid #2a2e35;border-radius:12px;padding:10px;margin-top:10px} .stk .r{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px} .stk input.off{flex:1;min-width:160px;min-height:40px;border-radius:10px;border:1px solid #3a3e45;background:#0f1114;color:#e9ebee;padding:0 8px;font:15px inherit} .stk .res{margin-top:6px;font-weight:700} .stk .res.ok{color:#3ad06b} .stk .res.bad{color:#ffb14a} .bcfj{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px} .bcfj button{min-height:36px;border-radius:18px;border:1px solid #3a3e45;background:transparent;color:inherit;padding:0 12px} .bcfj button.on{background:#ff8a2a;border-color:#ff8a2a;color:#1b0f05} body.light .stk input.off{background:#f2f3f5;color:#14161a} body.light .bcfa .go{background:#b84d00;border-color:#b84d00;color:#fff} .stk .stktalk{min-height:44px;border-radius:12px;border:1px solid #3a3e45;background:rgba(255,255,255,.06);color:inherit;padding:0 12px;font:600 14px inherit;cursor:pointer} .stk .stkgo{min-height:48px;border-radius:12px;border:1px solid #ff8a2a;background:#ff8a2a;color:#1b0f05;padding:0 16px;font:700 15px inherit;cursor:pointer} .stk input.kp{min-height:36px;border-radius:8px;border:1px solid #3a3e45;background:#0f1114;color:#e9ebee;padding:0 6px;font:14px inherit} body.light .stk input.kp{background:#f2f3f5;color:#14161a} body.light .stk .stkgo{background:#b84d00;border-color:#b84d00;color:#fff}`; document.head.appendChild(b); }
+const css=document.createElement("style");
+css.textContent=`
+.sbv{position:fixed;inset:0;z-index:10005;background:#0b0d10;color:#eef0f3;display:flex;flex-direction:column;font-family:Arial,sans-serif}
+.sbv .sbh{display:flex;align-items:center;gap:14px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid #262a31;flex:none;flex-wrap:wrap}
+.sbv .sbh h1{margin:0;font-size:22px;letter-spacing:.06em}.sbv .sbh .dt{font-size:20px;color:#c9ced6;font-weight:700}.sbv .sbh .ck{font-size:20px;color:#9aa0a8;font-variant-numeric:tabular-nums}
+.sbv .sbh .sp{flex:1}
+.sbv .sbh button{min-height:46px;border-radius:12px;border:1px solid #3a3e45;background:rgba(255,255,255,.06);color:inherit;font:700 15px Arial,sans-serif;padding:0 14px;cursor:pointer}
+.sbv .sbh button.go{background:#ff8a2a;border-color:#ff8a2a;color:#1b0f05}
+.sbv .jf{display:flex;gap:6px;flex-wrap:wrap}.sbv .jf button{min-height:40px;border-radius:999px;font-size:14px;padding:0 14px}.sbv .jf button.on{background:#eef0f3;color:#0b0d10;border-color:#eef0f3}
+.sbv .sbg{flex:1;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);gap:10px;padding:10px;overflow-x:auto;overflow-y:hidden;min-height:0}
+.sbv .col{display:flex;flex-direction:column;min-height:0;background:#13161a;border:1px solid #262a31;border-radius:14px;transition:background .12s,border-color .12s}
+.sbv .col.av{grid-column:span 2;min-width:420px}
+.sbv .col.hot{background:#1d2a1f;border-color:#3ad06b}
+.sbv .col.off{opacity:.55}
+.sbv .ch{padding:10px 12px;border-bottom:1px solid #262a31;flex:none}.sbv .ch b{font-size:19px;display:block}.sbv .ch span{font-size:13px;color:#9aa0a8}
+.sbv .ch .n{float:right;font-size:18px;font-weight:700;color:#c9ced6}
+.sbv .cb{flex:1;overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:8px;min-height:60px}
+.sbv .col.av .cb{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));align-content:start}
+.sbv .emp{color:#6c727b;font-size:14px;text-align:center;padding:16px 6px}
+.sbc{position:relative;background:#1b1f25;border:1px solid #30353d;border-left:6px solid var(--jc,#666);border-radius:12px;padding:9px 10px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.sbc:hover{border-color:#5a616b}.sbc .sj{font-size:12.5px;color:#9aa0a8;font-weight:700;letter-spacing:.02em}.sbc .sn{font-size:17px;font-weight:700;margin-top:2px;line-height:1.2}
+.sbc img{display:block;width:100%;height:110px;object-fit:cover;border-radius:8px;margin-top:7px;background:#222;pointer-events:none}
+.sbc .sm{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:12.5px;color:#9aa0a8}.sbc .sm .tg{border:1px solid currentColor;border-radius:999px;padding:1px 8px}
+.sbc .sm .bend{color:#e04fa0}.sbc .sm .prog{color:#ff8a2a}.sbc .sm .qc{color:#b98cff}
+.sbc.ghost{position:fixed;z-index:10090;pointer-events:none;opacity:.92;box-shadow:0 12px 40px rgba(0,0,0,.6);transform:rotate(2deg);width:220px}
+.sbc.lift{opacity:.35}
+.bcf.sbdlg{align-items:center}.bcf.sbdlg .bcfb{width:min(860px,96vw);border-radius:18px;max-height:94vh}
+.sbdlg .djob{font-size:14px;color:#9aa0a8;font-weight:700}.sbdlg .dname{font-size:26px;font-weight:700;margin-top:2px}
+.sbdlg .dph{display:flex;gap:8px;overflow-x:auto;margin-top:12px}.sbdlg .dph img{height:min(46vh,380px);max-height:none;max-width:100%;border-radius:10px;background:#222;cursor:zoom-in;object-fit:contain;margin:0}
+.sbdlg .dph img.full{position:fixed;inset:0;height:100vh;width:100vw;max-width:none;z-index:10100;background:#000;cursor:zoom-out;border-radius:0}
+.sbdlg .ddesc{font-size:18px;line-height:1.4;margin-top:12px;white-space:pre-wrap}
+.sbdlg .dwho{margin-top:12px;font-size:15px;color:#c9ced6}
+.sbdlg .pp{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.sbdlg .pp button{min-height:56px;min-width:110px;border-radius:14px;border:1px solid #3a3e45;background:rgba(255,255,255,.06);color:#eef0f3;font:700 18px Arial,sans-serif;cursor:pointer;padding:0 16px}
+.sbdlg .pp button.me{background:#ff8a2a;border-color:#ff8a2a;color:#1b0f05}
+.sbdlg .lbl{font-size:13px;color:#9aa0a8;font-weight:700;margin-top:14px;text-transform:uppercase;letter-spacing:.06em}
+/* photo task form */
+.ptf label.l{display:block;font-size:12.5px;color:#9aa0a8;font-weight:700;margin:12px 0 4px}
+.ptf select,.ptf input,.ptf textarea{width:100%;box-sizing:border-box;min-height:46px;border-radius:10px;border:1px solid #3a3e45;background:#0f1114;color:#e9ebee;font:16px Arial,sans-serif;padding:8px 10px}
+.ptf textarea{min-height:90px;resize:vertical}
+.ptf .rw{display:flex;gap:8px;margin-top:8px}.ptf .rw button{flex:1;min-height:50px;border-radius:12px;border:1px solid #3a3e45;background:rgba(255,255,255,.06);color:#e9ebee;font:700 15px Arial,sans-serif;cursor:pointer}
+.ptf .who{display:flex;flex-wrap:wrap;gap:6px}.ptf .who button{min-height:40px;border-radius:999px;border:1px solid #3a3e45;background:transparent;color:#e9ebee;font:600 14px Arial,sans-serif;padding:0 12px;cursor:pointer}.ptf .who button.on{background:#e9ebee;color:#111}
+.ptf .msg{color:#ffb14a;font-size:13.5px;margin-top:6px}
+/* task rows in the job card */
+.tphs{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}.tphs img{width:64px;height:64px;object-fit:cover;border-radius:8px;cursor:zoom-in;background:#222}
+body.light .sbc{background:#fff;border-color:#d6d9de;color:#14161a} body.light .ptf select,body.light .ptf input,body.light .ptf textarea{background:#fff;color:#14161a;border-color:#cfd3d8}
+body.light .ptf .rw button,body.light .ptf .who button{color:#14161a;border-color:#cfd3d8;background:#f2f3f5} body.light .ptf .who button.on{background:#14161a;color:#fff}
+body.light .sbdlg .pp button{color:#14161a;background:#f2f3f5;border-color:#cfd3d8}`;
+document.head.appendChild(css);
+
+const E=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const me=()=>(window.ME&&ME.name)||"";
+const isAdmin=()=>!!(window.ME&&ME.role==="admin"&&!ME.preview);
+const isKiosk=()=>!!(window.ME&&ME.role==="board");
+const toast=t=>{ if(typeof todoToast==="function") todoToast(t,null); else alert(t); };
+const people=()=>(typeof CREW!=="undefined"&&CREW.length?CREW:["Kyle","Colton","Mike","Aaron","Cooper","Rex"]);
+const roleOf=n=>(typeof CREW_ROLE!=="undefined"&&CREW_ROLE[n])||"";
+const jnum=n=>window.jobNum?(jobNum(n)||""):(String(n||"").match(/^\s*(\d{3,5}[A-Z]{0,3})/)||[])[1]||"";
+const jrest=n=>{ const k=jnum(n); return k?String(n).replace(/^\s*\S+\s*[-–:]?\s*/,"").trim()||n:n; };
+const wl=a=>String(a.who||"").split(",").map(x=>x.trim()).filter(Boolean);
+const uid=()=>Math.random().toString(36).slice(2,10);
+const today=()=>{ const d=new Date(); return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10); };
+const FAB=()=>(typeof FAB_STAGES!=="undefined"?FAB_STAGES:["bending","fab","paint","assembly"]);
+const live=j=>j&&!j.archived&&!j.sample&&j.id!=="inventory"&&j.stage!=="done";
+/* jobs on the board: on the shop floor, or any live job with a photo task still open */
+const onBoard=j=>live(j)&&(FAB().includes(j.stage)||(j.assemblies||[]).some(a=>a.status!=="done"&&(a.photos||[]).length));
+
+/* photos: private bucket gvc-photos, signed links (12 h); a board left on all day re-signs every 6 h */
+const purl={}; let signedAt=Date.now();
+async function signPh(paths){ if(Date.now()-signedAt>6*3600e3){ for(const k in purl) delete purl[k]; signedAt=Date.now(); }
+  const need=[...new Set(paths.filter(p=>p&&!purl[p]))]; if(!need.length) return;
+  try{ const r=await sb.storage.from("gvc-photos").createSignedUrls(need,60*60*12); (r.data||[]).forEach(u=>{ if(u.signedUrl) purl[u.path]=u.signedUrl; }); }catch(e){} }
+async function uploadPh(jid,blob){ const p=`tasks/${jid}/${Date.now()}-${Math.random().toString(36).slice(2,6)}.jpg`;
+  const {error}=await sb.storage.from("gvc-photos").upload(p,blob,{contentType:"image/jpeg"}); if(error) throw error; return p; }
+
+/* ---------- jobs: the board keeps its own copy (the shop login doesn't run the rest of the app) ---------- */
+let JOBS=[], PLAN=null;
+async function loadJobs(){
+  const r=await sb.from("gvc_jobs").select("id,data,updated_at"); if(r.error) throw r.error;
+  JOBS=(r.data||[]).map(x=>Object.assign({},x.data,{id:x.id,_v:x.updated_at}));
+  try{ const p=await sb.from("gvc_plan").select("*").eq("id","main").maybeSingle(); PLAN=p.data?(p.data.data||p.data.plan||null):null; }catch(e){ PLAN=null; }
+  return JOBS;
+}
+const colorOf=jid=>{ const C=window.JOB_COLORS||["#2f8ff0","#ff8a2a","#3ad06b","#e04fa0","#9b4dff","#22c3e6","#e5483b","#c9a46a"];
+  if(window.jobColor&&typeof jobs!=="undefined"&&jobs.length) try{ return window.jobColor(jid); }catch(e){}
+  const ids=JOBS.filter(live).map(j=>j.id).sort(); const i=ids.indexOf(jid); return C[Math.max(0,i)%C.length]; };
+
+/* ---------- one change to one task ---------- */
+function applyLocal(a,action,who){ const now=new Date().toISOString();
+  if(action==="take"){ a.who=who; if(a.status!=="bend") a.status="prog"; a.takenAt=now; }
+  else if(action==="release"){ a.who=""; a.status=a.status==="bend"?"bend":"ready"; }
+  else if(action==="finish"){ a.status="qc"; a.finishedBy=who||wl(a)[0]||""; a.finishedAt=now; }
+  else if(action==="checked"){ a.status="done"; a.checkedAt=now; }
+  else if(action==="redo"){ a.status="prog"; } }
+const logText=(a,action,who)=>({take:`${who} took "${a.name}"`,release:`"${a.name}" put back (open)`,finish:`${who||"?"} finished "${a.name}" - to check`,checked:`"${a.name}" checked - done`,redo:`"${a.name}" sent back - not finished`})[action]+" (shop board)";
+async function editTask(jid,tid,action,who){
+  const r=await sb.rpc("gvc_board_task",{p_job:jid,p_task:tid,p_action:action,p_who:who||null});
+  if(!r.error) return true;
+  const msg=r.error.message||"";
+  if(!/gvc_board_task|does not exist|schema cache|Could not find/i.test(msg)){ toast("Couldn't save: "+msg); return false; }
+  // the database function isn't there yet (supabase/shop-board.sql not run): change the job directly
+  for(let tries=0;tries<3;tries++){
+    const g=await sb.from("gvc_jobs").select("data,updated_at").eq("id",jid).single(); if(g.error){ toast("Couldn't save: "+g.error.message); return false; }
+    const d=g.data.data, a=(d.assemblies||[]).find(x=>x.id===tid); if(!a){ toast("That task is gone - the board is reloading."); return false; }
+    const before=wl(a); applyLocal(a,action,who);
+    d.log=[...(d.log||[]),{at:new Date().toISOString(),text:logText(a,action,who)}];
+    const u=await sb.from("gvc_jobs").update({data:d}).eq("id",jid).eq("updated_at",g.data.updated_at).select("updated_at");
+    if(u.error){ toast("Couldn't save: "+u.error.message); return false; }
+    if(u.data&&u.data.length){
+      try{ const jn=d.name||"";
+        if(action==="take") await sb.rpc("gvc_punch_in",{p_who:who,p_job:jid,p_task:tid,p_job_name:jn,p_task_name:a.name});
+        if(action==="release"||action==="finish"){ for(const p of before){ const o=await sb.from("gvc_punches").select("id,task_id").eq("who",p).is("end_at",null).maybeSingle(); if(o.data&&o.data.task_id===tid) await sb.rpc("gvc_punch_out",{p_who:p}); } }
+      }catch(e){}
+      return true; }
+  }
+  toast("Someone else changed that job at the same time - try again."); return false;
+}
+
+/* ---------- add a task to a job (photo task form) ---------- */
+async function addTask(jid,task){
+  // inside the full app, go through saveJob so the job card stays in step
+  if(typeof saveJob==="function"&&typeof jobs!=="undefined"&&jobs.some(j=>j.id===jid)){
+    for(let tries=0;tries<2;tries++){
+      try{ const j=structuredClone(jobs.find(x=>x.id===jid)); const id=j.id; delete j.id;
+        j.assemblies=[...(j.assemblies||[]),task]; j.log=[...(j.log||[]),{at:new Date().toISOString(),text:`Added task "${task.name}"${(task.photos||[]).length?` with ${task.photos.length} photo${task.photos.length>1?"s":""}`:""}`}];
+        await saveJob(id,j); if(typeof render==="function") try{ render(); }catch(e){} return true; }
+      catch(e){ if(tries) { toast("Couldn't save: "+(e.message||e)); return false; } }
+    } }
+  for(let tries=0;tries<3;tries++){
+    const g=await sb.from("gvc_jobs").select("data,updated_at").eq("id",jid).single(); if(g.error){ toast("Couldn't save: "+g.error.message); return false; }
+    const d=g.data.data; d.assemblies=[...(d.assemblies||[]),task]; d.log=[...(d.log||[]),{at:new Date().toISOString(),text:`Added task "${task.name}"`}];
+    const u=await sb.from("gvc_jobs").update({data:d}).eq("id",jid).eq("updated_at",g.data.updated_at).select("updated_at");
+    if(u.data&&u.data.length) return true; }
+  toast("Couldn't save - the job kept changing. Try again."); return false;
+}
+
+/* ---------- 1. Photo task form ---------- */
+const DKEY="task:new";
+window.gvcPhotoTask=async function(o={}){
+  if(!isAdmin()){ toast("Adding board tasks is on Kyle's login for now."); return; }
+  const PH=window.GVCPhotos, DR=window.GVCDraft;
+  if(!JOBS.length||o.reload!==false) try{ await loadJobs(); }catch(e){}
+  const list=JOBS.filter(live).sort((a,b)=>String(a.name).localeCompare(String(b.name),undefined,{numeric:true}));
+  let f=null; try{ f=DR?await DR.load(DKEY):null; }catch(e){}
+  const restored=!!(f&&((f.desc||"").trim()||(f.name||"").trim()||(f.photos||[]).length));
+  if(!restored) f={jid:o.jobId||(list.find(j=>FAB().includes(j.stage))||list[0]||{}).id||"",grp:o.group||"",desc:"",name:"",who:[],photos:[]};
+  if(o.jobId&&!restored){ f.jid=o.jobId; }
+  f.photos=(f.photos||[]).filter(p=>p&&p.blob); f.who=f.who||[];
+  const sh=document.createElement("div"); sh.className="bcf"; sh.style.zIndex=10070; document.body.appendChild(sh);
+  let saved=0, busy=false;
+  const keep=async()=>{ try{ if(DR) await DR.save(DKEY,{jid:f.jid,grp:f.grp,desc:f.desc,name:f.name,who:f.who,photos:f.photos.map(p=>({blob:p.blob}))}); }catch(e){} };
+  const has=()=>!!((f.desc||"").trim()||(f.name||"").trim()||f.photos.length);
+  const autoName=()=>{ const t=String(f.desc||"").trim().replace(/\s+/g," "); if(!t) return ""; const s=t.split(/[.!?\n]/)[0]; return s.length>48?s.slice(0,48).replace(/\s+\S*$/,"")+"…":s; };
+  const draw=()=>{ const j=list.find(x=>x.id===f.jid), G=(j&&j.groups)||[];
+    sh.innerHTML=`<div class="bcfb ptf" role="dialog" aria-label="New board task"><div class="t">📷 New task for the board</div>
+      ${restored?`<div class="s">Picked up where you left off.</div>`:""}${saved?`<div class="s ok">✓ ${saved} added - next one</div>`:""}
+      <label class="l" for="ptJob">Job</label><select id="ptJob">${list.map(x=>`<option value="${E(x.id)}"${x.id===f.jid?" selected":""}>${E(x.name)}</option>`).join("")}</select>
+      ${G.length?`<label class="l" for="ptGrp">Assembly (optional)</label><select id="ptGrp"><option value="">General</option>${G.map(g=>`<option value="${E(g.id)}"${g.id===f.grp?" selected":""}>${E(g.name)}</option>`).join("")}</select>`:""}
+      <label class="l">Photos - where it is</label>${PH?PH.strip(f.photos,"pt"):""}
+      <div class="rw"><button type="button" id="ptPh">📷 Add photo</button><button type="button" id="ptTalk">🎤 Say what to do</button></div>
+      <label class="l" for="ptDesc">What needs doing</label><textarea id="ptDesc" placeholder="e.g. Grind the weld flush on the driver side hinge, see photo">${E(f.desc)}</textarea>
+      <label class="l" for="ptName">Short name on the board</label><input id="ptName" placeholder="${E(autoName()||"e.g. Grind hinge weld")}" value="${E(f.name)}" autocomplete="off">
+      <label class="l">Who (optional - leave open so anyone can take it)</label><div class="who">${people().map(p=>`<button type="button" data-w="${E(p)}" class="${f.who.includes(p)?"on":""}" aria-pressed="${f.who.includes(p)}">${E(p)}</button>`).join("")}</div>
+      <div class="msg" id="ptMsg"></div>
+      <div class="bcfa"><button type="button" class="go" id="ptMore">Save &amp; add another</button><button type="button" id="ptSave">Save &amp; close</button><button type="button" data-x>Cancel</button></div></div>`;
+    const q=s=>sh.querySelector(s);
+    q("#ptJob").onchange=e=>{ f.jid=e.target.value; f.grp=""; keep(); draw(); };
+    if(q("#ptGrp")) q("#ptGrp").onchange=e=>{ f.grp=e.target.value; keep(); };
+    q("#ptDesc").oninput=e=>{ f.desc=e.target.value; q("#ptName").placeholder=autoName()||"e.g. Grind hinge weld"; keep(); };
+    q("#ptName").oninput=e=>{ f.name=e.target.value; keep(); };
+    sh.querySelectorAll("[data-w]").forEach(b=>b.onclick=()=>{ const p=b.dataset.w; f.who=f.who.includes(p)?f.who.filter(x=>x!==p):[...f.who,p]; keep(); draw(); });
+    q("#ptPh").onclick=async()=>{ if(!PH) return; const got=await PH.pick({title:"Photo of the spot",before:keep}); if(!got.length) return; got.forEach(b=>f.photos.push({blob:b})); await keep(); draw(); };
+    if(PH) PH.wire(sh,"pt",f.photos,()=>{ keep(); draw(); },keep);
+    q("#ptTalk").onclick=async()=>{ if(!window.gvcDictate) return; const t=await window.gvcDictate("What needs doing?"); if(!t) return; f.desc=(f.desc.trim()?f.desc.trim()+"\n":"")+t; await keep(); draw(); };
+    sh.querySelector("[data-x]").onclick=async()=>{ if(has()&&!(await confirmIn("Throw this task away?","What you typed and its photos will be deleted.","Throw away","Keep it"))) return; try{ DR&&await DR.clear(DKEY); }catch(e){} sh.remove(); if(o.onDone) o.onDone(saved); };
+    const go=async more=>{ if(busy) return; const name=(f.name||"").trim()||autoName();
+      if(!name&&!f.photos.length){ q("#ptMsg").textContent="Add a photo or say what needs doing first."; return; }
+      if(!f.jid){ q("#ptMsg").textContent="Pick the job."; return; }
+      busy=true; q("#ptMsg").textContent="Saving…"; sh.querySelectorAll(".bcfa button").forEach(b=>b.disabled=true);
+      try{ const paths=[]; for(const p of f.photos) paths.push(await uploadPh(f.jid,p.blob));
+        const task={id:uid(),name:name||"See photo",meta:(f.desc||"").trim(),status:"ready",who:f.who.join(", "),final:false,photos:paths,board:true,by:me(),at:new Date().toISOString(),...(f.grp?{group:f.grp}:{})};
+        if(!(await addTask(f.jid,task))) throw new Error("not saved");
+        saved++; try{ DR&&await DR.clear(DKEY); }catch(e){}
+        if(more){ const jid=f.jid, grp=f.grp; f={jid,grp,desc:"",name:"",who:[],photos:[]}; busy=false; draw(); setTimeout(()=>{ const b=sh.querySelector("#ptPh"); if(b) b.focus(); },50); }
+        else { sh.remove(); toast(`${saved} task${saved>1?"s":""} added to the board`); if(o.onDone) o.onDone(saved); }
+      }catch(e){ busy=false; q("#ptMsg").textContent=e.message==="not saved"?"Not saved - it's kept here, try again.":"Couldn't save: "+(e.message||e)+" - it's kept here, try again."; sh.querySelectorAll(".bcfa button").forEach(b=>b.disabled=false); } };
+    q("#ptMore").onclick=()=>go(true); q("#ptSave").onclick=()=>go(false);
+  };
+  draw();
+};
+function confirmIn(title,text,yes,no){ return new Promise(res=>{ const s=document.createElement("div"); s.className="bcf"; s.style.zIndex=10080;
+  s.innerHTML=`<div class="bcfb" role="alertdialog" aria-label="${E(title)}"><div class="t">${E(title)}</div><div class="s">${E(text)}</div><div class="bcfa"><button type="button" class="go" data-ok>${E(yes)}</button><button type="button" data-x>${E(no)}</button></div></div>`;
+  document.body.appendChild(s); s.querySelector("[data-ok]").onclick=()=>{ s.remove(); res(true); }; s.querySelector("[data-x]").onclick=()=>{ s.remove(); res(false); }; }); }
+
+/* ---------- 2. the board ---------- */
+let BOARD=null;
+window.gvcBoard=async function(){
+  if(BOARD){ BOARD.draw(); return; }
+  const ov=document.createElement("div"); ov.className="sbv"; ov.setAttribute("role","dialog"); ov.setAttribute("aria-label","Shop board");
+  ov.innerHTML=`<div class="sbh"><h1>SHOP BOARD</h1><span class="dt">Loading…</span></div>`; document.body.appendChild(ov);
+  let jf=null;   // job filter: null = all
+  let ch=null, poll=null, tick=null, rT=0;
+  const close=()=>{ if(isKiosk()) return; ov.remove(); BOARD=null; if(ch) try{ sb.removeChannel(ch); }catch(e){} clearInterval(poll); clearInterval(tick); };
+  ov.__back=()=>{ close(); return true; };
+  const reload=async()=>{ try{ await loadJobs(); }catch(e){ return; } await draw(); };
+  const soon=()=>{ clearTimeout(rT); rT=setTimeout(reload,400); };
+  const offToday=p=>{ const o=PLAN&&PLAN.off&&PLAN.off[p]; return !!(o&&o.includes&&o.includes(today())); };
+  const clock=()=>{ const c=ov.querySelector(".ck"); if(c) c.textContent=new Date().toLocaleTimeString("en-CA",{hour:"numeric",minute:"2-digit"}); };
+
+  function cards(){ const js=JOBS.filter(onBoard).filter(j=>!jf||j.id===jf); const out=[];
+    js.forEach(j=>(j.assemblies||[]).forEach(a=>{ if(a.status==="done") return; out.push({j,a}); })); return out; }
+  const card=({j,a})=>{ const ph=(a.photos||[]), u=ph[0]&&purl[ph[0]], g=a.group&&(j.groups||[]).find(x=>x.id===a.group);
+    const st=a.status==="bend"?`<span class="tg bend">Waiting on bending</span>`:a.status==="prog"?`<span class="tg prog">On it</span>`:a.status==="qc"?`<span class="tg qc">To check${a.finishedBy?" · "+E(a.finishedBy):""}</span>`:"";
+    return `<div class="sbc" style="--jc:${colorOf(j.id)}" data-j="${E(j.id)}" data-t="${E(a.id)}" tabindex="0" role="button" aria-label="${E(a.name)} - ${E(j.name)}">
+      <div class="sj">${E(jnum(j.name)||j.name)}${g?" · "+E(g.name):""}</div><div class="sn">${E(a.name)}</div>${u?`<img src="${E(u)}" alt="">`:""}
+      <div class="sm">${ph.length?`<span>📷 ${ph.length}</span>`:""}${a.meta?`<span>📝</span>`:""}${st}</div></div>`; };
+  async function draw(){
+    const C=cards(); await signPh(C.flatMap(x=>(x.a.photos||[]).slice(0,1)));
+    const avail=C.filter(x=>x.a.status!=="qc"&&!wl(x.a).length), check=C.filter(x=>x.a.status==="qc");
+    const P=people(); const mine=p=>C.filter(x=>x.a.status!=="qc"&&wl(x.a).includes(p));
+    const js=JOBS.filter(onBoard);
+    const d=new Date();
+    ov.innerHTML=`<div class="sbh"><h1>SHOP BOARD</h1><span class="dt">${d.toLocaleDateString("en-CA",{weekday:"long",month:"long",day:"numeric"})}</span><span class="ck"></span>
+      ${js.length>1?`<div class="jf"><button type="button" data-jf="" class="${jf?"":"on"}">All jobs</button>${js.map(j=>`<button type="button" data-jf="${E(j.id)}" class="${jf===j.id?"on":""}" style="box-shadow:inset 4px 0 0 ${colorOf(j.id)}">${E(jnum(j.name)||j.name)}</button>`).join("")}</div>`:""}
+      <span class="sp"></span>${isAdmin()?`<button type="button" class="go" data-add>📷 + Task</button>`:""}${isKiosk()?`<button type="button" data-out title="Sign the board out">⏻</button>`:`<button type="button" data-close>✕ Close</button>`}</div>
+      <div class="sbg">
+        <div class="col av" data-drop="avail"><div class="ch"><span class="n">${avail.length}</span><b>Available</b><span>Drag one onto your name - or tap it</span></div><div class="cb">${avail.length?avail.map(card).join(""):`<div class="emp">Nothing open right now</div>`}</div></div>
+        ${P.map(p=>{ const L=mine(p), off=offToday(p); return `<div class="col${off?" off":""}" data-drop="p:${E(p)}"><div class="ch"><span class="n">${L.length||""}</span><b>${E(p)}</b><span>${off?"Off today":E(roleOf(p).split(" · ")[0]||"")}</span></div><div class="cb">${L.length?L.map(card).join(""):`<div class="emp">Drop a task here</div>`}</div></div>`; }).join("")}
+        <div class="col" data-drop="check"><div class="ch"><span class="n">${check.length||""}</span><b>Check</b><span>Done - Kyle checks it off</span></div><div class="cb">${check.length?check.map(card).join(""):`<div class="emp">Drop finished tasks here</div>`}</div></div>
+      </div>`;
+    clock();
+    ov.querySelectorAll("[data-jf]").forEach(b=>b.onclick=()=>{ jf=b.dataset.jf||null; draw(); });
+    const cl=ov.querySelector("[data-close]"); if(cl) cl.onclick=close;
+    const ad=ov.querySelector("[data-add]"); if(ad) ad.onclick=()=>window.gvcPhotoTask({jobId:jf||undefined,onDone:n=>{ if(n) reload(); }});
+    const out=ov.querySelector("[data-out]"); if(out) out.onclick=async()=>{ if(await confirmIn("Sign the board out?","The board stops showing until someone signs in again.","Sign out","Cancel")){ try{ await sb.auth.signOut(); }catch(e){} location.reload(); } };
+    ov.querySelectorAll(".sbc").forEach(wireCard);
+  }
+  /* drop a card on a column */
+  async function dropOn(jid,tid,target){
+    const j=JOBS.find(x=>x.id===jid), a=j&&(j.assemblies||[]).find(x=>x.id===tid); if(!a) return;
+    let action=null, who=null;
+    if(target==="avail"){ if(!wl(a).length&&a.status!=="qc") return; action="release"; }
+    else if(target==="check"){ if(a.status==="qc") return; who=wl(a)[0]||null;
+      if(!who){ who=await pickWho(a,"Who did it?"); if(!who) return; }
+      action="finish"; }
+    else if(target.startsWith("p:")){ who=target.slice(2); if(wl(a).includes(who)&&a.status!=="qc") return; action="take"; }
+    if(!action) return;
+    applyLocal(a,action,who); await draw();   // show it right away; the database confirms
+    if(!(await editTask(jid,tid,action,who))) await reload();
+  }
+  const pickWho=(a,title)=>new Promise(res=>{ const s=document.createElement("div"); s.className="bcf sbdlg"; s.style.zIndex=10080;
+    s.innerHTML=`<div class="bcfb sbdlg" role="dialog" aria-label="${E(title)}"><div class="dname" style="font-size:22px">${E(title)}</div><div class="djob">${E(a.name)}</div><div class="pp">${people().map(p=>`<button type="button" data-p="${E(p)}">${E(p)}</button>`).join("")}</div><div class="bcfa"><button type="button" data-x>Cancel</button></div></div>`;
+    document.body.appendChild(s); s.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{ s.remove(); res(b.dataset.p); }); s.querySelector("[data-x]").onclick=()=>{ s.remove(); res(null); }; });
+  /* drag with mouse or finger; a tap (no drag) opens the card */
+  function wireCard(el){
+    let sx=0, sy=0, drag=null, hot=null, pid=null;
+    const colAt=(x,y)=>{ const e=document.elementFromPoint(x,y); return e&&e.closest&&e.closest("[data-drop]"); };
+    el.onpointerdown=e=>{ if(e.button>0) return; sx=e.clientX; sy=e.clientY; pid=e.pointerId; drag=null; try{ el.setPointerCapture(pid); }catch(x){} };
+    el.onpointermove=e=>{ if(pid==null) return;
+      if(!drag){ if(Math.hypot(e.clientX-sx,e.clientY-sy)<10) return; const r=el.getBoundingClientRect(); drag=el.cloneNode(true); drag.classList.add("ghost"); drag.style.width=r.width+"px"; drag.dx=sx-r.left; drag.dy=sy-r.top; document.body.appendChild(drag); el.classList.add("lift"); }
+      drag.style.left=(e.clientX-drag.dx)+"px"; drag.style.top=(e.clientY-drag.dy)+"px";
+      const c=colAt(e.clientX,e.clientY); if(c!==hot){ if(hot) hot.classList.remove("hot"); hot=c; if(hot) hot.classList.add("hot"); }
+      // near the edge of the board: scroll it
+      const g=ov.querySelector(".sbg"); if(g){ const gr=g.getBoundingClientRect(); if(e.clientX>gr.right-50) g.scrollLeft+=14; else if(e.clientX<gr.left+50) g.scrollLeft-=14; } };
+    const end=async(e,cancel)=>{ if(pid==null) return; pid=null;
+      if(!drag){ if(!cancel) openCard(el.dataset.j,el.dataset.t); return; }
+      drag.remove(); drag=null; el.classList.remove("lift"); const c=hot; if(hot) hot.classList.remove("hot"); hot=null;
+      if(!cancel&&c) await dropOn(el.dataset.j,el.dataset.t,c.dataset.drop); };
+    el.onpointerup=e=>end(e,false); el.onpointercancel=e=>end(e,true);
+    el.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); openCard(el.dataset.j,el.dataset.t); } };
+  }
+  /* the task: photos, what to do, take it / done / put back */
+  async function openCard(jid,tid){
+    const j=JOBS.find(x=>x.id===jid), a=j&&(j.assemblies||[]).find(x=>x.id===tid); if(!a) return;
+    await signPh(a.photos||[]);
+    const who=wl(a), g=a.group&&(j.groups||[]).find(x=>x.id===a.group);
+    const s=document.createElement("div"); s.className="bcf sbdlg"; s.style.zIndex=10060;
+    const act=async(action,w)=>{ s.remove(); applyLocal(a,action,w); await draw(); if(!(await editTask(jid,tid,action,w))) await reload(); };
+    s.innerHTML=`<div class="bcfb sbdlg" role="dialog" aria-label="${E(a.name)}">
+      <div class="djob" style="border-left:5px solid ${colorOf(j.id)};padding-left:8px">${E(j.name)}${g?" · "+E(g.name):""}</div>
+      <div class="dname">${E(a.name)}</div>
+      ${(a.photos||[]).length?`<div class="dph">${a.photos.map((p,i)=>purl[p]?`<img src="${E(purl[p])}" alt="Photo ${i+1} of ${E(a.name)}" data-ph>`:"").join("")}</div>`:""}
+      ${a.meta?`<div class="ddesc">${E(a.meta)}</div>`:""}
+      <div class="dwho">${a.status==="qc"?`Done by <b>${E(a.finishedBy||who.join(", ")||"?")}</b> - waiting for Kyle to check it`:who.length?`<b>${E(who.join(", "))}</b> ${a.status==="bend"?"- waiting on bending":"is on it"}`:"Nobody on it yet"}${a.by?` · added by ${E(a.by)}`:""}</div>
+      ${a.status!=="qc"?`<div class="lbl">${who.length?"Hand it to":"Take it - tap your name"}</div><div class="pp">${people().map(p=>`<button type="button" data-take="${E(p)}" class="${who.includes(p)?"me":""}">${E(p)}</button>`).join("")}</div>`:""}
+      <div class="bcfa">
+        ${a.status!=="qc"&&who.length?`<button type="button" class="go" data-fin>✓ Done - ready to check</button>`:""}
+        ${a.status==="qc"&&isAdmin()?`<button type="button" class="go" data-ok>✓ Checked - it's finished</button><button type="button" data-redo>Not finished - back to ${E(a.finishedBy||who[0]||"them")}</button>`:""}
+        ${(who.length||a.status==="qc")?`<button type="button" data-rel>Put back - nobody on it</button>`:""}
+        <button type="button" data-x>Close</button></div></div>`;
+    document.body.appendChild(s);
+    s.querySelectorAll("[data-ph]").forEach(im=>im.onclick=e=>{ e.stopPropagation(); im.classList.toggle("full"); });
+    s.querySelectorAll("[data-take]").forEach(b=>b.onclick=()=>{ const p=b.dataset.take; if(who.length===1&&who[0]===p){ s.remove(); return; } act("take",p); });
+    const q=x=>s.querySelector(x);
+    if(q("[data-fin]")) q("[data-fin]").onclick=()=>act("finish",who[0]);
+    if(q("[data-ok]")) q("[data-ok]").onclick=()=>act("checked",null);
+    if(q("[data-redo]")) q("[data-redo]").onclick=()=>act("redo",null);
+    if(q("[data-rel]")) q("[data-rel]").onclick=()=>act("release",null);
+    q("[data-x]").onclick=()=>s.remove();
+  }
+  BOARD={draw,reload};
+  try{ await loadJobs(); }catch(e){ ov.innerHTML=`<div class="sbh"><h1>SHOP BOARD</h1><span class="dt">Couldn't load: ${E(e.message||e)}</span>${isKiosk()?"":`<button type="button" data-close>✕ Close</button>`}</div>`; const c=ov.querySelector("[data-close]"); if(c) c.onclick=close; BOARD=null; return; }
+  await draw();
+  try{ ch=sb.channel("gvc_board_"+uid()).on("postgres_changes",{event:"*",schema:"public",table:"gvc_jobs"},soon).on("postgres_changes",{event:"*",schema:"public",table:"gvc_plan"},soon).subscribe(); }catch(e){}
+  poll=setInterval(reload,60000);   // backup if the live link drops (a TV runs all day)
+  tick=setInterval(clock,15000);
+};
+/* the shop login: the board is the whole app */
+window.gvcBoardMode=function(){
+  document.body.classList.add("boardmode");
+  ["#app","#login","#chatFab"].forEach(s=>{ const e=document.querySelector(s); if(e) e.hidden=true; });
+  window.gvcBoard();
+};
+
+/* ---------- in the job card: 📷 Photo task button + photos on task rows ---------- */
+if(window.GVC&&GVC.on) GVC.on("drawDlg:after",()=>{
+  const D=document.getElementById("dlg"); if(!D) return;
+  const j=typeof job==="function"?job():null; if(!j) return;
+  const aa=D.querySelector("#addAsm");
+  if(aa&&isAdmin()&&!D.querySelector("#addPhTask")){ const b=document.createElement("button"); b.className="btn sm primary"; b.type="button"; b.id="addPhTask"; b.textContent="📷 Photo task";
+    b.onclick=()=>window.gvcPhotoTask({jobId:j.id}); aa.before(b); }
+  const need=[]; (j.assemblies||[]).forEach(a=>(a.photos||[]).forEach(p=>need.push(p)));
+  if(!need.length) return;
+  const put=()=>(j.assemblies||[]).forEach(a=>{ if(!(a.photos||[]).length) return; const row=D.querySelector(`[data-task-id="${CSS.escape(a.id)}"] .tmain`); if(!row||row.querySelector(".tphs")) return;
+    const w=document.createElement("div"); w.className="tphs"; w.innerHTML=a.photos.map((p,i)=>purl[p]?`<img src="${E(purl[p])}" alt="Photo ${i+1} of ${E(a.name)}" data-p="${E(p)}">`:"").join(""); row.appendChild(w);
+    w.querySelectorAll("img").forEach(im=>im.onclick=e=>{ e.stopPropagation(); if(typeof zoomImg==="function") zoomImg(im.src,im.alt); }); });
+  if(need.every(p=>purl[p])) put(); else signPh(need).then(put);
+});
+})();

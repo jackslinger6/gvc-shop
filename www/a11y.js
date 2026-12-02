@@ -19,8 +19,17 @@ const L=[
     close:e=>{ if(e.classList.contains("a3v")&&window.__v3dBack&&window.__v3dBack()) return; click(e.querySelector("#v3x")); } },   // assembly viewer: menu / drawing / measure / phone panel close first
   { k:"cfp",   el:()=>$("#gFlat .cfp"), open:e=>!!e, box:e=>e.querySelector(".cfpa")?e:e, name:"Unconfirmed count", alert:true,
     close:()=>click($("#gFlat .cfp [data-k]")) },
-  { k:"bcf",   el:()=>$(".bcf"), open:e=>!!e, box:e=>e.querySelector(".bcfb")||e, name:"Confirm", alert:true,
-    close:()=>click($(".bcf [data-x]")) },   // Mark bent confirm (jobparts.js) - above the parts list
+  // confirm / talk / cut-wrong sheets: several can be open at once (Talk over a count, Cut wrong over the saw) -
+  // each is its own layer, newest on top (Dec 1: it used to find only the FIRST one, so the sheet on top was frozen
+  // and Back closed the one underneath)
+  { k:"bcf",   multi:true, el:()=>[...document.querySelectorAll(".bcf")], open:e=>!!e, box:e=>e.querySelector(".bcfb")||e, name:"Confirm", alert:true,
+    close:e=>{ if(!click(e.querySelector("[data-x]"))) e.remove(); } },
+  // the saw station (sawplan.js) - full screen with its own pages; Back goes one page back
+  { k:"saw",   multi:true, el:()=>[...document.querySelectorAll(".spv")], open:e=>!!e, box:e=>e, name:"Saw station",
+    close:e=>{ if(e.__back) e.__back(); else e.remove(); } },
+  // the shop task board (board.js) and its task card
+  { k:"board", multi:true, el:()=>[...document.querySelectorAll(".sbv")], open:e=>!!e, box:e=>e, name:"Shop board",
+    close:e=>{ if(e.__back) e.__back(); } },
   { k:"flat",  el:()=>$("#gFlat"), open:e=>!!e, box:e=>e, name:"Drawing", close:()=>click($("#gfX")) },
   { k:"chat",  el:()=>$("#chatP"), open:e=>!!e&&e.classList.contains("on"), box:e=>e, name:"Ask Claude", close:()=>click($("#chatX")) },
   { k:"sheet", multi:true, el:()=>[...document.querySelectorAll(".shov.on")], open:e=>!!e, box:e=>e.querySelector(".shsheet")||e, name:"Menu",
@@ -48,7 +57,7 @@ function label(def,el){
   host.setAttribute("aria-modal","true");
   const h=b.querySelector("h1,h2,h3,[data-dlgtitle],#gFlat .hd b,.ophd b,.tt");
   if(h&&(h.textContent||"").trim()){ if(!h.id) h.id="dlgh"+Math.random().toString(36).slice(2,7); host.setAttribute("aria-labelledby",h.id); host.removeAttribute("aria-label"); }
-  else if(!host.getAttribute("aria-labelledby")||!document.getElementById(host.getAttribute("aria-labelledby"))){ host.removeAttribute("aria-labelledby"); host.setAttribute("aria-label",(def.k==="bcf"&&document.querySelector(".bcf .bcfb")&&document.querySelector(".bcf .bcfb").getAttribute("aria-label"))||def.name); }
+  else if(!host.getAttribute("aria-labelledby")||!document.getElementById(host.getAttribute("aria-labelledby"))){ host.removeAttribute("aria-labelledby"); host.setAttribute("aria-label",(def.k==="bcf"&&b.getAttribute("aria-label"))||def.name); }
   if(!b.hasAttribute("tabindex")) b.setAttribute("tabindex","-1");
   b.dataset.a11ydlg="1";
 }
