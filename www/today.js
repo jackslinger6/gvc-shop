@@ -112,7 +112,7 @@ function render(){
       <div class="tn" id="tdyNowT">${curA?`<button type="button" class="tdlink" data-tdo="${esc(curJ.id)}|${esc(curA.id)}">${esc(curA.name)}</button>`:esc(o.task_name||(curJ?"Whole job":"On the clock"))}</div>
       <div class="jn">${curJ&&num(curJ)?`<span class="jb" style="background:${col(curJ.id)}">${esc(num(curJ))}</span>`:""}<span>${esc(curJ?rest(curJ):o.job_name||"")}</span></div>
       <div class="clk" id="tdyClk" aria-live="off">${P().hm(P().paidMs(o.start_at))}</div><div class="since">Timer running since ${clk12(o.start_at)} · <button class="tdfix" type="button" data-tdfix>Fix start time</button></div>
-      ${curA&&curA.meta?`<div class="ins"><span class="lab" style="display:block;margin-bottom:4px">Instructions</span>${esc(curA.meta)}</div>`:""}
+      ${curA&&curA.meta?(window.gvcSteps?gvcSteps.html(curJ.id,curA):`<div class="ins"><span class="lab" style="display:block;margin-bottom:4px">Instructions</span>${esc(curA.meta)}</div>`):""}
       ${why.length?`<div class="blk" role="note"><b>Blocked:</b> ${esc(why.join(" · "))}</div>`:""}
       <div class="links">${curJ?drawBtn(curJ,"Drawings for this job"):""}${curJ?`<button class="btn" type="button" data-tdo="${esc(curJ.id)}|${esc(curA?curA.id:"")}">${curA?"Task details":"Open job"}</button>`:""}</div>
       <div class="acts" role="group" aria-label="Timer and task">
@@ -124,7 +124,7 @@ function render(){
   } else {
     now=`<section class="now" aria-labelledby="tdyNowT"><div class="lab">Not on the clock</div>
       ${next?`<div class="tn" id="tdyNowT"><button type="button" class="tdlink" data-tdo="${esc(next.jid)}|${esc(next.aid)}">${esc(next.a.name)}</button></div><div class="jn">${num(next.j)?`<span class="jb" style="background:${col(next.jid)}">${esc(num(next.j))}</span>`:""}<span>${esc(rest(next.j))}</span></div>
-        ${next.a.meta?`<div class="ins"><span class="lab" style="display:block;margin-bottom:4px">Instructions</span>${esc(next.a.meta)}</div>`:""}
+        ${next.a.meta?(window.gvcSteps?gvcSteps.html(next.jid,next.a):`<div class="ins"><span class="lab" style="display:block;margin-bottom:4px">Instructions</span>${esc(next.a.meta)}</div>`):""}
         <div class="links">${drawBtn(next.j,"Drawings for this job")}</div>
         <button class="start" type="button" data-tds="${esc(next.jid)}|${esc(next.aid)}">▶ Start work<small>Starts the timer on this task</small></button>
         <div class="foot" style="margin-top:8px"><button class="btn" type="button" data-tdpick>Pick a different job</button></div>`
@@ -184,7 +184,7 @@ function taskDetail(jid,aid){
     <div class="lab">Task</div><h2 class="tdh2">${esc(a.name)}</h2>
     <div class="jn">${num(j)?`<span class="jb" style="background:${col(j.id)}">${esc(num(j))}</span>`:""}<span>${esc(rest(j))}</span><span class="ostat" style="--c:${st.c}">${esc(st.t)}</span></div>
     <div class="tdw">${who.length?`On it: ${esc(who.join(", "))}`:"Nobody assigned yet"}</div>
-    <div class="ins"><span class="lab" style="display:block;margin-bottom:4px">Instructions</span>${a.meta?esc(a.meta):`<span style="color:var(--muted)">No instructions written for this task.</span>`}</div>
+    ${a.meta&&window.gvcSteps?gvcSteps.html(jid,a):`<div class="ins"><span class="lab" style="display:block;margin-bottom:4px">Instructions</span>${a.meta?esc(a.meta):`<span style="color:var(--muted)">No instructions written for this task.</span>`}</div>`}
     ${why.length?`<div class="blk" role="note"><b>Blocked:</b> ${esc(why.join(" · "))}</div>`:""}
     ${on?`<div class="clkl">Timer running · ${P().hm(P().paidMs(o.start_at))}</div>`:""}
     <div class="tdact">
