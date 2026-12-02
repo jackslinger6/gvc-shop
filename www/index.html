@@ -1655,11 +1655,18 @@ function showLogin(msg,bad){ $("#login").hidden=false; $("#app").hidden=true; $(
 async function startApp(){
   // the shop login (role 'board', supabase/shop-board.sql): the task board is the whole app - no menus, chat or drawings (Kyle, Dec 1)
   try{ const r0=await sb.rpc("gvc_me"); if(r0.data&&r0.data.role==="board"&&window.gvcBoardMode){ window.ME=r0.data; db=sb; window.gvcBoardMode(); return; } }catch(e){}
-  const { data:key, error } = await sb.rpc("gvc_widget_key");
-  if(error){ await sb.auth.signOut(); showLogin("This account isn't on the shop list yet. Ask Kyle to add your email.", true); return; }
+  // Dec 2: only sign out when the server really says "not on the list" - a wifi blip / phone waking up used to
+  // fail this call and sign the person out (Colton kept getting kicked). Anything else: retry, never sign out.
+  let key=null, error=null;
+  for(let t=0;t<4;t++){ ({ data:key, error } = await sb.rpc("gvc_widget_key")); if(!error||/not allowed/i.test(error.message||"")) break;
+    showLogin("Can't reach the server - trying again… (you're still signed in)"); await new Promise(r=>setTimeout(r,1500*(t+1))); }
+  if(error&&/not allowed/i.test(error.message||"")){ await sb.auth.signOut(); showLogin("This account isn't on the shop list yet. Ask Kyle to add your email.", true); return; }
   try{ Widget && await Widget.setKey({ key }); }catch(e){}
   // who's signed in: Kyle (admin) or crew (Colton) - crew gets the shop-floor side only (Nov 5)
-  try{ const r=await sb.rpc("gvc_me"); window.ME=r.data||{name:"Kyle",role:"admin"}; }catch(e){ window.ME={name:"Kyle",role:"admin"}; }
+  // who's signed in - retried; a failed lookup must never turn a crew login into Kyle's (admin) screens
+  { let me=null; for(let t=0;t<4&&!me;t++){ try{ const r=await sb.rpc("gvc_me"); if(!r.error&&r.data) me=r.data; }catch(e){} if(!me) await new Promise(r=>setTimeout(r,1500*(t+1))); }
+    if(!me){ showLogin("Can't reach the server right now. Check the wifi, then close and reopen the app (you're still signed in).", true); return; }
+    window.ME=me; }
   if(window.ME.role==="viewer") window.gvcViewOnlyOn();   // observer login (Saad): look, don't touch - the server refuses writes too (supabase/viewer-role.sql)
   document.body.classList.toggle("crew",window.ME.role==="crew"||window.ME.role==="parts");   // crew + parts (Robin) share the shop-side layout
   document.body.classList.toggle("parts",window.ME.role==="parts");
@@ -2409,7 +2416,7 @@ document.addEventListener("visibilitychange",()=>{ if(!document.hidden && db){ l
 render();
 (async()=>{
   let done=false;
-  setTimeout(()=>{ if(!done) showLogin("Still connecting… if this stays, check your signal and sign in again."); }, 7000);
+  setTimeout(()=>{ if(!done) showLogin("Still connecting… check the wifi. You don't need to sign in again."); }, 7000);
   try{
     const { data } = await sb.auth.getSession();
     done=true;
