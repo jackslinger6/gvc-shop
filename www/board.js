@@ -30,7 +30,7 @@ if(!document.getElementById("bcfBase")){ const b=document.createElement("style")
 body.light .bcfb{background:#fff;color:#14161a;border-color:#d6d9de} body.light .bcfn button,body.light .bcfa button,body.light .bcfw select,body.light .bcfw input{background:#f2f3f5;color:#14161a;border-color:#cfd3d8} .bcfb.wide{width:min(760px,100%)} .stk{border:1px solid #2a2e35;border-radius:12px;padding:10px;margin-top:10px} .stk .r{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px} .stk input.off{flex:1;min-width:160px;min-height:40px;border-radius:10px;border:1px solid #3a3e45;background:#0f1114;color:#e9ebee;padding:0 8px;font:15px inherit} .stk .res{margin-top:6px;font-weight:700} .stk .res.ok{color:#3ad06b} .stk .res.bad{color:#ffb14a} .bcfj{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px} .bcfj button{min-height:36px;border-radius:18px;border:1px solid #3a3e45;background:transparent;color:inherit;padding:0 12px} .bcfj button.on{background:#ff8a2a;border-color:#ff8a2a;color:#1b0f05} body.light .stk input.off{background:#f2f3f5;color:#14161a} body.light .bcfa .go{background:#b84d00;border-color:#b84d00;color:#fff} .stk .stktalk{min-height:44px;border-radius:12px;border:1px solid #3a3e45;background:rgba(255,255,255,.06);color:inherit;padding:0 12px;font:600 14px inherit;cursor:pointer} .stk .stkgo{min-height:48px;border-radius:12px;border:1px solid #ff8a2a;background:#ff8a2a;color:#1b0f05;padding:0 16px;font:700 15px inherit;cursor:pointer} .stk input.kp{min-height:36px;border-radius:8px;border:1px solid #3a3e45;background:#0f1114;color:#e9ebee;padding:0 6px;font:14px inherit} body.light .stk input.kp{background:#f2f3f5;color:#14161a} body.light .stk .stkgo{background:#b84d00;border-color:#b84d00;color:#fff}`; document.head.appendChild(b); }
 const css=document.createElement("style");
 css.textContent=`
-.sbv{position:fixed;inset:0;z-index:10005;background:#0b0d10;color:#eef0f3;display:flex;flex-direction:column;font-family:Arial,sans-serif}
+.sbv{position:fixed;inset:0;z-index:10005;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:#0b0d10;color:#eef0f3;display:flex;flex-direction:column;font-family:Arial,sans-serif}
 .sbv .sbh{display:flex;align-items:center;gap:14px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid #262a31;flex:none;flex-wrap:wrap}
 .sbv .sbh h1{margin:0;font-size:22px;letter-spacing:.06em}.sbv .sbh .dt{font-size:20px;color:#c9ced6;font-weight:700}.sbv .sbh .ck{font-size:20px;color:#9aa0a8;font-variant-numeric:tabular-nums}
 .sbv .sbh .sp{flex:1}
@@ -325,18 +325,22 @@ window.gvcBoard=async function(opts={}){
   function wireCard(el){
     let sx=0, sy=0, drag=null, hot=null, pid=null;
     const colAt=(x,y)=>{ const e=document.elementFromPoint(x,y); return e&&e.closest&&e.closest("[data-drop]"); };
-    el.onpointerdown=e=>{ if(e.button>0) return; sx=e.clientX; sy=e.clientY; pid=e.pointerId; drag=null; try{ el.setPointerCapture(pid); }catch(x){} };
+    el.onpointerdown=e=>{ if(e.button>0) return; e.preventDefault(); try{ getSelection().removeAllRanges(); }catch(x){} sx=e.clientX; sy=e.clientY; pid=e.pointerId; drag=null; try{ el.setPointerCapture(pid); }catch(x){} };
+    el.ondragstart=e=>e.preventDefault();
     el.onpointermove=e=>{ if(pid==null) return;
       if(!drag){ if(Math.hypot(e.clientX-sx,e.clientY-sy)<10) return; const r=el.getBoundingClientRect(); drag=el.cloneNode(true); drag.classList.add("ghost"); drag.style.width=r.width+"px"; drag.dx=sx-r.left; drag.dy=sy-r.top; document.body.appendChild(drag); el.classList.add("lift"); }
       drag.style.left=(e.clientX-drag.dx)+"px"; drag.style.top=(e.clientY-drag.dy)+"px";
       const c=colAt(e.clientX,e.clientY); if(c!==hot){ if(hot) hot.classList.remove("hot"); hot=c; if(hot) hot.classList.add("hot"); }
       // near the edge of the board: scroll it
       const g=ov.querySelector(".sbg"); if(g){ const gr=g.getBoundingClientRect(); if(e.clientX>gr.right-50) g.scrollLeft+=14; else if(e.clientX<gr.left+50) g.scrollLeft-=14; } };
-    const end=async(e,cancel)=>{ if(pid==null) return; pid=null;
+    const end=async(e,cancel)=>{ if(pid==null) return; pid=null; try{ getSelection().removeAllRanges(); }catch(x){}
       if(!drag){ if(!cancel) openCard(el.dataset.j,el.dataset.t); return; }
-      drag.remove(); drag=null; el.classList.remove("lift"); const c=hot; if(hot) hot.classList.remove("hot"); hot=null;
+      try{ drag.remove(); }catch(x){} drag=null; el.classList.remove("lift"); document.querySelectorAll(".sbc.ghost").forEach(g=>g.remove()); const c=hot; if(hot) hot.classList.remove("hot"); hot=null;
       if(!cancel&&c) await dropOn(el.dataset.j,el.dataset.t,c.dataset.drop); };
     el.onpointerup=e=>end(e,false); el.onpointercancel=e=>end(e,true);
+    // something else grabbed the mouse (a browser extension, an alert, the window lost focus): drop the card where it was
+    el.onlostpointercapture=e=>{ if(pid!=null&&drag) end(e,true); };
+    window.addEventListener("blur",()=>{ if(pid!=null) end(null,true); });
     el.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); openCard(el.dataset.j,el.dataset.t); } };
   }
   /* the task: photos, what to do, take it / done / put back */
