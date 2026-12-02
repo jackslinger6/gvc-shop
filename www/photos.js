@@ -45,7 +45,7 @@ window.GVCDraft=Draft;
 /* ---------- photos ---------- */
 const css=document.createElement("style");
 css.textContent=`
-.gph-sheet{position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
+.gph-sheet{position:fixed;inset:0;z-index:10200;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
 .gph-sheet .in{width:100%;max-width:440px;background:var(--panel,#16181b);border:1px solid var(--line,#2c333b);border-radius:16px 16px 0 0;padding:14px;padding-bottom:max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
 @media (min-width:700px){ .gph-sheet{align-items:center} .gph-sheet .in{border-radius:14px} }
 .gph-sheet b{font-size:15px;margin:2px 4px 4px}

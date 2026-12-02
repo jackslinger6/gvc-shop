@@ -93,7 +93,7 @@ function ask(title,text,yes,no){
 /* ---------- talk: record, transcribe (same Whisper route as the chat mic), give back the text ---------- */
 window.gvcDictate=function(title){
   return new Promise(resolve=>{
-    const ov=document.createElement("div"); ov.className="bcf"; ov.style.zIndex=10060;
+    const ov=document.createElement("div"); ov.className="bcf"; ov.style.zIndex=10200;
     ov.innerHTML=`<div class="bcfb" role="alertdialog" aria-label="Talk"><div class="t">🎤 ${E(title||"Talk")}</div><div class="s" data-st>Starting the mic…</div>
       <div class="bcfa"><button type="button" class="go" data-stop disabled>Done talking</button><button type="button" data-x>Cancel</button></div></div>`;
     document.body.appendChild(ov);
