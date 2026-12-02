@@ -724,16 +724,25 @@ async function taskNote(b: any) {
 Job: ${String(b.job || "")}.`;
   const tool = { name: "task", description: "The task for the board", input_schema: { type: "object", properties: {
     name: { type: "string" }, bullets: { type: "array", items: { type: "string" } }, assembly: { type: "string" }, who: { type: "string" } }, required: ["name", "bullets"] } };
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
+  const userMsg = (before ? "Already in the task:\n" + before + "\n\n" : "") + "What Kyle just said:\n" + said;
+  const call = (withTool: boolean) => fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": Deno.env.get("ANTHROPIC_API_KEY") || "", "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: MODEL, max_tokens: 1500, system: sys, tools: [tool], tool_choice: { type: "tool", name: "task" },
-      messages: [{ role: "user", content: (before ? "Already in the task:\n" + before + "\n\n" : "") + "What Kyle just said:\n" + said }] }),
+    body: JSON.stringify(withTool
+      // tool_choice "auto" like the rest of this function (a forced tool_choice came back 400, Dec 2)
+      ? { model: MODEL, max_tokens: 1500, system: sys + "\nAnswer by calling the task tool.", tools: [tool], tool_choice: { type: "auto" }, messages: [{ role: "user", content: userMsg }] }
+      : { model: MODEL, max_tokens: 1500, system: sys + '\nAnswer with ONLY a JSON object: {"name":"","bullets":[""],"assembly":"","who":""}', messages: [{ role: "user", content: userMsg }] }),
   });
-  if (!r.ok) return { error: "Claude " + r.status };
-  const out = await r.json();
-  const t = (out.content || []).find((c: any) => c.type === "tool_use");
-  if (!t) return { error: "no answer" };
-  const i = t.input || {};
+  let i: any = null, why = "";
+  for (const withTool of [true, false]) {
+    const r = await call(withTool);
+    if (!r.ok) { why = "Claude " + r.status + ": " + (await r.text()).slice(0, 200); console.error("task_note", why); continue; }
+    const out = await r.json();
+    const t = (out.content || []).find((c: any) => c.type === "tool_use");
+    if (t) { i = t.input; break; }
+    const txt = (out.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
+    const m = txt.match(/\{[\s\S]*\}/); if (m) { try { i = JSON.parse(m[0]); break; } catch (_) { why = "unreadable answer"; } } else why = "no answer";
+  }
+  if (!i) return { error: why || "no answer" };
   return { name: String(i.name || "").trim(), bullets: (i.bullets || []).map((x: any) => String(x).trim()).filter(Boolean), assembly: String(i.assembly || "").trim(), who: String(i.who || "").trim() };
 }
