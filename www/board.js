@@ -37,15 +37,15 @@ css.textContent=`
 .sbv .sbh button{min-height:46px;border-radius:12px;border:1px solid #3a3e45;background:rgba(255,255,255,.06);color:inherit;font:700 15px Arial,sans-serif;padding:0 14px;cursor:pointer}
 .sbv .sbh button.go{background:#ff8a2a;border-color:#ff8a2a;color:#1b0f05}
 .sbv .jf{display:flex;gap:6px;flex-wrap:wrap}.sbv .jf button{min-height:40px;border-radius:999px;font-size:14px;padding:0 14px}.sbv .jf button.on{background:#eef0f3;color:#0b0d10;border-color:#eef0f3}
-.sbv .sbg{flex:1;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);gap:10px;padding:10px;overflow-x:auto;overflow-y:hidden;min-height:0}
+.sbv .sbg{flex:1;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(165px,1fr);gap:10px;padding:10px;overflow-x:auto;overflow-y:hidden;min-height:0}
 .sbv .col{display:flex;flex-direction:column;min-height:0;background:#13161a;border:1px solid #262a31;border-radius:14px;transition:background .12s,border-color .12s}
-.sbv .col.av{grid-column:span 2;min-width:420px}
+.sbv .col.av{grid-column:span 2;min-width:340px}
 .sbv .col.hot{background:#1d2a1f;border-color:#3ad06b}
 .sbv .col.off{opacity:.55}
 .sbv .ch{padding:10px 12px;border-bottom:1px solid #262a31;flex:none}.sbv .ch b{font-size:19px;display:block}.sbv .ch span{font-size:13px;color:#9aa0a8}
 .sbv .ch .n{float:right;font-size:18px;font-weight:700;color:#c9ced6}
 .sbv .cb{flex:1;overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:8px;min-height:60px}
-.sbv .col.av .cb{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));align-content:start}
+.sbv .col.av .cb{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));align-content:start}
 .sbv .emp{color:#6c727b;font-size:14px;text-align:center;padding:16px 6px}
 .sbc{position:relative;background:#1b1f25;border:1px solid #30353d;border-left:6px solid var(--jc,#666);border-radius:12px;padding:9px 10px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 .sbc:hover{border-color:#5a616b}.sbc .sj{font-size:12.5px;color:#9aa0a8;font-weight:700;letter-spacing:.02em}.sbc .sn{font-size:17px;font-weight:700;margin-top:2px;line-height:1.2}
@@ -111,6 +111,7 @@ async function loadJobs(){
   return JOBS;
 }
 const colorOf=jid=>{ const C=window.JOB_COLORS||["#2f8ff0","#ff8a2a","#3ad06b","#e04fa0","#9b4dff","#22c3e6","#e5483b","#c9a46a"];
+  if(/^sample-/.test(jid)) return jid==="sample-1087"?"#2f8ff0":"#ff8a2a";
   if(window.jobColor&&typeof jobs!=="undefined"&&jobs.length) try{ return window.jobColor(jid); }catch(e){}
   const ids=JOBS.filter(live).map(j=>j.id).sort(); const i=ids.indexOf(jid); return C[Math.max(0,i)%C.length]; };
 
@@ -221,24 +222,61 @@ function confirmIn(title,text,yes,no){ return new Promise(res=>{ const s=documen
   s.innerHTML=`<div class="bcfb" role="alertdialog" aria-label="${E(title)}"><div class="t">${E(title)}</div><div class="s">${E(text)}</div><div class="bcfa"><button type="button" class="go" data-ok>${E(yes)}</button><button type="button" data-x>${E(no)}</button></div></div>`;
   document.body.appendChild(s); s.querySelector("[data-ok]").onclick=()=>{ s.remove(); res(true); }; s.querySelector("[data-x]").onclick=()=>{ s.remove(); res(false); }; }); }
 
+
+/* ---------- sample board for the preview (Kyle, Dec 1): made-up tasks with real revision photos, nothing saved ---------- */
+function sampleJobs(){
+  const R="rev/";
+  const ph={lidTank:R+"06c0fe6e-a17e-47a1-b9c8-dbfec800e6dd/1796057711425-xp0h.jpg",trough:R+"4305347d-58e7-45d6-91eb-6d378acb85f5/1795706718635-ajmm.jpg",
+    cubby:R+"e3319826-58f5-420f-bd18-ce05e2f5e9e4/1795706594336-q2sg.jpg",endcap:R+"aa7c787e-1669-4fd7-8ddb-196da7f26f25/1795706515803-r1z6.jpg",
+    support:R+"a6593d0c-112f-4a7b-afbf-cefc6410e77c/1795706422096-d42m.jpg",lids:R+"3f9e50e1-251a-472f-b33f-527a27dbe2cb/1795706314571-1lsk.jpg",
+    chamfer1:R+"8aadb37e-ec92-4392-83ca-6483d00a4a7b/1795530295836-pot0.jpg",chamfer2:R+"aa259b39-1ae6-4906-819d-de9f1aa714ee/1795530294858-xj4z.jpg",
+    basket1:R+"0a8f4a53-ba49-40bd-9066-06364ba61968/1795452821891-n632.jpg",basket2:R+"0a8f4a53-ba49-40bd-9066-06364ba61968/1795452822920-xwt9.jpg",
+    mudflap:R+"b65704ea-d1d4-42d2-a39f-c0cb2fccb739/1794862345481-xugh.jpg",rack:R+"2af434b7-96df-4bc7-abd2-85ca543bd893/1794419934901-4r40.jpg"};
+  let k=0; const T=(name,o)=>Object.assign({id:"s"+(++k),name,meta:"",status:"ready",who:"",final:false,photos:[],board:true,by:"Kyle"},o||{});
+  return [
+    {id:"sample-1087",name:"1087WT - Avalanche Winch Tractor",stage:"fab",groups:[{id:"ht",name:"Hydraulic tank"},{id:"hr",name:"Headache rack"},{id:"ch",name:"Chain hanger"},{id:"dk",name:"Deck lids"}],assemblies:[
+      T("Grind tank for door clearance",{group:"ht",photos:[ph.lidTank],meta:"Door hits the tank corner when it opens. Grind the tank weld and corner back until the door swings clear - about 1/8\" gap all the way."}),
+      T("Elongate holes for chain hanger clearance over fuel tank",{group:"ch",photos:[ph.basket1,ph.basket2],meta:"Slot the 4 mounting holes 1/2\" toward the cab so the chain hanger clears the fuel tank strap. Deburr after."}),
+      T("Blend headache rack",{group:"hr",photos:[ph.rack],meta:"Blend all outside welds on the headache rack smooth for paint. Top corners first."}),
+      T("Finish welding on hydraulic tank",{group:"ht",who:"Colton",status:"prog",meta:"Weld out the baffles and the top plate. Leak test before blending."}),
+      T("Move deck lid hinge holes away from tank",{group:"dk",who:"Colton",photos:[ph.lids],meta:"So the lid stays open on its own - see revision 13."}),
+      T("Weld 1/4\" end caps on deck lid frame",{group:"dk",who:"Mike",status:"prog",photos:[ph.endcap],meta:"New 1/4 ms end caps for fender support."}),
+      T("Cut center out of deck lid support",{group:"dk",who:"Aaron",photos:[ph.support],meta:"More room to put stuff in under the lid."}),
+      T("Blend all hydraulic tank welds",{group:"ht",who:"Cooper"}),
+      T("Add clearance on deck cubby bottom plate",{group:"dk",status:"qc",who:"Cooper",finishedBy:"Cooper",photos:[ph.cubby],meta:"Trim the front so it slides in and out easier."})]},
+    {id:"sample-1088",name:"1088WT - Avalanche Winch Tractor",stage:"fab",groups:[{id:"dk2",name:"Deck"},{id:"bb",name:"Belly boxes"},{id:"ra",name:"Rear apron"}],assemblies:[
+      T("Blend ramps over live roll",{group:"dk2",who:"Mike",meta:"Blend the ramp welds over the live roll flush - nothing to catch a tire."}),
+      T("Install supports for tread plate",{group:"dk2",meta:"3 x 2 x 1/4 supports at 16\" centers under the tread plate. Stitch weld 2\" on 8\"."}),
+      T("Install door jamb over passenger box",{group:"bb",meta:"Fit and tack the door jamb over the passenger belly box, check the door closes, then weld out."}),
+      T("Chamfer corners for weld clearance",{group:"bb",photos:[ph.chamfer1,ph.chamfer2],meta:"Grind a 3/8 chamfer in each inside corner so the weld can get in."}),
+      T("Shorten lip on 5th wheel trough plate DS",{group:"dk2",photos:[ph.trough],meta:"Cut the back lip down so the plate can be installed."}),
+      T("Lengthen rear mudflap hanger 1/2\"",{group:"ra",photos:[ph.mudflap]}),
+      T("Wire tail lights and plate light",{group:"ra",who:"Aaron",status:"prog"}),
+      T("Bend skirt panels",{group:"ra",status:"bend"}),
+      T("Final fit check - deck lids",{group:"dk2",who:"Kyle"}),
+      T("Sweep out bay 2 and put drops on the rack",{who:"Rex"}),
+      T("Grind welds flush on rear apron",{group:"ra",status:"qc",who:"Colton",finishedBy:"Colton",meta:"Outside welds only."})]}];
+}
+
 /* ---------- 2. the board ---------- */
 let BOARD=null;
 window.gvcBoard=async function(opts={}){
   if(BOARD){ BOARD.close(); }
   // preview (More → See the app as the shop screen): exactly what the shop login sees, nothing is saved
   const PV=!!opts.preview, kiosk=()=>isKiosk()||PV;
+  const SAMPLE=PV?sampleJobs():null, src=()=>SAMPLE||JOBS;   // the preview shows the sample board; moves there stay on this screen
   const ov=document.createElement("div"); ov.className="sbv"; ov.setAttribute("role","dialog"); ov.setAttribute("aria-label","Shop board");
   ov.innerHTML=`<div class="sbh"><h1>SHOP BOARD</h1><span class="dt">Loading…</span></div>`; document.body.appendChild(ov);
   let jf=null;   // job filter: null = all
   let ch=null, poll=null, tick=null, rT=0;
   const close=()=>{ if(isKiosk()) return; ov.remove(); BOARD=null; if(ch) try{ sb.removeChannel(ch); }catch(e){} clearInterval(poll); clearInterval(tick); };
   ov.__back=()=>{ close(); return true; };
-  const reload=async()=>{ try{ await loadJobs(); }catch(e){ return; } await draw(); };
+  const reload=async()=>{ if(PV){ await draw(); return; } try{ await loadJobs(); }catch(e){ return; } await draw(); };
   const soon=()=>{ clearTimeout(rT); rT=setTimeout(reload,400); };
   const offToday=p=>{ const o=PLAN&&PLAN.off&&PLAN.off[p]; return !!(o&&o.includes&&o.includes(today())); };
   const clock=()=>{ const c=ov.querySelector(".ck"); if(c) c.textContent=new Date().toLocaleTimeString("en-CA",{hour:"numeric",minute:"2-digit"}); };
 
-  function cards(){ const js=JOBS.filter(onBoard).filter(j=>!jf||j.id===jf); const out=[];
+  function cards(){ const js=src().filter(onBoard).filter(j=>!jf||j.id===jf); const out=[];
     js.forEach(j=>(j.assemblies||[]).forEach(a=>{ if(a.status==="done") return; out.push({j,a}); })); return out; }
   const card=({j,a})=>{ const ph=(a.photos||[]), u=ph[0]&&purl[ph[0]], g=a.group&&(j.groups||[]).find(x=>x.id===a.group);
     const st=a.status==="bend"?`<span class="tg bend">Waiting on bending</span>`:a.status==="prog"?`<span class="tg prog">On it</span>`:a.status==="qc"?`<span class="tg qc">To check${a.finishedBy?" · "+E(a.finishedBy):""}</span>`:"";
@@ -249,11 +287,11 @@ window.gvcBoard=async function(opts={}){
     const C=cards(); await signPh(C.flatMap(x=>(x.a.photos||[]).slice(0,1)));
     const avail=C.filter(x=>x.a.status!=="qc"&&!wl(x.a).length), check=C.filter(x=>x.a.status==="qc");
     const P=people(); const mine=p=>C.filter(x=>x.a.status!=="qc"&&wl(x.a).includes(p));
-    const js=JOBS.filter(onBoard);
+    const js=src().filter(onBoard);
     const d=new Date();
     ov.innerHTML=`<div class="sbh"><h1>SHOP BOARD</h1><span class="dt">${d.toLocaleDateString("en-CA",{weekday:"long",month:"long",day:"numeric"})}</span><span class="ck"></span>
       ${js.length>1?`<div class="jf"><button type="button" data-jf="" class="${jf?"":"on"}">All jobs</button>${js.map(j=>`<button type="button" data-jf="${E(j.id)}" class="${jf===j.id?"on":""}" style="box-shadow:inset 4px 0 0 ${colorOf(j.id)}">${E(jnum(j.name)||j.name)}</button>`).join("")}</div>`:""}
-      <span class="sp"></span>${PV?`<span style="color:#ffb14a;font-weight:700">Preview of the shop screen - nothing is saved</span>`:""}${isAdmin()&&!kiosk()?`<button type="button" class="go" data-add>📷 + Task</button>`:""}${isKiosk()?`<button type="button" data-out title="Sign the board out">⏻</button>`:PV?`<button type="button" class="go" data-close>Exit preview</button>`:`<button type="button" data-close>✕ Close</button>`}</div>
+      <span class="sp"></span>${PV?`<span style="color:#ffb14a;font-weight:700">Preview with sample tasks - nothing is saved</span>`:""}${isAdmin()&&!kiosk()?`<button type="button" class="go" data-add>📷 + Task</button>`:""}${isKiosk()?`<button type="button" data-out title="Sign the board out">⏻</button>`:PV?`<button type="button" class="go" data-close>Exit preview</button>`:`<button type="button" data-close>✕ Close</button>`}</div>
       <div class="sbg">
         <div class="col av" data-drop="avail"><div class="ch"><span class="n">${avail.length}</span><b>Available</b><span>Drag one onto your name - or tap it</span></div><div class="cb">${avail.length?avail.map(card).join(""):`<div class="emp">Nothing open right now</div>`}</div></div>
         ${P.map(p=>{ const L=mine(p), off=offToday(p); return `<div class="col${off?" off":""}" data-drop="p:${E(p)}"><div class="ch"><span class="n">${L.length||""}</span><b>${E(p)}</b><span>${off?"Off today":E(roleOf(p).split(" · ")[0]||"")}</span></div><div class="cb">${L.length?L.map(card).join(""):`<div class="emp">Drop a task here</div>`}</div></div>`; }).join("")}
@@ -268,7 +306,7 @@ window.gvcBoard=async function(opts={}){
   }
   /* drop a card on a column */
   async function dropOn(jid,tid,target){
-    const j=JOBS.find(x=>x.id===jid), a=j&&(j.assemblies||[]).find(x=>x.id===tid); if(!a) return;
+    const j=src().find(x=>x.id===jid), a=j&&(j.assemblies||[]).find(x=>x.id===tid); if(!a) return;
     let action=null, who=null;
     if(target==="avail"){ if(!wl(a).length&&a.status!=="qc") return; action="release"; }
     else if(target==="check"){ if(a.status==="qc") return; who=wl(a)[0]||null;
@@ -276,7 +314,7 @@ window.gvcBoard=async function(opts={}){
       action="finish"; }
     else if(target.startsWith("p:")){ who=target.slice(2); if(wl(a).includes(who)&&a.status!=="qc") return; action="take"; }
     if(!action) return;
-    if(PV){ toast("Preview - nothing is saved. On the shop screen this "+(action==="take"?`gives it to ${who} and punches them in`:action==="finish"?"sends it to Check":"puts it back")+"."); return; }
+    if(PV){ applyLocal(a,action,who); await draw(); toast("Preview - sample tasks, nothing is saved. On the shop screen this "+(action==="take"?`gives it to ${who} and punches them in`:action==="finish"?"sends it to Check and punches them out":"puts it back")+"."); return; }
     applyLocal(a,action,who); await draw();   // show it right away; the database confirms
     if(!(await editTask(jid,tid,action,who))) await reload();
   }
@@ -303,11 +341,11 @@ window.gvcBoard=async function(opts={}){
   }
   /* the task: photos, what to do, take it / done / put back */
   async function openCard(jid,tid){
-    const j=JOBS.find(x=>x.id===jid), a=j&&(j.assemblies||[]).find(x=>x.id===tid); if(!a) return;
+    const j=src().find(x=>x.id===jid), a=j&&(j.assemblies||[]).find(x=>x.id===tid); if(!a) return;
     await signPh(a.photos||[]);
     const who=wl(a), g=a.group&&(j.groups||[]).find(x=>x.id===a.group);
     const s=document.createElement("div"); s.className="bcf sbdlg"; s.style.zIndex=10060;
-    const act=async(action,w)=>{ s.remove(); if(PV){ toast("Preview - nothing is saved."); return; } applyLocal(a,action,w); await draw(); if(!(await editTask(jid,tid,action,w))) await reload(); };
+    const act=async(action,w)=>{ s.remove(); if(PV){ applyLocal(a,action,w); await draw(); toast("Preview - sample tasks, nothing is saved."); return; } applyLocal(a,action,w); await draw(); if(!(await editTask(jid,tid,action,w))) await reload(); };
     s.innerHTML=`<div class="bcfb sbdlg" role="dialog" aria-label="${E(a.name)}">
       <div class="djob" style="border-left:5px solid ${colorOf(j.id)};padding-left:8px">${E(j.name)}${g?" · "+E(g.name):""}</div>
       <div class="dname">${E(a.name)}</div>
