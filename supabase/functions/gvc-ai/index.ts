@@ -677,6 +677,7 @@ Deno.serve(async (req) => {
       if (!r.ok) return json({ error: "Whisper " + r.status }, 500);
       return json({ text: (await r.json()).text || "" });
     }
+    if (body.action === "task_note") return json(await taskNote(body));
     if (body.action === "chat") { const { data: me } = await sb.rpc("gvc_me"); return json(await chat(sb, body.messages || [], body.context || {}, me || undefined)); }
     if (body.action === "ms_status") {
       const { data } = await msAdmin().from("gvc_ms").select("email,updated_at").eq("id", "main").maybeSingle();
@@ -709,3 +710,30 @@ Deno.serve(async (req) => {
     return json({ error: String((e as Error).message || e) }, 500);
   }
 });
+
+/* Photo task form 🎤 (Kyle, Dec 2): he talks, Claude turns it into a short board name + bullet points and picks the assembly. */
+async function taskNote(b: any) {
+  const said = String(b.text || "").slice(0, 8000), before = String(b.current || "").slice(0, 4000);
+  const groups: string[] = (b.groups || []).map((g: any) => String(g)).slice(0, 60);
+  const sys = `Kyle (shop lead, Gordeyville Customs, a truck body / fabrication shop) is walking a truck and talking into his phone to make a punch-list task for the shop board. Turn what he said into a task the crew can work from.
+- name: short board name, 2-6 words, starts with the action (e.g. "Grind hinge welds flush", "Drill fill neck bracket").
+- bullets: what needs doing, one step or detail per bullet, in the order it should be done. Short shop language, keep every measurement, location (driver/passenger side, front/rear), part name and quantity he said; drop filler, repeats and false starts. Never invent work, sizes or parts. If he corrects himself, keep only the corrected version.
+- If there is already text in the task, merge his new words into ONE list (no duplicates) - keep what's there unless he changes it.
+- assembly: the part of the truck it's on, if he names one (e.g. hydraulic tank, headache rack, belly box). Use the exact name from this job's assemblies when it matches: ${groups.length ? groups.join("; ") : "(none yet)"}. Otherwise a short new name in Title Case, or "" if he didn't say.
+- who: crew name only if he says who should do it (crew: Kyle, Colton, Mike, Aaron, Cooper, Rex), else "".
+Job: ${String(b.job || "")}.`;
+  const tool = { name: "task", description: "The task for the board", input_schema: { type: "object", properties: {
+    name: { type: "string" }, bullets: { type: "array", items: { type: "string" } }, assembly: { type: "string" }, who: { type: "string" } }, required: ["name", "bullets"] } };
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": Deno.env.get("ANTHROPIC_API_KEY") || "", "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: MODEL, max_tokens: 1500, system: sys, tools: [tool], tool_choice: { type: "tool", name: "task" },
+      messages: [{ role: "user", content: (before ? "Already in the task:\n" + before + "\n\n" : "") + "What Kyle just said:\n" + said }] }),
+  });
+  if (!r.ok) return { error: "Claude " + r.status };
+  const out = await r.json();
+  const t = (out.content || []).find((c: any) => c.type === "tool_use");
+  if (!t) return { error: "no answer" };
+  const i = t.input || {};
+  return { name: String(i.name || "").trim(), bullets: (i.bullets || []).map((x: any) => String(x).trim()).filter(Boolean), assembly: String(i.assembly || "").trim(), who: String(i.who || "").trim() };
+}

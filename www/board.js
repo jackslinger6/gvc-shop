@@ -66,9 +66,10 @@ css.textContent=`
 /* photo task form */
 .ptf label.l{display:block;font-size:12.5px;color:#9aa0a8;font-weight:700;margin:12px 0 4px}
 .ptf select,.ptf input,.ptf textarea{width:100%;box-sizing:border-box;min-height:46px;border-radius:10px;border:1px solid #3a3e45;background:#0f1114;color:#e9ebee;font:16px Arial,sans-serif;padding:8px 10px}
-.ptf textarea{min-height:90px;resize:vertical}
+.ptf textarea{min-height:120px;resize:vertical}
 .ptf .rw{display:flex;gap:8px;margin-top:8px}.ptf .rw button{flex:1;min-height:50px;border-radius:12px;border:1px solid #3a3e45;background:rgba(255,255,255,.06);color:#e9ebee;font:700 15px Arial,sans-serif;cursor:pointer}
 .ptf .who{display:flex;flex-wrap:wrap;gap:6px}.ptf .who button{min-height:40px;border-radius:999px;border:1px solid #3a3e45;background:transparent;color:#e9ebee;font:600 14px Arial,sans-serif;padding:0 12px;cursor:pointer}.ptf .who button.on{background:#e9ebee;color:#111}
+.ptf .hd{background:none;border:0;color:#9aa0a8;font:600 12.5px Arial,sans-serif;padding:4px 0;cursor:pointer}.ptf .hdt{font-size:13px;color:#9aa0a8;font-style:italic;padding:2px 0 4px}
 .ptf .msg{color:#ffb14a;font-size:13.5px;margin-top:6px}
 /* task rows in the job card */
 .tphs{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}.tphs img{width:64px;height:64px;object-fit:cover;border-radius:8px;cursor:zoom-in;background:#222}
@@ -220,8 +221,8 @@ window.gvcPhotoTask=async function(o={}){
       <label class="l" for="ptGrp">Assembly (optional)</label><select id="ptGrp"><option value="">General - no assembly</option>${G.map(g=>`<option value="${E(g.id)}"${g.id===f.grp?" selected":""}>${E(g.name)}</option>`).join("")}${f.ng?`<option value="${E(f.ng.id)}" selected>${E(f.ng.name)} (new)</option>`:""}<option value="__new">+ New assembly…</option></select>
       ${f.grp==="__new"?`<div class="rw"><input id="ptNg" placeholder="e.g. Hydraulic tank" autocomplete="off" style="flex:1"><button type="button" id="ptNgOk" style="flex:0 0 auto;padding:0 16px">Add</button></div>`:""}
       <label class="l">Photos - where it is</label>${PH?PH.strip(f.photos,"pt"):""}
-      <div class="rw"><button type="button" id="ptPh">📷 Add photo</button><button type="button" id="ptTalk">🎤 Say what to do</button></div>
-      <label class="l" for="ptDesc">What needs doing</label><textarea id="ptDesc" placeholder="e.g. Grind the weld flush on the driver side hinge, see photo">${E(f.desc)}</textarea>
+      <div class="rw"><button type="button" id="ptPh">📷 Add photo</button><button type="button" id="ptTalk">🎤 Tell Claude what to do</button></div>
+      <label class="l" for="ptDesc">What needs doing</label><textarea id="ptDesc" placeholder="e.g. Grind the weld flush on the driver side hinge, see photo">${E(f.desc)}</textarea>${f.heard?`<button type="button" id="ptHeard" class="hd">What you said ▾</button><div id="ptHeardTx" class="hdt" hidden>${E(f.heard)}</div>`:""}
       <label class="l" for="ptName">Short name on the board</label><input id="ptName" placeholder="${E(autoName()||"e.g. Grind hinge weld")}" value="${E(f.name)}" autocomplete="off">
       <label class="l">Who (optional - leave open so anyone can take it)</label><div class="who">${people().map(p=>`<button type="button" data-w="${E(p)}" class="${f.who.includes(p)?"on":""}" aria-pressed="${f.who.includes(p)}">${E(p)}</button>`).join("")}</div>
       <div class="msg" id="ptMsg"></div>
@@ -238,7 +239,22 @@ window.gvcPhotoTask=async function(o={}){
     sh.querySelectorAll("[data-w]").forEach(b=>b.onclick=()=>{ const p=b.dataset.w; f.who=f.who.includes(p)?f.who.filter(x=>x!==p):[...f.who,p]; keep(); draw(); });
     q("#ptPh").onclick=async()=>{ if(!PH) return; const got=await PH.pick({title:"Photo of the spot",before:keep}); if(!got.length) return; got.forEach(b=>f.photos.push({blob:b})); await keep(); draw(); };
     if(PH) PH.wire(sh,"pt",f.photos,()=>{ keep(); draw(); },keep);
-    q("#ptTalk").onclick=async()=>{ if(!window.gvcDictate) return; const t=await window.gvcDictate("What needs doing?"); if(!t) return; f.desc=(f.desc.trim()?f.desc.trim()+"\n":"")+t; await keep(); draw(); };
+    // 🎤 = Claude (Dec 2): what Kyle says is sorted into a board name + bullet points, and the assembly is picked if he names one
+    q("#ptTalk").onclick=async()=>{ if(!window.gvcDictate) return; const t=await window.gvcDictate("What needs doing? Claude will sort it into steps."); if(!t) return;
+      const raw=()=>{ f.desc=(f.desc.trim()?f.desc.trim()+"\n":"")+t; };
+      const b=q("#ptTalk"); b.disabled=true; b.textContent="🤖 Claude is sorting it…"; q("#ptMsg").textContent="";
+      try{ const j=list.find(x=>x.id===f.jid)||{}, G=(j.groups||[]).map(g=>g.name).concat(f.ng?[f.ng.name]:[]);
+        const { data, error }=await sb.functions.invoke("gvc-ai",{body:{action:"task_note",text:t,current:f.desc||"",job:j.name||"",groups:G}});
+        if(error||!data||data.error||!(data.bullets||[]).length) throw new Error((data&&data.error)||(error&&error.message)||"no answer");
+        f.desc=data.bullets.map(x=>"• "+x.replace(/^[•\-*]\s*/,"")).join("\n");
+        if(!(f.name||"").trim()&&data.name) f.name=data.name;
+        if(data.assembly&&(!f.grp||f.grp==="__new")){ const nm=data.assembly, g=(j.groups||[]).find(x=>x.name.toLowerCase()===nm.toLowerCase());
+          if(g){ f.grp=g.id; f.ng=null; } else if(f.ng&&f.ng.name.toLowerCase()===nm.toLowerCase()){ f.grp=f.ng.id; } else { f.ng={id:uid(),name:nm}; f.grp=f.ng.id; } }
+        if(data.who&&!f.who.length&&people().includes(data.who)) f.who=[data.who];
+        f.heard=t;
+      }catch(e){ raw(); f.heard=""; await keep(); draw(); q("#ptMsg").textContent="Claude couldn't sort it ("+(e.message||e)+") - your words are in as you said them."; return; }
+      await keep(); draw(); };
+    if(q("#ptHeard")) q("#ptHeard").onclick=()=>{ const d=sh.querySelector("#ptHeardTx"); if(d) d.hidden=!d.hidden; };
     sh.querySelector("[data-x]").onclick=async()=>{ if(has()&&!(await confirmIn("Throw this task away?","What you typed and its photos will be deleted.","Throw away","Keep it"))) return; try{ DR&&await DR.clear(DKEY); }catch(e){} sh.remove(); if(o.onDone) o.onDone(saved); };
     const go=async more=>{ if(busy) return; const name=(f.name||"").trim()||autoName();
       if(!name&&!f.photos.length){ q("#ptMsg").textContent="Add a photo or say what needs doing first."; return; }
@@ -251,7 +267,7 @@ window.gvcPhotoTask=async function(o={}){
         if(!(await addTask(f.jid,task,ng))) throw new Error("not saved");
         if(ng){ const jl=list.find(x=>x.id===f.jid); if(jl) jl.groups=[...(jl.groups||[]),{id:ng.id,name:ng.name}]; }
         saved++; try{ DR&&await DR.clear(DKEY); }catch(e){}
-        if(more){ const jid=f.jid, grp=f.grp; f={jid,grp,ng:null,desc:"",name:"",who:[],photos:[]}; busy=false; draw(); setTimeout(()=>{ const b=sh.querySelector("#ptPh"); if(b) b.focus(); },50); }
+        if(more){ const jid=f.jid, grp=f.grp; f={jid,grp,ng:null,desc:"",name:"",who:[],photos:[],heard:""}; busy=false; draw(); setTimeout(()=>{ const b=sh.querySelector("#ptPh"); if(b) b.focus(); },50); }
         else { sh.remove(); toast(`${saved} task${saved>1?"s":""} added to the board`); if(o.onDone) o.onDone(saved); }
       }catch(e){ busy=false; q("#ptMsg").textContent=e.message==="not saved"?"Not saved - it's kept here, try again.":"Couldn't save: "+(e.message||e)+" - it's kept here, try again."; sh.querySelectorAll(".bcfa button").forEach(b=>b.disabled=false); } };
     q("#ptMore").onclick=()=>go(true); q("#ptSave").onclick=()=>go(false);
