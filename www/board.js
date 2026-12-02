@@ -50,7 +50,7 @@ css.textContent=`
 .sbc{position:relative;background:#1b1f25;border:1px solid #30353d;border-left:6px solid var(--jc,#666);border-radius:12px;padding:9px 10px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 .sbc:hover{border-color:#5a616b}.sbc .sj{font-size:12.5px;color:#9aa0a8;font-weight:700;letter-spacing:.02em}.sbc .sn{font-size:17px;font-weight:700;margin-top:2px;line-height:1.2}
 .sbc img{display:block;width:100%;height:110px;object-fit:cover;border-radius:8px;margin-top:7px;background:#222;pointer-events:none}
-.sbc .sm{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:12.5px;color:#9aa0a8}.sbc .sm .tg{border:1px solid currentColor;border-radius:999px;padding:1px 8px}
+.sbc .sm{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:12.5px;color:#9aa0a8}.sbc .sm .sbt{border:1px solid currentColor;border-radius:999px;padding:1px 8px;height:auto;overflow:visible;display:inline-block;line-height:1.4}
 .sbc .sm .bend{color:#e04fa0}.sbc .sm .prog{color:#ff8a2a}.sbc .sm .qc{color:#b98cff}
 .sbc.ghost{position:fixed;z-index:10090;pointer-events:none;opacity:.92;box-shadow:0 12px 40px rgba(0,0,0,.6);transform:rotate(2deg);width:220px}
 .sbc.lift{opacity:.35}
@@ -279,10 +279,10 @@ window.gvcBoard=async function(opts={}){
   function cards(){ const js=src().filter(onBoard).filter(j=>!jf||j.id===jf); const out=[];
     js.forEach(j=>(j.assemblies||[]).forEach(a=>{ if(a.status==="done") return; out.push({j,a}); })); return out; }
   const card=({j,a})=>{ const ph=(a.photos||[]), u=ph[0]&&purl[ph[0]], g=a.group&&(j.groups||[]).find(x=>x.id===a.group);
-    const st=a.status==="bend"?`<span class="tg bend">Waiting on bending</span>`:a.status==="prog"?`<span class="tg prog">On it</span>`:a.status==="qc"?`<span class="tg qc">To check${a.finishedBy?" · "+E(a.finishedBy):""}</span>`:"";
+    const st=a.status==="bend"?`<span class="sbt bend">Waiting on bending</span>`:a.status==="prog"?`<span class="sbt prog">On it</span>`:a.status==="qc"?`<span class="sbt qc">To check${a.finishedBy?" · "+E(a.finishedBy):""}</span>`:"";
     return `<div class="sbc" style="--jc:${colorOf(j.id)}" data-j="${E(j.id)}" data-t="${E(a.id)}" tabindex="0" role="button" aria-label="${E(a.name)} - ${E(j.name)}">
       <div class="sj">${E(jnum(j.name)||j.name)}${g?" · "+E(g.name):""}</div><div class="sn">${E(a.name)}</div>${u?`<img src="${E(u)}" alt="">`:""}
-      <div class="sm">${ph.length?`<span>📷 ${ph.length}</span>`:""}${a.meta?`<span>📝</span>`:""}${st}</div></div>`; };
+      <div class="sm">${ph.length>1?`<span>${ph.length} photos</span>`:""}${a.meta?`<span>Tap for details</span>`:""}${st}</div></div>`; };
   async function draw(){
     const C=cards(); await signPh(C.flatMap(x=>(x.a.photos||[]).slice(0,1)));
     const avail=C.filter(x=>x.a.status!=="qc"&&!wl(x.a).length), check=C.filter(x=>x.a.status==="qc");
