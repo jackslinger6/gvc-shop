@@ -77,6 +77,12 @@ body.boardmode .sbv .sbg{grid-auto-columns:minmax(150px,1fr)}   /* shop screen: 
 body.light .sbc{background:#fff;border-color:#d6d9de;color:#14161a} body.light .ptf select,body.light .ptf input,body.light .ptf textarea{background:#fff;color:#14161a;border-color:#cfd3d8}
 body.light .ptf .rw button,body.light .ptf .who button{color:#14161a;border-color:#cfd3d8;background:#f2f3f5} body.light .ptf .who button.on{background:#14161a;color:#fff}
 /* delete button on a board card */
+.sbdlg .dstp{margin:10px 0}.sbdlg .dstp .stp{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;min-height:54px;padding:10px 12px;margin:6px 0;border-radius:12px;border:1px solid #3a3e45;background:rgba(255,255,255,.04);color:inherit;font:600 17px Arial,sans-serif;cursor:pointer}
+.sbdlg .dstp .stp .bx{flex:0 0 30px;height:30px;border-radius:8px;border:2px solid #9aa0a8;display:flex;align-items:center;justify-content:center;font:900 20px Arial,sans-serif;color:#0b0d10}
+.sbdlg .dstp .stp.on .bx{background:#3ad06b;border-color:#3ad06b}.sbdlg .dstp .stp.on .tx{text-decoration:line-through;opacity:.6}
+.sbdlg .dstp .stp .tw i{display:block;font:400 12.5px Arial,sans-serif;color:#9aa0a8;text-decoration:none;font-style:normal;margin-top:2px}
+.sbdlg .dstp .stp:disabled{cursor:default}
+.sbc .sps{color:#c9ced6}.sbc .sps.all{color:#3ad06b;font-weight:700}
 .sbdlg .dasm{margin:10px 0;padding:8px 10px;border:1px solid #30353d;border-radius:10px;font-size:14px;line-height:1.7}.sbdlg .dasm .lbl{margin:0 0 2px}.sbdlg .dasm .cur{font-weight:700}.sbdlg .dasm .dn{opacity:.55}.sbdlg .dasm i{color:#9aa0a8;font-style:normal;font-size:12.5px}
 #toast.toast{z-index:10300}   /* toasts + Undo show over the board and its pop-ups (they sat under it) */
 .sbdlg .bcfa button.del{color:#ff6b5e;border-color:rgba(255,107,94,.45)}
@@ -307,11 +313,16 @@ window.gvcBoard=async function(){
 
   function cards(){ const js=src().filter(onBoard).filter(j=>!jf||j.id===jf); const out=[];
     js.forEach(j=>(j.assemblies||[]).forEach(a=>{ if(a.status==="done") return; out.push({j,a}); })); return out; }
+  // steps = the lines of "What needs doing"; ticks live in a.steps_done (matched by text) - Dec 2
+  const steps=a=>String(a.meta||"").split(/\n+/).map(x=>x.replace(/^\s*(?:[•\-*☐☑✓]|\d+[.)])\s*/,"").trim()).filter(Boolean);
+  const ticked=(a,st)=>(a.steps_done||[]).find(x=>x.s===st);
+  const canTick=()=>!["viewer","parts"].includes(window.ME&&ME.role);
   const card=({j,a})=>{ const ph=(a.photos||[]), u=ph[0]&&purl[ph[0]], g=a.group&&(j.groups||[]).find(x=>x.id===a.group);
     const st=a.status==="bend"?`<span class="sbt bend">Waiting on bending</span>`:a.status==="prog"?`<span class="sbt prog">On it</span>`:a.status==="qc"?`<span class="sbt qc">To check${a.finishedBy?" · "+E(a.finishedBy):""}</span>`:"";
     return `<div class="sbc" style="--jc:${colorOf(j.id)}" data-j="${E(j.id)}" data-t="${E(a.id)}" tabindex="0" role="button" aria-label="${E(a.name)} - ${E(j.name)}">
       <div class="sj">${E(jnum(j.name)||j.name)}${g?" · "+E(g.name):""}</div><div class="sn">${E(a.name)}</div>${u?`<img src="${E(u)}" alt="">`:""}
-      <div class="sm">${ph.length>1?`<span>${ph.length} photos</span>`:""}${a.meta?`<span>Tap for details</span>`:""}${st}</div></div>`; };
+      <div class="sm">${ph.length>1?`<span>${ph.length} photos</span>`:""}${(()=>{ const L=steps(a); if(L.length<2) return a.meta?`<span>Tap for details</span>`:""; const dn=L.filter(x=>ticked(a,x)).length;
+        return `<span class="sps${dn===L.length?" all":""}">☑ ${dn} of ${L.length}</span>`; })()}${st}</div></div>`; };
   async function draw(){
     const C=cards(); await signPh(C.flatMap(x=>(x.a.photos||[]).slice(0,1)));
     const avail=C.filter(x=>x.a.status!=="qc"&&!wl(x.a).length), check=C.filter(x=>x.a.status==="qc");
@@ -373,6 +384,10 @@ window.gvcBoard=async function(){
     el.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); openCard(el.dataset.j,el.dataset.t); } };
   }
   /* the task: photos, what to do, take it / done / put back */
+  async function tickStep(jid,tid,st,done){
+    const r=await sb.rpc("gvc_board_step",{p_job:jid,p_task:tid,p_step:st,p_done:done});
+    if(r.error){ toast(/does not exist|Could not find|schema cache/i.test(r.error.message)?"Ticking steps isn't switched on yet (database).":"Couldn't save: "+r.error.message); return null; }
+    return r.data; }
   async function openCard(jid,tid){
     const j=src().find(x=>x.id===jid), a=j&&(j.assemblies||[]).find(x=>x.id===tid); if(!a) return;
     await signPh(a.photos||[]);
@@ -383,7 +398,7 @@ window.gvcBoard=async function(){
       <div class="djob" style="border-left:5px solid ${colorOf(j.id)};padding-left:8px">${E(j.name)}${g?" · "+E(g.name):""}</div>
       <div class="dname">${E(a.name)}</div>
       ${(a.photos||[]).length?`<div class="dph">${a.photos.map((p,i)=>purl[p]?`<img src="${E(purl[p])}" alt="Photo ${i+1} of ${E(a.name)}" data-ph>`:"").join("")}</div>`:""}
-      ${a.meta?`<div class="ddesc">${E(a.meta)}</div>`:""}
+      ${steps(a).length?`<div class="dstp"></div>`:""}
       ${g?(()=>{ const sib=(j.assemblies||[]).filter(x=>x.group===g.id), dn=sib.filter(x=>x.status==="done").length;
         return `<div class="dasm"><div class="lbl">${E(g.name)} - ${dn} of ${sib.length} done</div>${sib.map(x=>`<div class="${x.id===a.id?"cur":""}${x.status==="done"?" dn":""}">${x.status==="done"?"✓":x.status==="qc"?"◔":"○"} ${E(x.name)}${wl(x).length&&x.status!=="done"?` <i>${E(wl(x).join(", "))}</i>`:""}</div>`).join("")}</div>`; })():""}
       <div class="dwho">${a.status==="qc"?`Done by <b>${E(a.finishedBy||who.join(", ")||"?")}</b> - waiting for Kyle to check it`:who.length?`<b>${E(who.join(", "))}</b> ${a.status==="bend"?"- waiting on bending":"is on it"}`:"Nobody on it yet"}${a.by?` · added by ${E(a.by)}`:""}</div>
@@ -395,6 +410,16 @@ window.gvcBoard=async function(){
         ${isAdmin()&&!kiosk()?`<button type="button" class="del" data-del>🗑 Delete task</button>`:""}
         <button type="button" data-x>Close</button></div></div>`;
     document.body.appendChild(s);
+    const box=s.querySelector(".dstp");
+    const drawSteps=()=>{ if(!box) return; const L=steps(a), dn=L.filter(x=>ticked(a,x)).length;
+      box.innerHTML=`<div class="lbl">What needs doing${L.length>1?` - ${dn} of ${L.length} done`:""}</div>`+L.map((x,k)=>{ const t=ticked(a,x);
+        return `<button type="button" class="stp${t?" on":""}" data-stp="${k}" ${canTick()?"":"disabled"} aria-pressed="${t?"true":"false"}"><span class="bx">${t?"✓":""}</span><span class="tw"><span class="tx">${E(x)}</span>${t&&t.by?`<i>${E(t.by)}</i>`:""}</span></button>`; }).join("");
+      box.querySelectorAll("[data-stp]").forEach(b=>b.onclick=async()=>{ const st=L[+b.dataset.stp], was=!!ticked(a,st);
+        // tick right away on screen, then save; put it back if the save fails
+        const keep=a.steps_done; a.steps_done=(a.steps_done||[]).filter(x=>x.s!==st).concat(was?[]:[{s:st,by:kiosk()?"Shop screen":(ME&&ME.name)||"",at:new Date().toISOString()}]);
+        drawSteps(); draw();
+        const got=await tickStep(jid,tid,st,!was); if(got) a.steps_done=got.steps_done||[]; else a.steps_done=keep; drawSteps(); draw(); }); };
+    drawSteps();
     s.querySelectorAll("[data-ph]").forEach(im=>im.onclick=e=>{ e.stopPropagation(); im.classList.toggle("full"); });
     s.querySelectorAll("[data-take]").forEach(b=>b.onclick=()=>{ const p=b.dataset.take; if(who.length===1&&who[0]===p){ s.remove(); return; } act("take",p); });
     const q=x=>s.querySelector(x);
