@@ -40,6 +40,7 @@ css.textContent=`
 .sbv .sbg{flex:1;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(165px,1fr);gap:10px;padding:10px;overflow-x:auto;overflow-y:hidden;min-height:0}
 .sbv .col{display:flex;flex-direction:column;min-height:0;background:#13161a;border:1px solid #262a31;border-radius:14px;transition:background .12s,border-color .12s}
 .sbv .col.av{grid-column:span 2;min-width:340px}
+body.boardmode .sbv .sbg{grid-auto-columns:minmax(150px,1fr)}   /* shop screen: only the people columns */
 .sbv .col.hot{background:#1d2a1f;border-color:#3ad06b}
 .sbv .col.off{opacity:.55}
 .sbv .ch{padding:10px 12px;border-bottom:1px solid #262a31;flex:none}.sbv .ch b{font-size:19px;display:block}.sbv .ch span{font-size:13px;color:#9aa0a8}
@@ -321,9 +322,9 @@ window.gvcBoard=async function(){
       ${js.length>1?`<div class="jf"><button type="button" data-jf="" class="${jf?"":"on"}">All jobs</button>${js.map(j=>`<button type="button" data-jf="${E(j.id)}" class="${jf===j.id?"on":""}" style="box-shadow:inset 4px 0 0 ${colorOf(j.id)}">${E(jnum(j.name)||j.name)}</button>`).join("")}</div>`:""}
       <span class="sp"></span>${isAdmin()&&!kiosk()?`<button type="button" class="go" data-add>📷 + Task</button>`:""}${isKiosk()?`<button type="button" data-out title="Sign the board out">⏻</button>`:`<button type="button" data-close>✕ Close</button>`}</div>
       <div class="sbg">
-        <div class="col av" data-drop="avail"><div class="ch"><span class="n">${avail.length}</span><b>Available</b><span>${viewOnly()?"Ask Kyle to put one on your name":"Drag one onto a name - or tap it"}</span></div><div class="cb">${avail.length?avail.map(card).join(""):`<div class="emp">Nothing open right now</div>`}</div></div>
+        ${kiosk()?"":`<div class="col av" data-drop="avail"><div class="ch"><span class="n">${avail.length}</span><b>Available</b><span>${viewOnly()?"Ask Kyle to put one on your name":"Drag one onto a name - or tap it"}</span></div><div class="cb">${avail.length?avail.map(card).join(""):`<div class="emp">Nothing open right now</div>`}</div></div>`}
         ${P.map(p=>{ const L=mine(p), off=offToday(p); return `<div class="col${off?" off":""}" data-drop="p:${E(p)}"><div class="ch"><span class="n">${L.length||""}</span><b>${E(p)}</b><span>${off?"Off today":E(roleOf(p).split(" · ")[0]||"")}</span></div><div class="cb">${L.length?L.map(card).join(""):`<div class="emp">${viewOnly()?"Nothing yet":"Drop a task here"}</div>`}</div></div>`; }).join("")}
-        <div class="col" data-drop="check"><div class="ch"><span class="n">${check.length||""}</span><b>Check</b><span>Done - waiting for Kyle to check</span></div><div class="cb">${check.length?check.map(card).join(""):`<div class="emp">${viewOnly()?"Nothing to check":"Drop finished tasks here"}</div>`}</div></div>
+        ${kiosk()?"":`<div class="col" data-drop="check"><div class="ch"><span class="n">${check.length||""}</span><b>Check</b><span>Done - waiting for Kyle to check</span></div><div class="cb">${check.length?check.map(card).join(""):`<div class="emp">${viewOnly()?"Nothing to check":"Drop finished tasks here"}</div>`}</div></div>`}
       </div>`;
     clock();
     ov.querySelectorAll("[data-jf]").forEach(b=>b.onclick=()=>{ jf=b.dataset.jf||null; draw(); });
