@@ -223,8 +223,10 @@ function confirmIn(title,text,yes,no){ return new Promise(res=>{ const s=documen
 
 /* ---------- 2. the board ---------- */
 let BOARD=null;
-window.gvcBoard=async function(){
-  if(BOARD){ BOARD.draw(); return; }
+window.gvcBoard=async function(opts={}){
+  if(BOARD){ BOARD.close(); }
+  // preview (More → See the app as the shop screen): exactly what the shop login sees, nothing is saved
+  const PV=!!opts.preview, kiosk=()=>isKiosk()||PV;
   const ov=document.createElement("div"); ov.className="sbv"; ov.setAttribute("role","dialog"); ov.setAttribute("aria-label","Shop board");
   ov.innerHTML=`<div class="sbh"><h1>SHOP BOARD</h1><span class="dt">Loading…</span></div>`; document.body.appendChild(ov);
   let jf=null;   // job filter: null = all
@@ -251,7 +253,7 @@ window.gvcBoard=async function(){
     const d=new Date();
     ov.innerHTML=`<div class="sbh"><h1>SHOP BOARD</h1><span class="dt">${d.toLocaleDateString("en-CA",{weekday:"long",month:"long",day:"numeric"})}</span><span class="ck"></span>
       ${js.length>1?`<div class="jf"><button type="button" data-jf="" class="${jf?"":"on"}">All jobs</button>${js.map(j=>`<button type="button" data-jf="${E(j.id)}" class="${jf===j.id?"on":""}" style="box-shadow:inset 4px 0 0 ${colorOf(j.id)}">${E(jnum(j.name)||j.name)}</button>`).join("")}</div>`:""}
-      <span class="sp"></span>${isAdmin()?`<button type="button" class="go" data-add>📷 + Task</button>`:""}${isKiosk()?`<button type="button" data-out title="Sign the board out">⏻</button>`:`<button type="button" data-close>✕ Close</button>`}</div>
+      <span class="sp"></span>${PV?`<span style="color:#ffb14a;font-weight:700">Preview of the shop screen - nothing is saved</span>`:""}${isAdmin()&&!kiosk()?`<button type="button" class="go" data-add>📷 + Task</button>`:""}${isKiosk()?`<button type="button" data-out title="Sign the board out">⏻</button>`:PV?`<button type="button" class="go" data-close>Exit preview</button>`:`<button type="button" data-close>✕ Close</button>`}</div>
       <div class="sbg">
         <div class="col av" data-drop="avail"><div class="ch"><span class="n">${avail.length}</span><b>Available</b><span>Drag one onto your name - or tap it</span></div><div class="cb">${avail.length?avail.map(card).join(""):`<div class="emp">Nothing open right now</div>`}</div></div>
         ${P.map(p=>{ const L=mine(p), off=offToday(p); return `<div class="col${off?" off":""}" data-drop="p:${E(p)}"><div class="ch"><span class="n">${L.length||""}</span><b>${E(p)}</b><span>${off?"Off today":E(roleOf(p).split(" · ")[0]||"")}</span></div><div class="cb">${L.length?L.map(card).join(""):`<div class="emp">Drop a task here</div>`}</div></div>`; }).join("")}
@@ -274,6 +276,7 @@ window.gvcBoard=async function(){
       action="finish"; }
     else if(target.startsWith("p:")){ who=target.slice(2); if(wl(a).includes(who)&&a.status!=="qc") return; action="take"; }
     if(!action) return;
+    if(PV){ toast("Preview - nothing is saved. On the shop screen this "+(action==="take"?`gives it to ${who} and punches them in`:action==="finish"?"sends it to Check":"puts it back")+"."); return; }
     applyLocal(a,action,who); await draw();   // show it right away; the database confirms
     if(!(await editTask(jid,tid,action,who))) await reload();
   }
@@ -304,7 +307,7 @@ window.gvcBoard=async function(){
     await signPh(a.photos||[]);
     const who=wl(a), g=a.group&&(j.groups||[]).find(x=>x.id===a.group);
     const s=document.createElement("div"); s.className="bcf sbdlg"; s.style.zIndex=10060;
-    const act=async(action,w)=>{ s.remove(); applyLocal(a,action,w); await draw(); if(!(await editTask(jid,tid,action,w))) await reload(); };
+    const act=async(action,w)=>{ s.remove(); if(PV){ toast("Preview - nothing is saved."); return; } applyLocal(a,action,w); await draw(); if(!(await editTask(jid,tid,action,w))) await reload(); };
     s.innerHTML=`<div class="bcfb sbdlg" role="dialog" aria-label="${E(a.name)}">
       <div class="djob" style="border-left:5px solid ${colorOf(j.id)};padding-left:8px">${E(j.name)}${g?" · "+E(g.name):""}</div>
       <div class="dname">${E(a.name)}</div>
@@ -314,7 +317,7 @@ window.gvcBoard=async function(){
       ${a.status!=="qc"?`<div class="lbl">${who.length?"Hand it to":"Take it - tap your name"}</div><div class="pp">${people().map(p=>`<button type="button" data-take="${E(p)}" class="${who.includes(p)?"me":""}">${E(p)}</button>`).join("")}</div>`:""}
       <div class="bcfa">
         ${a.status!=="qc"&&who.length?`<button type="button" class="go" data-fin>✓ Done - ready to check</button>`:""}
-        ${a.status==="qc"&&isAdmin()?`<button type="button" class="go" data-ok>✓ Checked - it's finished</button><button type="button" data-redo>Not finished - back to ${E(a.finishedBy||who[0]||"them")}</button>`:""}
+        ${a.status==="qc"&&isAdmin()&&!kiosk()?`<button type="button" class="go" data-ok>✓ Checked - it's finished</button><button type="button" data-redo>Not finished - back to ${E(a.finishedBy||who[0]||"them")}</button>`:""}
         ${(who.length||a.status==="qc")?`<button type="button" data-rel>Put back - nobody on it</button>`:""}
         <button type="button" data-x>Close</button></div></div>`;
     document.body.appendChild(s);
@@ -327,7 +330,7 @@ window.gvcBoard=async function(){
     if(q("[data-rel]")) q("[data-rel]").onclick=()=>act("release",null);
     q("[data-x]").onclick=()=>s.remove();
   }
-  BOARD={draw,reload};
+  BOARD={draw,reload,close:()=>{ if(isKiosk()) return; ov.remove(); BOARD=null; if(ch) try{ sb.removeChannel(ch); }catch(e){} clearInterval(poll); clearInterval(tick); }};
   try{ await loadJobs(); }catch(e){ ov.innerHTML=`<div class="sbh"><h1>SHOP BOARD</h1><span class="dt">Couldn't load: ${E(e.message||e)}</span>${isKiosk()?"":`<button type="button" data-close>✕ Close</button>`}</div>`; const c=ov.querySelector("[data-close]"); if(c) c.onclick=close; BOARD=null; return; }
   await draw();
   try{ ch=sb.channel("gvc_board_"+uid()).on("postgres_changes",{event:"*",schema:"public",table:"gvc_jobs"},soon).on("postgres_changes",{event:"*",schema:"public",table:"gvc_plan"},soon).subscribe(); }catch(e){}

@@ -416,7 +416,7 @@ td select.who{padding:5px 7px;font-size:12.5px;min-width:110px}
 <div class="wrap">
   <section class="login" id="login" hidden>
     <h2>Sign in</h2>
-    <label>Email<input id="lEmail" type="email" autocomplete="username" placeholder="name@example.com"></label>
+    <label>Email<input id="lEmail" type="text" inputmode="email" autocomplete="username" placeholder="name@example.com (shop screen: shop)"></label>
     <label>Password<input id="lPass" type="password" autocomplete="current-password"></label>
     <div class="row" style="margin-top:14px"><button class="btn primary" type="button" id="lIn">Sign in</button><button class="btn" type="button" id="lUp">Create account</button></div>
     <div class="row" style="margin-top:8px"><button class="btn" type="button" id="lForgot" style="background:none;border:none;padding:4px 0;text-decoration:underline;color:var(--dim)">Forgot password?</button></div>
@@ -1669,8 +1669,11 @@ async function startApp(){
   if(channel) sb.removeChannel(channel);
   channel=sb.channel("gvc_jobs").on("postgres_changes",{event:"*",schema:"public",table:"gvc_jobs"},()=>loadJobs()).on("postgres_changes",{event:"*",schema:"public",table:"gvc_todos"},()=>loadSide()).on("postgres_changes",{event:"*",schema:"public",table:"gvc_suggestions"},()=>loadSide()).subscribe();
 }
+/* the shop screen login (Kyle, Dec 1): type "shop" and a short PIN. The login service needs an email and 6+ characters,
+   so "shop" becomes shop@gvcvault.test and the PIN becomes "gvcshop-<PIN>" - set that as the user's password in Supabase. */
+const shopLogin=(e,p)=>/^shop$/i.test(e)?{email:"shop@gvcvault.test",password:"gvcshop-"+p}:{email:e,password:p};
 $("#lIn").onclick=async()=>{
-  const email=$("#lEmail").value.trim(), password=$("#lPass").value;
+  const { email, password }=shopLogin($("#lEmail").value.trim(), $("#lPass").value);
   if(!email||!password){ showLogin("Enter your email and password.", true); return; }
   $("#lMsg").textContent="Signing in…"; $("#lMsg").className="msg";
   const { error } = await sb.auth.signInWithPassword({ email, password });
