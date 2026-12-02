@@ -469,7 +469,7 @@ if(window.GVC&&GVC.on) GVC.on("drawDlg:after",()=>{
 })();
 
 /* ---------- task steps checklist anywhere in the app (Dec 2) - Colton's task screen / Today use this too ----------
-   gvcSteps.html(jobId, task) -> tick-off list of the task's "What needs doing" lines (or "" if it has none).
+   gvcTaskSteps.html(jobId, task) -> tick-off list of the task's "What needs doing" lines (or "" if it has none).
    Ticks save through gvc_board_step() (same as the shop board) and redraw in place. */
 (()=>{
 const E=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -480,7 +480,7 @@ const find=(jid,tid)=>{ const J=(typeof jobs!=="undefined"&&Array.isArray(jobs))
 function inner(jid,a){ const L=list(a), dn=L.filter(x=>tk(a,x)).length;
   return `<div class="gsl">Instructions${L.length>1?` · ${dn} of ${L.length} done`:""}</div>`+L.map((x,k)=>{ const t=tk(a,x);
     return `<button type="button" class="gstp${t?" on":""}" data-gstp="${k}" ${can()?"":"disabled"} aria-pressed="${t?"true":"false"}"><span class="bx">${t?"✓":""}</span><span class="tw"><span class="tx">${E(x)}</span>${t&&t.by?`<i>${E(t.by)}</i>`:""}</span></button>`; }).join(""); }
-window.gvcSteps={ list, html:(jid,a)=>list(a).length?`<div class="gsteps" data-gj="${E(jid)}" data-gt="${E(a.id)}">${inner(jid,a)}</div>`:"" };
+window.gvcTaskSteps={ list, html:(jid,a)=>list(a).length?`<div class="gsteps" data-gj="${E(jid)}" data-gt="${E(a.id)}">${inner(jid,a)}</div>`:"" };
 document.addEventListener("click",async e=>{
   const b=e.target.closest&&e.target.closest("[data-gstp]"); if(!b||b.disabled) return; const box=b.closest(".gsteps"); if(!box) return;
   e.preventDefault(); e.stopPropagation();
