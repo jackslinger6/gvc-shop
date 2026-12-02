@@ -264,20 +264,22 @@ function splitSheet(was,j){
     if(u.error){ toast("Couldn't split the time: "+u.error.message); return; }
     if(seg.length>1){ const ins=await sb.from("gvc_punches").insert(seg.slice(1).map(x=>({who:P.who,job_id:P.job_id,job_name:P.job_name,...row(x),note:"split from a whole-job punch"})));
       if(ins.error) toast("Couldn't save all of the split: "+ins.error.message); }
-    for(const aid of fin) await setTask(j.id,aid,x=>{ x.status="done"; },`${(T.find(t=>t.id===aid)||{}).name||"Task"}: Done (${me()})`);
+    for(const aid of fin) await setTask(j.id,aid,finishTask,`${(T.find(t=>t.id===aid)||{}).name||"Task"}: ${isCrew()?"done - for Kyle to check":"Done"} (${me()})`);
     delete jobPunches[j.id]; render();
     toast(`Saved ${parts.map(x=>`${x.h}h ${x.a.name}`).join(", ")||"time on "+j.name}${fin.length?` · ${fin.length} finished`:""}`);
   };
 }
+/* a crew member finishing a task sends it to Inspection - Kyle checks it off (Kyle, Dec 1) */
+const finishTask=x=>{ if(isCrew()){ x.status="qc"; x.finishedBy=me(); x.finishedAt=new Date().toISOString(); } else x.status="done"; };
 async function doneTask(jid,aid){
   if(preview()){ toast(PV); return; }
   if(isCrew()){ const j0=jobs.find(x=>x.id===jid); const a0=j0&&(j0.assemblies||[]).find(x=>x.id===aid);
     if(a0&&!whoList(a0).includes(me())){ toast(`That's ${whoList(a0).join(", ")||"someone else"}'s task - tell Kyle with Talk if it's done.`); return; } }
-  { const j0=jobs.find(x=>x.id===jid); const a0=j0&&(j0.assemblies||[]).find(x=>x.id===aid); if(!confirm(`Is "${a0?a0.name:"this task"}" finished?\n\nThis marks it Done for everyone. (To just switch to something else, punch in on the other task instead.)`)) return; }
+  { const j0=jobs.find(x=>x.id===jid); const a0=j0&&(j0.assemblies||[]).find(x=>x.id===aid); if(!confirm(`Is "${a0?a0.name:"this task"}" finished?\n\n${isCrew()?"It goes to Kyle to check.":"This marks it Done for everyone."} (To just switch to something else, punch in on the other task instead.)`)) return; }
   if(open&&open.job_id===jid&&open.task_id===aid) await punchOut();
   const j=jobs.find(x=>x.id===jid); const a=j&&(j.assemblies||[]).find(x=>x.id===aid);
-  await setTask(jid,aid,x=>{ x.status="done"; },`${a?a.name:"Task"}: Done (${me()})`);
-  toast(`Done: ${a?a.name:""}`);
+  await setTask(jid,aid,finishTask,`${a?a.name:"Task"}: ${isCrew()?"done - for Kyle to check":"Done"} (${me()})`);
+  toast(isCrew()?`Sent to Kyle to check: ${a?a.name:""}`:`Done: ${a?a.name:""}`);
 }
 window.punchIn=punchIn; window.punchOut=punchOut;
 // for the Today screen (today.js)

@@ -30,7 +30,7 @@ if(!document.getElementById("bcfBase")){ const b=document.createElement("style")
 body.light .bcfb{background:#fff;color:#14161a;border-color:#d6d9de} body.light .bcfn button,body.light .bcfa button,body.light .bcfw select,body.light .bcfw input{background:#f2f3f5;color:#14161a;border-color:#cfd3d8} .bcfb.wide{width:min(760px,100%)} .stk{border:1px solid #2a2e35;border-radius:12px;padding:10px;margin-top:10px} .stk .r{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px} .stk input.off{flex:1;min-width:160px;min-height:40px;border-radius:10px;border:1px solid #3a3e45;background:#0f1114;color:#e9ebee;padding:0 8px;font:15px inherit} .stk .res{margin-top:6px;font-weight:700} .stk .res.ok{color:#3ad06b} .stk .res.bad{color:#ffb14a} .bcfj{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px} .bcfj button{min-height:36px;border-radius:18px;border:1px solid #3a3e45;background:transparent;color:inherit;padding:0 12px} .bcfj button.on{background:#ff8a2a;border-color:#ff8a2a;color:#1b0f05} body.light .stk input.off{background:#f2f3f5;color:#14161a} body.light .bcfa .go{background:#b84d00;border-color:#b84d00;color:#fff} .stk .stktalk{min-height:44px;border-radius:12px;border:1px solid #3a3e45;background:rgba(255,255,255,.06);color:inherit;padding:0 12px;font:600 14px inherit;cursor:pointer} .stk .stkgo{min-height:48px;border-radius:12px;border:1px solid #ff8a2a;background:#ff8a2a;color:#1b0f05;padding:0 16px;font:700 15px inherit;cursor:pointer} .stk input.kp{min-height:36px;border-radius:8px;border:1px solid #3a3e45;background:#0f1114;color:#e9ebee;padding:0 6px;font:14px inherit} body.light .stk input.kp{background:#f2f3f5;color:#14161a} body.light .stk .stkgo{background:#b84d00;border-color:#b84d00;color:#fff}`; document.head.appendChild(b); }
 const css=document.createElement("style");
 css.textContent=`
-.sbv{position:fixed;inset:0;z-index:10005;background:#0b0d10;color:#eef0f3;display:flex;flex-direction:column;font-family:Arial,sans-serif}
+.sbv{position:fixed;inset:0;z-index:10005;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:#0b0d10;color:#eef0f3;display:flex;flex-direction:column;font-family:Arial,sans-serif}
 .sbv .sbh{display:flex;align-items:center;gap:14px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid #262a31;flex:none;flex-wrap:wrap}
 .sbv .sbh h1{margin:0;font-size:22px;letter-spacing:.06em}.sbv .sbh .dt{font-size:20px;color:#c9ced6;font-weight:700}.sbv .sbh .ck{font-size:20px;color:#9aa0a8;font-variant-numeric:tabular-nums}
 .sbv .sbh .sp{flex:1}
@@ -111,7 +111,6 @@ async function loadJobs(){
   return JOBS;
 }
 const colorOf=jid=>{ const C=window.JOB_COLORS||["#2f8ff0","#ff8a2a","#3ad06b","#e04fa0","#9b4dff","#22c3e6","#e5483b","#c9a46a"];
-  if(/^sample-/.test(jid)) return jid==="sample-1087"?"#2f8ff0":"#ff8a2a";
   if(window.jobColor&&typeof jobs!=="undefined"&&jobs.length) try{ return window.jobColor(jid); }catch(e){}
   const ids=JOBS.filter(live).map(j=>j.id).sort(); const i=ids.indexOf(jid); return C[Math.max(0,i)%C.length]; };
 
@@ -223,55 +222,21 @@ function confirmIn(title,text,yes,no){ return new Promise(res=>{ const s=documen
   document.body.appendChild(s); s.querySelector("[data-ok]").onclick=()=>{ s.remove(); res(true); }; s.querySelector("[data-x]").onclick=()=>{ s.remove(); res(false); }; }); }
 
 
-/* ---------- sample board for the preview (Kyle, Dec 1): made-up tasks with real revision photos, nothing saved ---------- */
-function sampleJobs(){
-  const R="rev/";
-  const ph={lidTank:R+"06c0fe6e-a17e-47a1-b9c8-dbfec800e6dd/1796057711425-xp0h.jpg",trough:R+"4305347d-58e7-45d6-91eb-6d378acb85f5/1795706718635-ajmm.jpg",
-    cubby:R+"e3319826-58f5-420f-bd18-ce05e2f5e9e4/1795706594336-q2sg.jpg",endcap:R+"aa7c787e-1669-4fd7-8ddb-196da7f26f25/1795706515803-r1z6.jpg",
-    support:R+"a6593d0c-112f-4a7b-afbf-cefc6410e77c/1795706422096-d42m.jpg",lids:R+"3f9e50e1-251a-472f-b33f-527a27dbe2cb/1795706314571-1lsk.jpg",
-    chamfer1:R+"8aadb37e-ec92-4392-83ca-6483d00a4a7b/1795530295836-pot0.jpg",chamfer2:R+"aa259b39-1ae6-4906-819d-de9f1aa714ee/1795530294858-xj4z.jpg",
-    basket1:R+"0a8f4a53-ba49-40bd-9066-06364ba61968/1795452821891-n632.jpg",basket2:R+"0a8f4a53-ba49-40bd-9066-06364ba61968/1795452822920-xwt9.jpg",
-    mudflap:R+"b65704ea-d1d4-42d2-a39f-c0cb2fccb739/1794862345481-xugh.jpg",rack:R+"2af434b7-96df-4bc7-abd2-85ca543bd893/1794419934901-4r40.jpg"};
-  let k=0; const T=(name,o)=>Object.assign({id:"s"+(++k),name,meta:"",status:"ready",who:"",final:false,photos:[],board:true,by:"Kyle"},o||{});
-  return [
-    {id:"sample-1087",name:"1087WT - Avalanche Winch Tractor",stage:"fab",groups:[{id:"ht",name:"Hydraulic tank"},{id:"hr",name:"Headache rack"},{id:"ch",name:"Chain hanger"},{id:"dk",name:"Deck lids"}],assemblies:[
-      T("Grind tank for door clearance",{group:"ht",photos:[ph.lidTank],meta:"Door hits the tank corner when it opens. Grind the tank weld and corner back until the door swings clear - about 1/8\" gap all the way."}),
-      T("Elongate holes for chain hanger clearance over fuel tank",{group:"ch",photos:[ph.basket1,ph.basket2],meta:"Slot the 4 mounting holes 1/2\" toward the cab so the chain hanger clears the fuel tank strap. Deburr after."}),
-      T("Blend headache rack",{group:"hr",photos:[ph.rack],meta:"Blend all outside welds on the headache rack smooth for paint. Top corners first."}),
-      T("Finish welding on hydraulic tank",{group:"ht",who:"Colton",status:"prog",meta:"Weld out the baffles and the top plate. Leak test before blending."}),
-      T("Move deck lid hinge holes away from tank",{group:"dk",who:"Colton",photos:[ph.lids],meta:"So the lid stays open on its own - see revision 13."}),
-      T("Weld 1/4\" end caps on deck lid frame",{group:"dk",who:"Mike",status:"prog",photos:[ph.endcap],meta:"New 1/4 ms end caps for fender support."}),
-      T("Cut center out of deck lid support",{group:"dk",who:"Aaron",photos:[ph.support],meta:"More room to put stuff in under the lid."}),
-      T("Blend all hydraulic tank welds",{group:"ht",who:"Cooper"}),
-      T("Add clearance on deck cubby bottom plate",{group:"dk",status:"qc",who:"Cooper",finishedBy:"Cooper",photos:[ph.cubby],meta:"Trim the front so it slides in and out easier."})]},
-    {id:"sample-1088",name:"1088WT - Avalanche Winch Tractor",stage:"fab",groups:[{id:"dk2",name:"Deck"},{id:"bb",name:"Belly boxes"},{id:"ra",name:"Rear apron"}],assemblies:[
-      T("Blend ramps over live roll",{group:"dk2",who:"Mike",meta:"Blend the ramp welds over the live roll flush - nothing to catch a tire."}),
-      T("Install supports for tread plate",{group:"dk2",meta:"3 x 2 x 1/4 supports at 16\" centers under the tread plate. Stitch weld 2\" on 8\"."}),
-      T("Install door jamb over passenger box",{group:"bb",meta:"Fit and tack the door jamb over the passenger belly box, check the door closes, then weld out."}),
-      T("Chamfer corners for weld clearance",{group:"bb",photos:[ph.chamfer1,ph.chamfer2],meta:"Grind a 3/8 chamfer in each inside corner so the weld can get in."}),
-      T("Shorten lip on 5th wheel trough plate DS",{group:"dk2",photos:[ph.trough],meta:"Cut the back lip down so the plate can be installed."}),
-      T("Lengthen rear mudflap hanger 1/2\"",{group:"ra",photos:[ph.mudflap]}),
-      T("Wire tail lights and plate light",{group:"ra",who:"Aaron",status:"prog"}),
-      T("Bend skirt panels",{group:"ra",status:"bend"}),
-      T("Final fit check - deck lids",{group:"dk2",who:"Kyle"}),
-      T("Sweep out bay 2 and put drops on the rack",{who:"Rex"}),
-      T("Grind welds flush on rear apron",{group:"ra",status:"qc",who:"Colton",finishedBy:"Colton",meta:"Outside welds only."})]}];
-}
-
 /* ---------- 2. the board ---------- */
 let BOARD=null;
-window.gvcBoard=async function(opts={}){
+window.gvcBoard=async function(){
   if(BOARD){ BOARD.close(); }
-  // preview (More → See the app as the shop screen): exactly what the shop login sees, nothing is saved
-  const PV=!!opts.preview, kiosk=()=>isKiosk()||PV;
-  const SAMPLE=PV?sampleJobs():null, src=()=>SAMPLE||JOBS;   // the preview shows the sample board; moves there stay on this screen
+  const kiosk=()=>isKiosk();
+  const src=()=>JOBS;
+  // the shop login only looks (Kyle, Dec 1): Kyle assigns from his own login; crew mark their own tasks done in the app
+  const viewOnly=()=>isKiosk();
   const ov=document.createElement("div"); ov.className="sbv"; ov.setAttribute("role","dialog"); ov.setAttribute("aria-label","Shop board");
   ov.innerHTML=`<div class="sbh"><h1>SHOP BOARD</h1><span class="dt">Loading…</span></div>`; document.body.appendChild(ov);
   let jf=null;   // job filter: null = all
   let ch=null, poll=null, tick=null, rT=0;
   const close=()=>{ if(isKiosk()) return; ov.remove(); BOARD=null; if(ch) try{ sb.removeChannel(ch); }catch(e){} clearInterval(poll); clearInterval(tick); };
   ov.__back=()=>{ close(); return true; };
-  const reload=async()=>{ if(PV){ await draw(); return; } try{ await loadJobs(); }catch(e){ return; } await draw(); };
+  const reload=async()=>{ try{ await loadJobs(); }catch(e){ return; } await draw(); };
   const soon=()=>{ clearTimeout(rT); rT=setTimeout(reload,400); };
   const offToday=p=>{ const o=PLAN&&PLAN.off&&PLAN.off[p]; return !!(o&&o.includes&&o.includes(today())); };
   const clock=()=>{ const c=ov.querySelector(".ck"); if(c) c.textContent=new Date().toLocaleTimeString("en-CA",{hour:"numeric",minute:"2-digit"}); };
@@ -291,11 +256,11 @@ window.gvcBoard=async function(opts={}){
     const d=new Date();
     ov.innerHTML=`<div class="sbh"><h1>SHOP BOARD</h1><span class="dt">${d.toLocaleDateString("en-CA",{weekday:"long",month:"long",day:"numeric"})}</span><span class="ck"></span>
       ${js.length>1?`<div class="jf"><button type="button" data-jf="" class="${jf?"":"on"}">All jobs</button>${js.map(j=>`<button type="button" data-jf="${E(j.id)}" class="${jf===j.id?"on":""}" style="box-shadow:inset 4px 0 0 ${colorOf(j.id)}">${E(jnum(j.name)||j.name)}</button>`).join("")}</div>`:""}
-      <span class="sp"></span>${PV?`<span style="color:#ffb14a;font-weight:700">Preview with sample tasks - nothing is saved</span>`:""}${isAdmin()&&!kiosk()?`<button type="button" class="go" data-add>📷 + Task</button>`:""}${isKiosk()?`<button type="button" data-out title="Sign the board out">⏻</button>`:PV?`<button type="button" class="go" data-close>Exit preview</button>`:`<button type="button" data-close>✕ Close</button>`}</div>
+      <span class="sp"></span>${isAdmin()&&!kiosk()?`<button type="button" class="go" data-add>📷 + Task</button>`:""}${isKiosk()?`<button type="button" data-out title="Sign the board out">⏻</button>`:`<button type="button" data-close>✕ Close</button>`}</div>
       <div class="sbg">
-        <div class="col av" data-drop="avail"><div class="ch"><span class="n">${avail.length}</span><b>Available</b><span>Drag one onto your name - or tap it</span></div><div class="cb">${avail.length?avail.map(card).join(""):`<div class="emp">Nothing open right now</div>`}</div></div>
-        ${P.map(p=>{ const L=mine(p), off=offToday(p); return `<div class="col${off?" off":""}" data-drop="p:${E(p)}"><div class="ch"><span class="n">${L.length||""}</span><b>${E(p)}</b><span>${off?"Off today":E(roleOf(p).split(" · ")[0]||"")}</span></div><div class="cb">${L.length?L.map(card).join(""):`<div class="emp">Drop a task here</div>`}</div></div>`; }).join("")}
-        <div class="col" data-drop="check"><div class="ch"><span class="n">${check.length||""}</span><b>Check</b><span>Done - Kyle checks it off</span></div><div class="cb">${check.length?check.map(card).join(""):`<div class="emp">Drop finished tasks here</div>`}</div></div>
+        <div class="col av" data-drop="avail"><div class="ch"><span class="n">${avail.length}</span><b>Available</b><span>${viewOnly()?"Ask Kyle to put one on your name":"Drag one onto a name - or tap it"}</span></div><div class="cb">${avail.length?avail.map(card).join(""):`<div class="emp">Nothing open right now</div>`}</div></div>
+        ${P.map(p=>{ const L=mine(p), off=offToday(p); return `<div class="col${off?" off":""}" data-drop="p:${E(p)}"><div class="ch"><span class="n">${L.length||""}</span><b>${E(p)}</b><span>${off?"Off today":E(roleOf(p).split(" · ")[0]||"")}</span></div><div class="cb">${L.length?L.map(card).join(""):`<div class="emp">${viewOnly()?"Nothing yet":"Drop a task here"}</div>`}</div></div>`; }).join("")}
+        <div class="col" data-drop="check"><div class="ch"><span class="n">${check.length||""}</span><b>Check</b><span>Done - waiting for Kyle to check</span></div><div class="cb">${check.length?check.map(card).join(""):`<div class="emp">${viewOnly()?"Nothing to check":"Drop finished tasks here"}</div>`}</div></div>
       </div>`;
     clock();
     ov.querySelectorAll("[data-jf]").forEach(b=>b.onclick=()=>{ jf=b.dataset.jf||null; draw(); });
@@ -314,7 +279,6 @@ window.gvcBoard=async function(opts={}){
       action="finish"; }
     else if(target.startsWith("p:")){ who=target.slice(2); if(wl(a).includes(who)&&a.status!=="qc") return; action="take"; }
     if(!action) return;
-    if(PV){ applyLocal(a,action,who); await draw(); toast("Preview - sample tasks, nothing is saved. On the shop screen this "+(action==="take"?`gives it to ${who} and punches them in`:action==="finish"?"sends it to Check and punches them out":"puts it back")+"."); return; }
     applyLocal(a,action,who); await draw();   // show it right away; the database confirms
     if(!(await editTask(jid,tid,action,who))) await reload();
   }
@@ -324,19 +288,24 @@ window.gvcBoard=async function(opts={}){
   /* drag with mouse or finger; a tap (no drag) opens the card */
   function wireCard(el){
     let sx=0, sy=0, drag=null, hot=null, pid=null;
+    if(viewOnly()){ el.style.cursor="pointer"; el.onclick=()=>openCard(el.dataset.j,el.dataset.t); el.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); openCard(el.dataset.j,el.dataset.t); } }; return; }
     const colAt=(x,y)=>{ const e=document.elementFromPoint(x,y); return e&&e.closest&&e.closest("[data-drop]"); };
-    el.onpointerdown=e=>{ if(e.button>0) return; sx=e.clientX; sy=e.clientY; pid=e.pointerId; drag=null; try{ el.setPointerCapture(pid); }catch(x){} };
+    el.onpointerdown=e=>{ if(e.button>0) return; e.preventDefault(); try{ getSelection().removeAllRanges(); }catch(x){} sx=e.clientX; sy=e.clientY; pid=e.pointerId; drag=null; try{ el.setPointerCapture(pid); }catch(x){} };
+    el.ondragstart=e=>e.preventDefault();
     el.onpointermove=e=>{ if(pid==null) return;
       if(!drag){ if(Math.hypot(e.clientX-sx,e.clientY-sy)<10) return; const r=el.getBoundingClientRect(); drag=el.cloneNode(true); drag.classList.add("ghost"); drag.style.width=r.width+"px"; drag.dx=sx-r.left; drag.dy=sy-r.top; document.body.appendChild(drag); el.classList.add("lift"); }
       drag.style.left=(e.clientX-drag.dx)+"px"; drag.style.top=(e.clientY-drag.dy)+"px";
       const c=colAt(e.clientX,e.clientY); if(c!==hot){ if(hot) hot.classList.remove("hot"); hot=c; if(hot) hot.classList.add("hot"); }
       // near the edge of the board: scroll it
       const g=ov.querySelector(".sbg"); if(g){ const gr=g.getBoundingClientRect(); if(e.clientX>gr.right-50) g.scrollLeft+=14; else if(e.clientX<gr.left+50) g.scrollLeft-=14; } };
-    const end=async(e,cancel)=>{ if(pid==null) return; pid=null;
+    const end=async(e,cancel)=>{ if(pid==null) return; pid=null; try{ getSelection().removeAllRanges(); }catch(x){}
       if(!drag){ if(!cancel) openCard(el.dataset.j,el.dataset.t); return; }
-      drag.remove(); drag=null; el.classList.remove("lift"); const c=hot; if(hot) hot.classList.remove("hot"); hot=null;
+      try{ drag.remove(); }catch(x){} drag=null; el.classList.remove("lift"); document.querySelectorAll(".sbc.ghost").forEach(g=>g.remove()); const c=hot; if(hot) hot.classList.remove("hot"); hot=null;
       if(!cancel&&c) await dropOn(el.dataset.j,el.dataset.t,c.dataset.drop); };
     el.onpointerup=e=>end(e,false); el.onpointercancel=e=>end(e,true);
+    // something else grabbed the mouse (a browser extension, an alert, the window lost focus): drop the card where it was
+    el.onlostpointercapture=e=>{ if(pid!=null&&drag) end(e,true); };
+    window.addEventListener("blur",()=>{ if(pid!=null) end(null,true); });
     el.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); openCard(el.dataset.j,el.dataset.t); } };
   }
   /* the task: photos, what to do, take it / done / put back */
@@ -345,18 +314,18 @@ window.gvcBoard=async function(opts={}){
     await signPh(a.photos||[]);
     const who=wl(a), g=a.group&&(j.groups||[]).find(x=>x.id===a.group);
     const s=document.createElement("div"); s.className="bcf sbdlg"; s.style.zIndex=10060;
-    const act=async(action,w)=>{ s.remove(); if(PV){ applyLocal(a,action,w); await draw(); toast("Preview - sample tasks, nothing is saved."); return; } applyLocal(a,action,w); await draw(); if(!(await editTask(jid,tid,action,w))) await reload(); };
+    const act=async(action,w)=>{ s.remove(); applyLocal(a,action,w); await draw(); if(!(await editTask(jid,tid,action,w))) await reload(); };
     s.innerHTML=`<div class="bcfb sbdlg" role="dialog" aria-label="${E(a.name)}">
       <div class="djob" style="border-left:5px solid ${colorOf(j.id)};padding-left:8px">${E(j.name)}${g?" · "+E(g.name):""}</div>
       <div class="dname">${E(a.name)}</div>
       ${(a.photos||[]).length?`<div class="dph">${a.photos.map((p,i)=>purl[p]?`<img src="${E(purl[p])}" alt="Photo ${i+1} of ${E(a.name)}" data-ph>`:"").join("")}</div>`:""}
       ${a.meta?`<div class="ddesc">${E(a.meta)}</div>`:""}
       <div class="dwho">${a.status==="qc"?`Done by <b>${E(a.finishedBy||who.join(", ")||"?")}</b> - waiting for Kyle to check it`:who.length?`<b>${E(who.join(", "))}</b> ${a.status==="bend"?"- waiting on bending":"is on it"}`:"Nobody on it yet"}${a.by?` · added by ${E(a.by)}`:""}</div>
-      ${a.status!=="qc"?`<div class="lbl">${who.length?"Hand it to":"Take it - tap your name"}</div><div class="pp">${people().map(p=>`<button type="button" data-take="${E(p)}" class="${who.includes(p)?"me":""}">${E(p)}</button>`).join("")}</div>`:""}
+      ${a.status!=="qc"&&!viewOnly()?`<div class="lbl">${who.length?"Hand it to":"Take it - tap your name"}</div><div class="pp">${people().map(p=>`<button type="button" data-take="${E(p)}" class="${who.includes(p)?"me":""}">${E(p)}</button>`).join("")}</div>`:""}
       <div class="bcfa">
-        ${a.status!=="qc"&&who.length?`<button type="button" class="go" data-fin>✓ Done - ready to check</button>`:""}
+        ${!viewOnly()&&a.status!=="qc"&&who.length?`<button type="button" class="go" data-fin>✓ Done - ready to check</button>`:""}
         ${a.status==="qc"&&isAdmin()&&!kiosk()?`<button type="button" class="go" data-ok>✓ Checked - it's finished</button><button type="button" data-redo>Not finished - back to ${E(a.finishedBy||who[0]||"them")}</button>`:""}
-        ${(who.length||a.status==="qc")?`<button type="button" data-rel>Put back - nobody on it</button>`:""}
+        ${!viewOnly()&&(who.length||a.status==="qc")?`<button type="button" data-rel>Put back - nobody on it</button>`:""}
         <button type="button" data-x>Close</button></div></div>`;
     document.body.appendChild(s);
     s.querySelectorAll("[data-ph]").forEach(im=>im.onclick=e=>{ e.stopPropagation(); im.classList.toggle("full"); });
@@ -381,6 +350,13 @@ window.gvcBoardMode=function(){
   ["#app","#login","#chatFab"].forEach(s=>{ const e=document.querySelector(s); if(e) e.hidden=true; });
   window.gvcBoard();
 };
+
+
+/* Kyle's To do: tasks the crew finished, waiting for him to check (Dec 1) */
+if(window.GVC&&GVC.on) GVC.on("autoTodos",out=>{ try{ if(!isAdmin()||typeof jobs==="undefined") return out;
+  const hidden=new Set((typeof todos!=="undefined"?todos:[]).filter(t=>t.source==="auto").map(t=>t.text));
+  jobs.filter(live).forEach(j=>(j.assemblies||[]).forEach(a=>{ if(a.status!=="qc") return;
+    const text=`Check: ${a.name} (${jnum(j.name)||j.name})${a.finishedBy?" - done by "+a.finishedBy:""}`; if(!hidden.has(text)) out.push({text,c:"#9b4dff",job:j.id}); })); }catch(e){} return out; });
 
 /* ---------- in the job card: 📷 Photo task button + photos on task rows ---------- */
 if(window.GVC&&GVC.on) GVC.on("drawDlg:after",()=>{
