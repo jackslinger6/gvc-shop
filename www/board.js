@@ -467,3 +467,38 @@ if(window.GVC&&GVC.on) GVC.on("drawDlg:after",()=>{
   if(need.every(p=>purl[p])) put(); else signPh(need).then(put);
 });
 })();
+
+/* ---------- task steps checklist anywhere in the app (Dec 2) - Colton's task screen / Today use this too ----------
+   gvcSteps.html(jobId, task) -> tick-off list of the task's "What needs doing" lines (or "" if it has none).
+   Ticks save through gvc_board_step() (same as the shop board) and redraw in place. */
+(()=>{
+const E=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const list=a=>String((a&&a.meta)||"").split(/\n+/).map(x=>x.replace(/^\s*(?:[•\-*☐☑✓]|\d+[.)])\s*/,"").trim()).filter(Boolean);
+const tk=(a,st)=>((a&&a.steps_done)||[]).find(x=>x.s===st);
+const can=()=>!["viewer","parts"].includes(window.ME&&ME.role);
+const find=(jid,tid)=>{ const J=(typeof jobs!=="undefined"&&Array.isArray(jobs))?jobs:[]; const j=J.find(x=>x.id===jid); return j&&(j.assemblies||[]).find(x=>x.id===tid); };
+function inner(jid,a){ const L=list(a), dn=L.filter(x=>tk(a,x)).length;
+  return `<div class="gsl">Instructions${L.length>1?` · ${dn} of ${L.length} done`:""}</div>`+L.map((x,k)=>{ const t=tk(a,x);
+    return `<button type="button" class="gstp${t?" on":""}" data-gstp="${k}" ${can()?"":"disabled"} aria-pressed="${t?"true":"false"}"><span class="bx">${t?"✓":""}</span><span class="tw"><span class="tx">${E(x)}</span>${t&&t.by?`<i>${E(t.by)}</i>`:""}</span></button>`; }).join(""); }
+window.gvcSteps={ list, html:(jid,a)=>list(a).length?`<div class="gsteps" data-gj="${E(jid)}" data-gt="${E(a.id)}">${inner(jid,a)}</div>`:"" };
+document.addEventListener("click",async e=>{
+  const b=e.target.closest&&e.target.closest("[data-gstp]"); if(!b||b.disabled) return; const box=b.closest(".gsteps"); if(!box) return;
+  e.preventDefault(); e.stopPropagation();
+  const jid=box.dataset.gj, tid=box.dataset.gt, a=find(jid,tid)||box.__a; if(!a) return; box.__a=a;
+  const st=list(a)[+b.dataset.gstp]; if(!st) return; const was=!!tk(a,st), keep=a.steps_done;
+  a.steps_done=(a.steps_done||[]).filter(x=>x.s!==st).concat(was?[]:[{s:st,by:(window.ME&&ME.name)||"",at:new Date().toISOString()}]);
+  box.innerHTML=inner(jid,a);
+  const r=await sb.rpc("gvc_board_step",{p_job:jid,p_task:tid,p_step:st,p_done:!was});
+  if(r.error){ a.steps_done=keep; if(typeof toast==="function") toast("Couldn't save: "+r.error.message); }
+  else a.steps_done=(r.data&&r.data.steps_done)||a.steps_done;
+  document.querySelectorAll(`.gsteps[data-gj="${CSS.escape(jid)}"][data-gt="${CSS.escape(tid)}"]`).forEach(x=>{ x.__a=a; x.innerHTML=inner(jid,a); });
+},true);
+const css=document.createElement("style"); css.textContent=`
+.gsteps{margin-top:12px}.gsteps .gsl{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#9aa0a8);margin-bottom:2px}
+.gsteps .gstp{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;min-height:52px;padding:10px 12px;margin:6px 0;border-radius:12px;border:1px solid var(--line,#3a3e45);background:rgba(255,255,255,.04);color:inherit;font:600 16px Arial,sans-serif;cursor:pointer}
+.gsteps .gstp .bx{flex:0 0 28px;height:28px;border-radius:8px;border:2px solid #9aa0a8;display:flex;align-items:center;justify-content:center;font:900 19px Arial,sans-serif;color:#0b0d10}
+.gsteps .gstp.on .bx{background:#3ad06b;border-color:#3ad06b}.gsteps .gstp.on .tx{text-decoration:line-through;opacity:.6}
+.gsteps .gstp .tw i{display:block;font:400 12.5px Arial,sans-serif;color:var(--muted,#9aa0a8);font-style:normal;margin-top:2px}
+.gsteps .gstp:disabled{cursor:default}
+body.light .gsteps .gstp{background:#f2f3f5;border-color:#cfd3d8}`; document.head.appendChild(css);
+})();
