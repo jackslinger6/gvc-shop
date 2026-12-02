@@ -212,6 +212,8 @@ window.gvcPhotoTask=async function(o={}){
   const sh=document.createElement("div"); sh.className="bcf"; sh.style.zIndex=10070; document.body.appendChild(sh);
   let saved=0, busy=false;
   const keep=async()=>{ try{ if(DR) await DR.save(DKEY,{jid:f.jid,grp:f.grp==="__new"?"":f.grp,ng:f.ng||null,desc:f.desc,name:f.name,who:f.who,photos:f.photos.map(p=>({blob:p.blob}))}); }catch(e){} };
+  // typing: save the draft at most every 1.5 s (each save rewrites the photos too - on a phone that lagged every keystroke)
+  let kT=0; const keepSoon=()=>{ clearTimeout(kT); kT=setTimeout(keep,1500); };
   const has=()=>!!((f.desc||"").trim()||(f.name||"").trim()||f.photos.length);
   const autoName=()=>{ const t=String(f.desc||"").trim().replace(/\s+/g," "); if(!t) return ""; const s=t.split(/[.!?\n]/)[0]; return s.length>48?s.slice(0,48).replace(/\s+\S*$/,"")+"…":s; };
   const draw=()=>{ const j=list.find(x=>x.id===f.jid), G=(j&&j.groups)||[];
@@ -234,10 +236,11 @@ window.gvcPhotoTask=async function(o={}){
         const same=G.find(g=>g.name.toLowerCase()===nm.toLowerCase()); if(same){ f.grp=same.id; f.ng=null; }
         else { f.ng={id:uid(),name:nm}; f.grp=f.ng.id; } keep(); draw(); };
       q("#ptNgOk").onclick=addNg; q("#ptNg").onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); addNg(); } }; }
-    q("#ptDesc").oninput=e=>{ f.desc=e.target.value; q("#ptName").placeholder=autoName()||"e.g. Grind hinge weld"; keep(); };
-    q("#ptName").oninput=e=>{ f.name=e.target.value; keep(); };
+    q("#ptDesc").oninput=e=>{ f.desc=e.target.value; q("#ptName").placeholder=autoName()||"e.g. Grind hinge weld"; keepSoon(); };
+    q("#ptName").oninput=e=>{ f.name=e.target.value; keepSoon(); };
     sh.querySelectorAll("[data-w]").forEach(b=>b.onclick=()=>{ const p=b.dataset.w; f.who=f.who.includes(p)?f.who.filter(x=>x!==p):[...f.who,p]; keep(); draw(); });
-    q("#ptPh").onclick=async()=>{ if(!PH) return; const got=await PH.pick({title:"Photo of the spot",before:keep}); if(!got.length) return; got.forEach(b=>f.photos.push({blob:b})); await keep(); draw(); };
+    q("#ptPh").onclick=async()=>{ if(!PH) return; clearTimeout(kT); const got=await PH.pick({title:"Photo of the spot",before:keep}); if(!got.length) return;
+      got.forEach(b=>f.photos.push({blob:b})); draw(); keep(); };
     if(PH) PH.wire(sh,"pt",f.photos,()=>{ keep(); draw(); },keep);
     // 🎤 = Claude (Dec 2): what Kyle says is sorted into a board name + bullet points, and the assembly is picked if he names one
     q("#ptTalk").onclick=async()=>{ if(!window.gvcDictate) return; const t=await window.gvcDictate("What needs doing? Claude will sort it into steps."); if(!t) return;
@@ -255,13 +258,16 @@ window.gvcPhotoTask=async function(o={}){
       }catch(e){ raw(); f.heard=""; await keep(); draw(); q("#ptMsg").textContent="Claude couldn't sort it ("+(e.message||e)+") - your words are in as you said them."; return; }
       await keep(); draw(); };
     if(q("#ptHeard")) q("#ptHeard").onclick=()=>{ const d=sh.querySelector("#ptHeardTx"); if(d) d.hidden=!d.hidden; };
-    sh.querySelector("[data-x]").onclick=async()=>{ if(has()&&!(await confirmIn("Throw this task away?","What you typed and its photos will be deleted.","Throw away","Keep it"))) return; try{ DR&&await DR.clear(DKEY); }catch(e){} sh.remove(); if(o.onDone) o.onDone(saved); };
+    sh.querySelector("[data-x]").onclick=async()=>{ if(has()&&!(await confirmIn("Throw this task away?","What you typed and its photos will be deleted.","Throw away","Keep it"))) return; clearTimeout(kT); try{ DR&&await DR.clear(DKEY); }catch(e){} sh.remove(); if(o.onDone) o.onDone(saved); };
     const go=async more=>{ if(busy) return; const name=(f.name||"").trim()||autoName();
       if(!name&&!f.photos.length){ q("#ptMsg").textContent="Add a photo or say what needs doing first."; return; }
       if(!f.jid){ q("#ptMsg").textContent="Pick the job."; return; }
       if(f.grp==="__new"){ q("#ptMsg").textContent="Type the assembly name and tap Add (or pick General)."; return; }
       busy=true; q("#ptMsg").textContent="Saving…"; sh.querySelectorAll(".bcfa button").forEach(b=>b.disabled=true);
-      try{ const paths=[]; for(const p of f.photos) paths.push(await uploadPh(f.jid,p.blob));
+      clearTimeout(kT);
+      try{ const paths=[]; let n=0; for(const p of f.photos){ n++; q("#ptMsg").textContent=`Uploading photo ${n} of ${f.photos.length}…`;
+          paths.push(await Promise.race([uploadPh(f.jid,p.blob),new Promise((_,no)=>setTimeout(()=>no(new Error("photo upload timed out - check the wifi")),45000))])); }
+        q("#ptMsg").textContent="Saving the task…";
         const task={id:uid(),name:name||"See photo",meta:(f.desc||"").trim(),status:"ready",who:f.who.join(", "),final:false,photos:paths,board:true,by:me(),at:new Date().toISOString(),...(f.grp?{group:f.grp}:{})};
         const ng=f.ng&&f.ng.id===f.grp?f.ng:null;
         if(!(await addTask(f.jid,task,ng))) throw new Error("not saved");
