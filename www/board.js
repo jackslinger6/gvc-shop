@@ -34,6 +34,7 @@ css.textContent=`
 .sbv .sbh{display:flex;align-items:center;gap:14px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid #262a31;flex:none;flex-wrap:wrap}
 .sbv .sbh h1{margin:0;font-size:22px;letter-spacing:.06em}.sbv .sbh .dt{font-size:20px;color:#c9ced6;font-weight:700}.sbv .sbh .ck{font-size:20px;color:#9aa0a8;font-variant-numeric:tabular-nums}
 .sbv .sbh .sp{flex:1}
+.sbv .sbmain{flex:1;display:flex;flex-direction:column;min-height:0;position:relative}
 .sbv .sbh button{min-height:46px;border-radius:12px;border:1px solid #3a3e45;background:rgba(255,255,255,.06);color:inherit;font:700 15px Arial,sans-serif;padding:0 14px;cursor:pointer}
 .sbv .sbh button.go{background:#ff8a2a;border-color:#ff8a2a;color:#1b0f05}
 .sbv .jf{display:flex;gap:6px;flex-wrap:wrap}.sbv .jf button{min-height:40px;border-radius:999px;font-size:14px;padding:0 14px}.sbv .jf button.on{background:#eef0f3;color:#0b0d10;border-color:#eef0f3}
@@ -301,10 +302,12 @@ window.gvcBoard=async function(){
   // the shop login only looks (Kyle, Dec 1): Kyle assigns from his own login; crew mark their own tasks done in the app
   const viewOnly=()=>isKiosk();
   const ov=document.createElement("div"); ov.className="sbv"; ov.setAttribute("role","dialog"); ov.setAttribute("aria-label","Shop board");
-  ov.innerHTML=`<div class="sbh"><h1>SHOP BOARD</h1><span class="dt">Loading…</span></div>`; document.body.appendChild(ov);
+  ov.innerHTML=`<div class="sbmain"><div class="sbh"><h1>SHOP BOARD</h1><span class="dt">Loading…</span></div></div>`; document.body.appendChild(ov);
+  const main=ov.querySelector(".sbmain");
+  const FX=()=>window.gvcBoardFx||null;   // board-fx.js: motion, ticker, TV rotation (Dec 3)
   let jf=null;   // job filter: null = all
   let ch=null, poll=null, tick=null, rT=0;
-  const close=()=>{ if(isKiosk()) return; ov.remove(); BOARD=null; if(ch) try{ sb.removeChannel(ch); }catch(e){} clearInterval(poll); clearInterval(tick); };
+  const close=()=>{ if(isKiosk()) return; ov.remove(); BOARD=null; if(ch) try{ sb.removeChannel(ch); }catch(e){} clearInterval(poll); clearInterval(tick); try{ FX()&&FX().stop(); }catch(e){} };
   ov.__back=()=>{ close(); return true; };
   const reload=async()=>{ try{ await loadJobs(); }catch(e){ return; } await draw(); };
   const soon=()=>{ clearTimeout(rT); rT=setTimeout(reload,400); };
@@ -319,17 +322,19 @@ window.gvcBoard=async function(){
   const canTick=()=>!["viewer","parts"].includes(window.ME&&ME.role);
   const card=({j,a})=>{ const ph=(a.photos||[]), u=ph[0]&&purl[ph[0]], g=a.group&&(j.groups||[]).find(x=>x.id===a.group);
     const st=a.status==="bend"?`<span class="sbt bend">Waiting on bending</span>`:a.status==="prog"?`<span class="sbt prog">On it</span>`:a.status==="qc"?`<span class="sbt qc">To check${a.finishedBy?" · "+E(a.finishedBy):""}</span>`:"";
-    return `<div class="sbc" style="--jc:${colorOf(j.id)}" data-j="${E(j.id)}" data-t="${E(a.id)}" tabindex="0" role="button" aria-label="${E(a.name)} - ${E(j.name)}">
+    const L0=steps(a), dn0=L0.filter(x=>ticked(a,x)).length;
+    return `<div class="sbc" style="--jc:${colorOf(j.id)}${L0.length>1?`;--pg:${(dn0/L0.length*100).toFixed(1)}%`:""}" data-j="${E(j.id)}" data-t="${E(a.id)}" data-st="${E(a.status||"ready")}"${a.status==="prog"&&a.takenAt?` data-since="${E(a.takenAt)}"`:""} tabindex="0" role="button" aria-label="${E(a.name)} - ${E(j.name)}">
       <div class="sj">${E(jnum(j.name)||j.name)}${g?" · "+E(g.name):""}</div><div class="sn">${E(a.name)}</div>${u?`<img src="${E(u)}" alt="">`:""}
       <div class="sm">${ph.length>1?`<span>${ph.length} photos</span>`:""}${(()=>{ const L=steps(a); if(L.length<2) return a.meta?`<span>Tap for details</span>`:""; const dn=L.filter(x=>ticked(a,x)).length;
-        return `<span class="sps${dn===L.length?" all":""}">☑ ${dn} of ${L.length}</span>`; })()}${st}</div></div>`; };
+        return `<span class="sps${dn===L.length?" all":""}">☑ ${dn} of ${L.length}</span>`; })()}${st}<span class="sbtm"></span></div>${L0.length>1?`<div class="sbpg"><i></i></div>`:""}</div>`; };
   async function draw(){
     const C=cards(); await signPh(C.flatMap(x=>(x.a.photos||[]).slice(0,1)));
     const avail=C.filter(x=>x.a.status!=="qc"&&!wl(x.a).length), check=C.filter(x=>x.a.status==="qc");
     const P=people(); const mine=p=>C.filter(x=>x.a.status!=="qc"&&wl(x.a).includes(p));
     const js=src().filter(onBoard);
     const d=new Date();
-    ov.innerHTML=`<div class="sbh"><h1>SHOP BOARD</h1><span class="dt">${d.toLocaleDateString("en-CA",{weekday:"long",month:"long",day:"numeric"})}</span><span class="ck"></span>
+    const fx=FX(); if(fx) try{ fx.before(main); }catch(e){}
+    main.innerHTML=`<div class="sbh"><h1>SHOP BOARD</h1><span class="dt">${d.toLocaleDateString("en-CA",{weekday:"long",month:"long",day:"numeric"})}</span><span class="ck"></span>
       ${js.length>1?`<div class="jf"><button type="button" data-jf="" class="${jf?"":"on"}">All jobs</button>${js.map(j=>`<button type="button" data-jf="${E(j.id)}" class="${jf===j.id?"on":""}" style="box-shadow:inset 4px 0 0 ${colorOf(j.id)}">${E(jnum(j.name)||j.name)}</button>`).join("")}</div>`:""}
       <span class="sp"></span>${isAdmin()&&!kiosk()?`<button type="button" class="go" data-add>📷 + Task</button>`:""}${isKiosk()?`<button type="button" data-out title="Sign the board out">⏻</button>`:`<button type="button" data-close>✕ Close</button>`}</div>
       <div class="sbg">
@@ -343,6 +348,7 @@ window.gvcBoard=async function(){
     const ad=ov.querySelector("[data-add]"); if(ad) ad.onclick=()=>window.gvcPhotoTask({jobId:jf||undefined,onDone:n=>{ if(n) reload(); }});
     const out=ov.querySelector("[data-out]"); if(out) out.onclick=async()=>{ if(await confirmIn("Sign the board out?","The board stops showing until someone signs in again.","Sign out","Cancel")){ try{ await sb.auth.signOut(); }catch(e){} location.reload(); } };
     ov.querySelectorAll(".sbc").forEach(wireCard);
+    if(fx) try{ fx.after(main,{jobs:src(),cards:C,people:P,kiosk:kiosk(),admin:isAdmin(),offToday,open:openCard}); }catch(e){ console.warn("board fx",e); }
   }
   /* drop a card on a column */
   async function dropOn(jid,tid,target){
@@ -431,8 +437,9 @@ window.gvcBoard=async function(){
       s.remove(); if(!(await deleteTask(jid,tid))) toast("Couldn't delete that task."); await reload(); };
     q("[data-x]").onclick=()=>s.remove();
   }
-  BOARD={draw,reload,close:()=>{ if(isKiosk()) return; ov.remove(); BOARD=null; if(ch) try{ sb.removeChannel(ch); }catch(e){} clearInterval(poll); clearInterval(tick); }};
+  BOARD={draw,reload,close:()=>{ if(isKiosk()) return; ov.remove(); BOARD=null; if(ch) try{ sb.removeChannel(ch); }catch(e){} clearInterval(poll); clearInterval(tick); try{ FX()&&FX().stop(); }catch(e){} }};
   try{ await loadJobs(); }catch(e){ ov.innerHTML=`<div class="sbh"><h1>SHOP BOARD</h1><span class="dt">Couldn't load: ${E(e.message||e)}</span>${isKiosk()?"":`<button type="button" data-close>✕ Close</button>`}</div>`; const c=ov.querySelector("[data-close]"); if(c) c.onclick=close; BOARD=null; return; }
+  try{ FX()&&FX().start(ov,{reload}); }catch(e){ console.warn("board fx",e); }
   await draw();
   try{ ch=sb.channel("gvc_board_"+uid()).on("postgres_changes",{event:"*",schema:"public",table:"gvc_jobs"},soon).on("postgres_changes",{event:"*",schema:"public",table:"gvc_plan"},soon).subscribe(); }catch(e){}
   poll=setInterval(reload,60000);   // backup if the live link drops (a TV runs all day)
