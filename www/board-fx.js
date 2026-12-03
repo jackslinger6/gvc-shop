@@ -106,6 +106,7 @@ const FAB=()=>(typeof FAB_STAGES!=="undefined"?FAB_STAGES:["bending","fab","pain
 const live=j=>j&&!j.archived&&!j.sample&&j.id!=="inventory"&&j.stage!=="done"&&!j.ongoing;
 const wl=a=>String(a.who||"").split(",").map(x=>x.trim()).filter(Boolean);
 const dur=ms=>{ const m=Math.max(0,Math.floor(ms/6e4)); return m<1?"just now":m<60?`${m} min`:`${Math.floor(m/60)}h ${String(m%60).padStart(2,"0")}m`; };
+const left=ms=>ms<6e4?"under a minute":dur(ms);
 const hm=min=>{ const h=Math.floor(min/60), m=min%60; return `${h>12?h-12:h}:${String(m).padStart(2,"0")}`; };
 
 /* the shop day (same as punch.js) */
@@ -114,12 +115,12 @@ function shiftChip(){
   const d=new Date(), wd=d.getDay(); if(wd===0||wd===6) return null;
   const now=d.getHours()*60+d.getMinutes()+d.getSeconds()/60;
   if(now<DAY.start-60||now>=DAY.end+30) return null;
-  if(now<DAY.start) return {t:`🔧 Start at 8:00 · ${dur((DAY.start-now)*6e4)}`,c:""};
+  if(now<DAY.start) return {t:`🔧 Start at 8:00 · ${left((DAY.start-now)*6e4)}`,c:""};
   if(now>=DAY.end) return {t:"🏁 That's the day - good work",c:"now"};
   const br=DAY.breaks.find(b=>now>=b.a&&now<b.b); if(br) return {t:`${br.i} ${br.n} break · back at ${hm(br.b)}`,c:"now"};
-  const nx=DAY.breaks.find(b=>b.a>now), left=nx?nx.a-now:DAY.end-now;
-  const label=nx?`${nx.i} ${nx.n} in ${dur(left*6e4)}`:`🏁 Home time in ${dur(left*6e4)}`;
-  return {t:label,c:left<=5?"soon":""};
+  const nx=DAY.breaks.find(b=>b.a>now), mins=nx?nx.a-now:DAY.end-now;
+  const label=nx?`${nx.i} ${nx.n} in ${left(mins*6e4)}`:`🏁 Home time in ${left(mins*6e4)}`;
+  return {t:label,c:mins<=5?"soon":""};
 }
 
 /* weather - Grande Prairie */
@@ -338,7 +339,7 @@ const matches=(root,grp)=>{ const r=norm(root), g=norm(grp); if(!r||!g) return f
 const noModel=new Map();   // job no -> time we found it has no model (check again in an hour)
 let modelTurn=0;
 async function showModel(){
-  const ctx=S.ctx||{}; if(!window.sb) return false;
+  const ctx=S.ctx||{}; if(typeof sb==="undefined") return false;
   let c; try{ c=document.createElement("canvas"); if(!(c.getContext("webgl2")||c.getContext("webgl"))) return false; }catch(e){ return false; }
   const J=(ctx.jobs||[]).filter(live).filter(j=>FAB().includes(j.stage)&&jnum(j.name)&&!(noModel.get(jnum(j.name))>Date.now()-36e5))
     .sort((a,b)=>(b.assemblies||[]).filter(x=>x.status!=="done").length-(a.assemblies||[]).filter(x=>x.status!=="done").length);
@@ -379,7 +380,7 @@ async function showModel(){
   S.sl.appendChild(m.renderer.domElement);
   const fit=()=>{ const w=S.sl.clientWidth||innerWidth, h=S.sl.clientHeight||innerHeight/2; m.renderer.setSize(w,h,false); m.cam.aspect=w/h; m.cam.updateProjectionMatrix(); };
   fit(); m.fit=fit; window.addEventListener("resize",fit);
-  const dist=m.rad/Math.sin(m.cam.fov*Math.PI/360)*(m.cam.aspect<1?1.6:1.02);
+  const dist=m.rad/Math.sin(m.cam.fov*Math.PI/360)*(m.cam.aspect<1?1.1:0.62);
   cancelAnimationFrame(m.raf);
   let last=performance.now();
   const frame=t=>{ if(!S||S.model!==m) return; const dt=Math.min(.1,(t-last)/1000); last=t; m.ang+=dt*(Math.PI*2/40);
