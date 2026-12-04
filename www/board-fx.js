@@ -79,8 +79,10 @@ css.textContent=`
 .fxsl canvas{display:block;width:100%!important;height:100%!important}
 .sbv .fxbgv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;pointer-events:none;opacity:.42;filter:blur(2px) saturate(.8) brightness(.8);transform:scale(1.04);transition:opacity 1.4s ease,filter 1.4s ease,transform 1.4s ease}
 .sbv.fxvidfocus .fxbgv{opacity:1;filter:none;transform:none}
+.sbv.fxquiet .fxbgv{opacity:.07}
+.sbv.fxhasv.fxquiet .col{background:rgba(19,22,26,.92)}
 .sbv.fxhasv .fxbg{opacity:.35}
-.sbv.fxhasv .col{background:rgba(19,22,26,.42);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.sbv.fxhasv .col{transition:background .9s ease;background:rgba(19,22,26,.42);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
 .sbv.fxhasv .col .ch{background:rgba(11,13,16,.55)}
 .sbv .fxsl.vidonly{background:transparent}
 .sbv.fxvidfocus .sbh{background:rgba(11,13,16,.55)}
@@ -169,7 +171,10 @@ function start(ov,api){
   getWx().then(w=>{ if(!S) return; S.wx=w; updHead(); updTicker(); });
 }
 function stop(){ if(!S) return; S.iv.forEach(clearInterval); try{ S.ov.removeEventListener("pointerdown",onTap,true); }catch(e){} disposeModel(); disposeVideo(); if(S.sp) S.sp.cv.remove(); document.querySelectorAll(".fxdone").forEach(x=>x.remove()); S=null; }
-function onTap(e){ if(!S) return; S.pauseUntil=Date.now()+3*60000; if(SCREENS[S.screen].k!=="board"){ e.preventDefault(); e.stopPropagation(); go(0); } }
+function onTap(e){ if(!S) return; S.pauseUntil=Date.now()+3*60000; quiet(true);
+  if(SCREENS[S.screen].k!=="board"){ e.preventDefault(); e.stopPropagation(); go(0); } }
+/* someone is using the board: the truck fades almost out and the columns go solid until the 3-minute hold is over */
+function quiet(on){ if(!S) return; S.ov.classList.toggle("fxquiet",on); }
 function shift(){ if(!S) return; const r=()=>Math.round(Math.random()*4-2); S.ov.style.setProperty("--fxx",r()+"px"); S.ov.style.setProperty("--fxy",r()+"px"); }
 
 /* ---------- before / after each redraw ---------- */
@@ -259,6 +264,7 @@ function everySecond(){
   if(!tvOn()){ if(S.screen) go(0); if(S.vid) disposeVideo(); return; }
   if(Date.now()<S.pauseUntil) return;
   if(document.querySelector(".bcf")) return;   // a task card / pop-up is open
+  if(S.ov.classList.contains("fxquiet")) quiet(false);
   if(Date.now()-S.since>=SCREENS[S.screen].s*1000) go((S.screen+1)%SCREENS.length);
 }
 
@@ -425,7 +431,7 @@ async function ensureBgVideo(){
     if(!ok){ try{ el.removeAttribute("src"); el.load(); }catch(e){} continue; }
     const bg=S.ov.querySelector(".fxbg"); if(bg) bg.after(el); else S.ov.prepend(el);
     S.vid={no,el}; S.ov.classList.add("fxhasv");
-    try{ el.playbackRate=isFinite(el.duration)&&el.duration>0?Math.max(.1,Math.min(1,el.duration/LAP_BG)):.25; }catch(e){}
+    try{ el.playbackRate=isFinite(el.duration)&&el.duration>0?Math.max(.1,Math.min(2.5,el.duration/LAP_BG)):.25; }catch(e){}
     try{ const pr=el.play(); if(pr&&pr.catch) pr.catch(()=>{}); }catch(e){}
     return;
   }
@@ -443,7 +449,7 @@ async function showVideo(j,no,active){
    the speed eases between the two over ~1.5 s */
 const LAP_FOCUS=40, LAP_BG=90;
 function vidRate(focus){ const v=S&&S.vid; if(!v) return; const el=v.el, d=el.duration;
-  const to=isFinite(d)&&d>0?Math.max(.1,Math.min(1,d/(focus?LAP_FOCUS:LAP_BG))):(focus?.5:.25);
+  const to=isFinite(d)&&d>0?Math.max(.1,Math.min(2.5,d/(focus?LAP_FOCUS:LAP_BG))):(focus?.5:.25);
   cancelAnimationFrame(v.rr||0); const from=el.playbackRate||1, t0=performance.now();
   const st=t=>{ if(!S||S.vid!==v) return; const k=Math.min(1,(t-t0)/1500), e=k*k*(3-2*k); try{ el.playbackRate=from+(to-from)*e; }catch(_){} if(k<1) v.rr=requestAnimationFrame(st); };
   v.rr=requestAnimationFrame(st); }
