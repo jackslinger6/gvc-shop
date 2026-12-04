@@ -301,7 +301,7 @@ function placeSlide(){ if(!S||!S.main) return; const h=S.main.querySelector(".sb
 async function go(i){
   if(!S) return; const was=SCREENS[S.screen].k; S.screen=i; S.since=Date.now(); const k=SCREENS[i].k;
   updHead();
-  if(k!=="model"){ S.ov.classList.remove("fxvidfocus"); S.sl.classList.remove("vidonly"); }
+  if(k!=="model"){ if(S.ov.classList.contains("fxvidfocus")) vidRate(false); S.ov.classList.remove("fxvidfocus"); S.sl.classList.remove("vidonly"); }
   if(k==="board"){ S.sl.classList.remove("on"); S.ov.classList.remove("fxslid"); pauseModel(); return; }
   placeSlide();
   const ok=k==="model"?await showModel():showProg();
@@ -425,6 +425,7 @@ async function ensureBgVideo(){
     if(!ok){ try{ el.removeAttribute("src"); el.load(); }catch(e){} continue; }
     const bg=S.ov.querySelector(".fxbg"); if(bg) bg.after(el); else S.ov.prepend(el);
     S.vid={no,el}; S.ov.classList.add("fxhasv");
+    try{ el.playbackRate=isFinite(el.duration)&&el.duration>0?Math.max(.1,Math.min(1,el.duration/LAP_BG)):.25; }catch(e){}
     try{ const pr=el.play(); if(pr&&pr.catch) pr.catch(()=>{}); }catch(e){}
     return;
   }
@@ -434,10 +435,18 @@ async function showVideo(j,no,active){
   const v=S&&S.vid; if(!v||v.no!==no) return null;
   S.sl.innerHTML=`<div class="t1">${E(no)} · ${E(jrest(j.name))}</div><div class="t2">${active.size?"Being worked on now":""}</div>
     <div class="lg vid">${[...active.entries()].map(([n,p])=>`<div>${E(n)}${p.size?`<i>${E([...p].join(", "))}</i>`:""}</div>`).join("")}</div>`;
-  S.sl.classList.add("vidonly"); S.ov.classList.add("fxvidfocus");
-  try{ v.el.currentTime=v.el.currentTime; const pr=v.el.play(); if(pr&&pr.catch) pr.catch(()=>{}); }catch(e){}
+  S.sl.classList.add("vidonly"); S.ov.classList.add("fxvidfocus"); vidRate(true);
+  try{ const pr=v.el.play(); if(pr&&pr.catch) pr.catch(()=>{}); }catch(e){}
   return true;
 }
+/* orbit speed: one lap takes LAP_FOCUS s on the 3D turn and LAP_BG s behind the board, whatever the file's own length;
+   the speed eases between the two over ~1.5 s */
+const LAP_FOCUS=40, LAP_BG=90;
+function vidRate(focus){ const v=S&&S.vid; if(!v) return; const el=v.el, d=el.duration;
+  const to=isFinite(d)&&d>0?Math.max(.1,Math.min(1,d/(focus?LAP_FOCUS:LAP_BG))):(focus?.5:.25);
+  cancelAnimationFrame(v.rr||0); const from=el.playbackRate||1, t0=performance.now();
+  const st=t=>{ if(!S||S.vid!==v) return; const k=Math.min(1,(t-t0)/1500), e=k*k*(3-2*k); try{ el.playbackRate=from+(to-from)*e; }catch(_){} if(k<1) v.rr=requestAnimationFrame(st); };
+  v.rr=requestAnimationFrame(st); }
 function disposeVideo(){ const v=S&&S.vid; if(!v) return; try{ v.el.pause(); v.el.removeAttribute("src"); v.el.load(); v.el.remove(); }catch(e){} S.ov.classList.remove("fxhasv","fxvidfocus"); S.vid=null; }
 function pauseModel(){ const m=S&&S.model; if(!m) return; cancelAnimationFrame(m.raf); m.raf=0; if(m.fit) window.removeEventListener("resize",m.fit); }
 function disposeModel(){ const m=S&&S.model; if(!m) return; pauseModel(); try{ m.scene.traverse(o=>{ if(o.geometry) o.geometry.dispose(); }); m.steel.dispose(); m.hot.dispose(); m.renderer.dispose(); m.renderer.forceContextLoss&&m.renderer.forceContextLoss(); m.renderer.domElement.remove(); }catch(e){} S.model=null; }
