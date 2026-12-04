@@ -10,6 +10,7 @@
      - bottom ticker: parts arrived / ready for pickup / on order, jobs coming up, tasks done today, job progress, safety tip
      - TV mode (always on the shop login; 📺 button on Kyle's board): Board 90 s → spinning 3D of the job on the floor
        (jobs/<job>/model/_assembly.glb, assemblies with open tasks in orange) 40 s → Progress 25 s → Board.
+       If the job has a rendered orbit video (jobs/<job>/model/_orbit.mp4, e.g. the Blender orbit of 1087WT), that plays instead.
        Any tap goes back to the board and holds the rotation for 3 minutes. Never rotates with a task card open.
      - burn-in guard: the whole board shifts by a pixel or two every few minutes */
 (()=>{
@@ -76,6 +77,8 @@ css.textContent=`
 .fxsl .t1{position:absolute;left:24px;top:16px;z-index:2;font:900 34px Arial,sans-serif;letter-spacing:.02em;text-shadow:0 2px 12px #000}
 .fxsl .t2{position:absolute;left:24px;top:58px;z-index:2;font:600 18px Arial,sans-serif;color:#9aa0a8;text-shadow:0 2px 12px #000}
 .fxsl canvas{display:block;width:100%!important;height:100%!important}
+.fxsl video.fxvid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;display:block}
+.fxsl .lg.vid div{border-left-color:#2f8ff0}
 .fxsl .lg{position:absolute;left:24px;bottom:20px;z-index:2;display:flex;flex-direction:column;gap:8px;max-width:46%}
 .fxsl .lg div{font:700 19px Arial,sans-serif;background:rgba(11,13,16,.78);border:1px solid #30353d;border-left:6px solid #ff8a2a;border-radius:10px;padding:8px 12px}
 .fxsl .lg div i{font-style:normal;color:#9aa0a8;font-weight:600;margin-left:8px}
@@ -159,7 +162,7 @@ function start(ov,api){
   S.iv.push(setInterval(async()=>{ S.wx=await getWx()||S.wx; updHead(); updTicker(); },20*60000));
   getWx().then(w=>{ if(!S) return; S.wx=w; updHead(); updTicker(); });
 }
-function stop(){ if(!S) return; S.iv.forEach(clearInterval); try{ S.ov.removeEventListener("pointerdown",onTap,true); }catch(e){} disposeModel(); if(S.sp) S.sp.cv.remove(); document.querySelectorAll(".fxdone").forEach(x=>x.remove()); S=null; }
+function stop(){ if(!S) return; S.iv.forEach(clearInterval); try{ S.ov.removeEventListener("pointerdown",onTap,true); }catch(e){} disposeModel(); disposeVideo(); if(S.sp) S.sp.cv.remove(); document.querySelectorAll(".fxdone").forEach(x=>x.remove()); S=null; }
 function onTap(e){ if(!S) return; S.pauseUntil=Date.now()+3*60000; if(SCREENS[S.screen].k!=="board"){ e.preventDefault(); e.stopPropagation(); go(0); } }
 function shift(){ if(!S) return; const r=()=>Math.round(Math.random()*4-2); S.ov.style.setProperty("--fxx",r()+"px"); S.ov.style.setProperty("--fxy",r()+"px"); }
 
@@ -348,9 +351,12 @@ async function showModel(){
   const open=(j.assemblies||[]).filter(a=>a.status!=="done"&&a.status!=="qc");
   const active=new Map();   // group name -> people on it
   open.forEach(a=>{ const g=a.group&&(j.groups||[]).find(x=>x.id===a.group); if(!g) return; const s=active.get(g.name)||new Set(); wl(a).forEach(p=>s.add(p)); active.set(g.name,s); });
+  // rendered orbit video (jobs/<job>/model/_orbit.mp4) beats the live 3D when the job has one
+  const V=await showVideo(j,no,active);
+  if(V!==null) return V;
   const M=S.model;
   if(!M||M.no!==no){
-    disposeModel();
+    disposeModel(); disposeVideo();
     S.sl.innerHTML=`<div class="t1">${E(no)} · ${E(jrest(j.name))}</div><div class="t2">Loading the 3D model…</div><div class="ld">Loading the 3D model…</div>`;
     let url; try{ const r=await sb.storage.from("gvc-parts").createSignedUrl(`jobs/${no}/model/_assembly.glb`,60*60*12); if(r.error||!r.data) throw r.error||new Error("no model"); url=r.data.signedUrl; }
     catch(e){ noModel.set(no,Date.now()); return false; }
@@ -392,7 +398,31 @@ async function showModel(){
   m.raf=requestAnimationFrame(frame);
   return true;
 }
-function pauseModel(){ const m=S&&S.model; if(!m) return; cancelAnimationFrame(m.raf); m.raf=0; if(m.fit) window.removeEventListener("resize",m.fit); }
+const noVideo=new Map();   // job no -> time we found it has no orbit video
+async function showVideo(j,no,active){
+  if(noVideo.get(no)>Date.now()-36e5) return null;
+  let v=S.vid;
+  if(!v||v.no!==no){
+    let url; try{ const r=await sb.storage.from("gvc-parts").createSignedUrl(`jobs/${no}/model/_orbit.mp4`,60*60*12); if(r.error||!r.data) throw r.error||new Error("no video"); url=r.data.signedUrl; }
+    catch(e){ noVideo.set(no,Date.now()); return null; }
+    if(!S) return false;
+    disposeVideo(); disposeModel();
+    const el=document.createElement("video"); el.className="fxvid"; el.muted=true; el.loop=true; el.playsInline=true; el.autoplay=true; el.preload="auto";
+    el.setAttribute("muted",""); el.setAttribute("playsinline",""); el.src=url;
+    const ok=await new Promise(res=>{ const t=setTimeout(()=>res(el.readyState>=2),15000); el.addEventListener("loadeddata",()=>{ clearTimeout(t); res(true); },{once:true}); el.addEventListener("error",()=>{ clearTimeout(t); res(false); },{once:true}); });
+    if(!S) return false;
+    if(!ok){ noVideo.set(no,Date.now()); return null; }
+    v=S.vid={no,el};
+  }
+  const names=[...active.keys()];
+  S.sl.innerHTML=`<div class="t1">${E(no)} · ${E(jrest(j.name))}</div><div class="t2">${names.length?"Being worked on now":""}</div>
+    <div class="lg vid">${[...active.entries()].map(([n,p])=>`<div>${E(n)}${p.size?`<i>${E([...p].join(", "))}</i>`:""}</div>`).join("")}</div>`;
+  S.sl.prepend(v.el);
+  try{ const pr=v.el.play(); if(pr&&pr.catch) pr.catch(()=>{}); }catch(e){}
+  return true;
+}
+function disposeVideo(){ const v=S&&S.vid; if(!v) return; try{ v.el.pause(); v.el.removeAttribute("src"); v.el.load(); v.el.remove(); }catch(e){} S.vid=null; }
+function pauseModel(){ if(S&&S.vid) try{ S.vid.el.pause(); }catch(e){} const m=S&&S.model; if(!m) return; cancelAnimationFrame(m.raf); m.raf=0; if(m.fit) window.removeEventListener("resize",m.fit); }
 function disposeModel(){ const m=S&&S.model; if(!m) return; pauseModel(); try{ m.scene.traverse(o=>{ if(o.geometry) o.geometry.dispose(); }); m.steel.dispose(); m.hot.dispose(); m.renderer.dispose(); m.renderer.forceContextLoss&&m.renderer.forceContextLoss(); m.renderer.domElement.remove(); }catch(e){} S.model=null; }
 
 window.gvcBoardFx={start,stop,before,after,_test:{go:i=>go(i),shiftChip,matches,tickerItems:()=>S?tickerItems():[]}};

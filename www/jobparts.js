@@ -558,8 +558,8 @@ window.gvcAsmData=async jobNo=>{ const path=await asmPath(jobNo); let rows=[]; t
 /* ---- 3D models: STEP files named <part number>.step (folded, from Fusion) -> jobs/<job>/model/, sets model_path ---- */
 function import3dBox(jobNo,jobName,rows){
   const box=$("#jpImpBox");
-  box.innerHTML=`<div class="imp">Pick STEP files (folded parts from Fusion) named with the part number, e.g. <b>PULLOUTLIGHT.1.step</b>, or a zip of them. Each one goes on the part with that number; a part that already has a model gets the new one. A <b>.glb</b> file becomes the job's whole-assembly 3D.
-    <div class="row" style="margin-top:8px;align-items:center"><input type="file" id="jp3Files" multiple accept=".step,.stp,.STEP,.STP,.zip,.glb"><button class="btn primary sm" type="button" id="jp3Go">Upload to ${esc(jobNo)}</button><button class="btn sm" type="button" id="jp3Cancel">Cancel</button></div>
+  box.innerHTML=`<div class="imp">Pick STEP files (folded parts from Fusion) named with the part number, e.g. <b>PULLOUTLIGHT.1.step</b>, or a zip of them. Each one goes on the part with that number; a part that already has a model gets the new one. A <b>.glb</b> file becomes the job's whole-assembly 3D. An <b>.mp4</b> becomes the orbit video the shop TV plays for this job.
+    <div class="row" style="margin-top:8px;align-items:center"><input type="file" id="jp3Files" multiple accept=".step,.stp,.STEP,.STP,.zip,.glb,.mp4"><button class="btn primary sm" type="button" id="jp3Go">Upload to ${esc(jobNo)}</button><button class="btn sm" type="button" id="jp3Cancel">Cancel</button></div>
     <div id="jp3Msg" class="tnote" style="margin-top:6px"></div></div>`;
   $("#jp3Cancel").onclick=()=>{ box.innerHTML=""; };
   $("#jp3Go").onclick=async()=>{
@@ -570,6 +570,7 @@ function import3dBox(jobNo,jobName,rows){
       for(const f of fs){
         if(/\.zip$/i.test(f.name)){ msg.textContent=`Reading ${f.name}…`; for(const e of await unzip(await f.arrayBuffer())) if(/\.(step|stp)$/i.test(e.name)) list.push(new File([await e.data()],e.name.split("/").pop())); }
         else if(/\.glb$/i.test(f.name)){ msg.textContent="Uploading the assembly…"; const up=await sb.storage.from("gvc-parts").upload(`jobs/${jobNo}/model/_assembly.glb`,f,{upsert:true,contentType:"model/gltf-binary"}); if(up.error) throw up.error; delete asmCache[jobNo]; done.push("whole assembly"); }
+        else if(/\.mp4$/i.test(f.name)){ msg.textContent="Uploading the orbit video…"; const up=await sb.storage.from("gvc-parts").upload(`jobs/${jobNo}/model/_orbit.mp4`,f,{upsert:true,contentType:"video/mp4"}); if(up.error) throw up.error; done.push("shop TV orbit video"); }
         else list.push(f);
       }
       let n=0;
