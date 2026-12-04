@@ -10,6 +10,7 @@
      - bottom ticker: parts arrived / ready for pickup / on order, jobs coming up, tasks done today, job progress, safety tip
      - TV mode (always on the shop login; 📺 button on Kyle's board): Board 90 s → spinning 3D of the job on the floor
        (jobs/<job>/model/_assembly.glb, assemblies with open tasks in orange) 40 s → Progress 25 s → Board.
+       If the job has a rendered orbit video (jobs/<job>/model/_orbit.mp4, e.g. the Blender orbit of 1087WT), that plays instead.
        Any tap goes back to the board and holds the rotation for 3 minutes. Never rotates with a task card open.
      - burn-in guard: the whole board shifts by a pixel or two every few minutes */
 (()=>{
@@ -76,6 +77,14 @@ css.textContent=`
 .fxsl .t1{position:absolute;left:24px;top:16px;z-index:2;font:900 34px Arial,sans-serif;letter-spacing:.02em;text-shadow:0 2px 12px #000}
 .fxsl .t2{position:absolute;left:24px;top:58px;z-index:2;font:600 18px Arial,sans-serif;color:#9aa0a8;text-shadow:0 2px 12px #000}
 .fxsl canvas{display:block;width:100%!important;height:100%!important}
+.sbv .fxbgv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;pointer-events:none;opacity:.42;filter:blur(2px) saturate(.8) brightness(.8);transform:scale(1.04);transition:opacity 1.4s ease,filter 1.4s ease,transform 1.4s ease}
+.sbv.fxvidfocus .fxbgv{opacity:1;filter:none;transform:none}
+.sbv.fxhasv .fxbg{opacity:.35}
+.sbv.fxhasv .col{background:rgba(19,22,26,.42);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.sbv.fxhasv .col .ch{background:rgba(11,13,16,.55)}
+.sbv .fxsl.vidonly{background:transparent}
+.sbv.fxvidfocus .sbh{background:rgba(11,13,16,.55)}
+.fxsl .lg.vid div{border-left-color:#2f8ff0}
 .fxsl .lg{position:absolute;left:24px;bottom:20px;z-index:2;display:flex;flex-direction:column;gap:8px;max-width:46%}
 .fxsl .lg div{font:700 19px Arial,sans-serif;background:rgba(11,13,16,.78);border:1px solid #30353d;border-left:6px solid #ff8a2a;border-radius:10px;padding:8px 12px}
 .fxsl .lg div i{font-style:normal;color:#9aa0a8;font-weight:600;margin-left:8px}
@@ -159,7 +168,7 @@ function start(ov,api){
   S.iv.push(setInterval(async()=>{ S.wx=await getWx()||S.wx; updHead(); updTicker(); },20*60000));
   getWx().then(w=>{ if(!S) return; S.wx=w; updHead(); updTicker(); });
 }
-function stop(){ if(!S) return; S.iv.forEach(clearInterval); try{ S.ov.removeEventListener("pointerdown",onTap,true); }catch(e){} disposeModel(); if(S.sp) S.sp.cv.remove(); document.querySelectorAll(".fxdone").forEach(x=>x.remove()); S=null; }
+function stop(){ if(!S) return; S.iv.forEach(clearInterval); try{ S.ov.removeEventListener("pointerdown",onTap,true); }catch(e){} disposeModel(); disposeVideo(); if(S.sp) S.sp.cv.remove(); document.querySelectorAll(".fxdone").forEach(x=>x.remove()); S=null; }
 function onTap(e){ if(!S) return; S.pauseUntil=Date.now()+3*60000; if(SCREENS[S.screen].k!=="board"){ e.preventDefault(); e.stopPropagation(); go(0); } }
 function shift(){ if(!S) return; const r=()=>Math.round(Math.random()*4-2); S.ov.style.setProperty("--fxx",r()+"px"); S.ov.style.setProperty("--fxy",r()+"px"); }
 
@@ -173,6 +182,7 @@ function after(main,ctx){
   S.ctx=ctx; S.kiosk=!!ctx.kiosk; S.main=main;
   S.ov.classList.toggle("fxtvon",tvOn());
   updHead(); updTimes();
+  if(tvOn()) ensureBgVideo(); else if(S.vid) disposeVideo();
   const prev=S.prev, first=S.first; S.first=false;
   const taskOf=(jid,tid)=>{ const j=(ctx.jobs||[]).find(x=>x.id===jid); return j&&(j.assemblies||[]).find(x=>x.id===tid); };
   const seen=new Set();
@@ -246,7 +256,7 @@ function everySecond(){
   if(!S) return;
   const ch=shiftChip(), k=ch?ch.t+ch.c:""; if(k!==lastChip){ lastChip=k; updHead(); }
   // TV rotation
-  if(!tvOn()){ if(S.screen) go(0); return; }
+  if(!tvOn()){ if(S.screen) go(0); if(S.vid) disposeVideo(); return; }
   if(Date.now()<S.pauseUntil) return;
   if(document.querySelector(".bcf")) return;   // a task card / pop-up is open
   if(Date.now()-S.since>=SCREENS[S.screen].s*1000) go((S.screen+1)%SCREENS.length);
@@ -291,6 +301,7 @@ function placeSlide(){ if(!S||!S.main) return; const h=S.main.querySelector(".sb
 async function go(i){
   if(!S) return; const was=SCREENS[S.screen].k; S.screen=i; S.since=Date.now(); const k=SCREENS[i].k;
   updHead();
+  if(k!=="model"){ if(S.ov.classList.contains("fxvidfocus")) vidRate(false); S.ov.classList.remove("fxvidfocus"); S.sl.classList.remove("vidonly"); }
   if(k==="board"){ S.sl.classList.remove("on"); S.ov.classList.remove("fxslid"); pauseModel(); return; }
   placeSlide();
   const ok=k==="model"?await showModel():showProg();
@@ -348,6 +359,10 @@ async function showModel(){
   const open=(j.assemblies||[]).filter(a=>a.status!=="done"&&a.status!=="qc");
   const active=new Map();   // group name -> people on it
   open.forEach(a=>{ const g=a.group&&(j.groups||[]).find(x=>x.id===a.group); if(!g) return; const s=active.get(g.name)||new Set(); wl(a).forEach(p=>s.add(p)); active.set(g.name,s); });
+  // rendered orbit video (jobs/<job>/model/_orbit.mp4) beats the live 3D when the job has one
+  const V=await showVideo(j,no,active);
+  if(V!==null) return V;
+  S.sl.classList.remove("vidonly"); S.ov.classList.remove("fxvidfocus");
   const M=S.model;
   if(!M||M.no!==no){
     disposeModel();
@@ -392,6 +407,47 @@ async function showModel(){
   m.raf=requestAnimationFrame(frame);
   return true;
 }
+/* rendered orbit video (jobs/<job>/model/_orbit.mp4) of a job on the floor: plays faint and blurred behind the board,
+   comes into full focus on the 3D screen (the board fades out), and fades back behind the tasks on a tap */
+async function ensureBgVideo(){
+  if(!S||S.vid||!tvOn()||typeof sb==="undefined") return;
+  if(S.vidTried&&Date.now()-S.vidTried<36e5) return; S.vidTried=Date.now();
+  const J=((S.ctx||{}).jobs||[]).filter(live).filter(j=>FAB().includes(j.stage)&&jnum(j.name))
+    .sort((a,b)=>(b.assemblies||[]).filter(x=>x.status!=="done").length-(a.assemblies||[]).filter(x=>x.status!=="done").length);
+  for(const j of J){
+    const no=jnum(j.name); let url;
+    try{ const r=await sb.storage.from("gvc-parts").createSignedUrl(`jobs/${no}/model/_orbit.mp4`,60*60*24); if(r.error||!r.data) continue; url=r.data.signedUrl; }catch(e){ continue; }
+    if(!S) return;
+    const el=document.createElement("video"); el.className="fxbgv"; el.muted=true; el.loop=true; el.playsInline=true; el.autoplay=true; el.preload="auto";
+    el.setAttribute("muted",""); el.setAttribute("playsinline",""); el.setAttribute("aria-hidden","true"); el.src=url;
+    const ok=await new Promise(res=>{ const t=setTimeout(()=>res(el.readyState>=2),20000); el.addEventListener("loadeddata",()=>{ clearTimeout(t); res(true); },{once:true}); el.addEventListener("error",()=>{ clearTimeout(t); res(false); },{once:true}); });
+    if(!S) return;
+    if(!ok){ try{ el.removeAttribute("src"); el.load(); }catch(e){} continue; }
+    const bg=S.ov.querySelector(".fxbg"); if(bg) bg.after(el); else S.ov.prepend(el);
+    S.vid={no,el}; S.ov.classList.add("fxhasv");
+    try{ el.playbackRate=isFinite(el.duration)&&el.duration>0?Math.max(.1,Math.min(1,el.duration/LAP_BG)):.25; }catch(e){}
+    try{ const pr=el.play(); if(pr&&pr.catch) pr.catch(()=>{}); }catch(e){}
+    return;
+  }
+}
+async function showVideo(j,no,active){
+  await ensureBgVideo();
+  const v=S&&S.vid; if(!v||v.no!==no) return null;
+  S.sl.innerHTML=`<div class="t1">${E(no)} · ${E(jrest(j.name))}</div><div class="t2">${active.size?"Being worked on now":""}</div>
+    <div class="lg vid">${[...active.entries()].map(([n,p])=>`<div>${E(n)}${p.size?`<i>${E([...p].join(", "))}</i>`:""}</div>`).join("")}</div>`;
+  S.sl.classList.add("vidonly"); S.ov.classList.add("fxvidfocus"); vidRate(true);
+  try{ const pr=v.el.play(); if(pr&&pr.catch) pr.catch(()=>{}); }catch(e){}
+  return true;
+}
+/* orbit speed: one lap takes LAP_FOCUS s on the 3D turn and LAP_BG s behind the board, whatever the file's own length;
+   the speed eases between the two over ~1.5 s */
+const LAP_FOCUS=40, LAP_BG=90;
+function vidRate(focus){ const v=S&&S.vid; if(!v) return; const el=v.el, d=el.duration;
+  const to=isFinite(d)&&d>0?Math.max(.1,Math.min(1,d/(focus?LAP_FOCUS:LAP_BG))):(focus?.5:.25);
+  cancelAnimationFrame(v.rr||0); const from=el.playbackRate||1, t0=performance.now();
+  const st=t=>{ if(!S||S.vid!==v) return; const k=Math.min(1,(t-t0)/1500), e=k*k*(3-2*k); try{ el.playbackRate=from+(to-from)*e; }catch(_){} if(k<1) v.rr=requestAnimationFrame(st); };
+  v.rr=requestAnimationFrame(st); }
+function disposeVideo(){ const v=S&&S.vid; if(!v) return; try{ v.el.pause(); v.el.removeAttribute("src"); v.el.load(); v.el.remove(); }catch(e){} S.ov.classList.remove("fxhasv","fxvidfocus"); S.vid=null; }
 function pauseModel(){ const m=S&&S.model; if(!m) return; cancelAnimationFrame(m.raf); m.raf=0; if(m.fit) window.removeEventListener("resize",m.fit); }
 function disposeModel(){ const m=S&&S.model; if(!m) return; pauseModel(); try{ m.scene.traverse(o=>{ if(o.geometry) o.geometry.dispose(); }); m.steel.dispose(); m.hot.dispose(); m.renderer.dispose(); m.renderer.forceContextLoss&&m.renderer.forceContextLoss(); m.renderer.domElement.remove(); }catch(e){} S.model=null; }
 
