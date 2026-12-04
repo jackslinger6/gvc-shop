@@ -431,7 +431,7 @@ async function ensureBgVideo(){
     if(!ok){ try{ el.removeAttribute("src"); el.load(); }catch(e){} continue; }
     const bg=S.ov.querySelector(".fxbg"); if(bg) bg.after(el); else S.ov.prepend(el);
     S.vid={no,el}; S.ov.classList.add("fxhasv");
-    try{ el.playbackRate=isFinite(el.duration)&&el.duration>0?Math.max(.1,Math.min(2.5,el.duration/LAP_BG)):.25; }catch(e){}
+    try{ el.playbackRate=vidSpeed(el.duration,false); }catch(e){}
     try{ const pr=el.play(); if(pr&&pr.catch) pr.catch(()=>{}); }catch(e){}
     return;
   }
@@ -448,8 +448,10 @@ async function showVideo(j,no,active){
 /* orbit speed: one lap takes LAP_FOCUS s on the 3D turn and LAP_BG s behind the board, whatever the file's own length;
    the speed eases between the two over ~1.5 s */
 const LAP_FOCUS=40, LAP_BG=90;
+/* a short orbit loop is stretched to LAP_FOCUS / LAP_BG; a long, already-slow render (the feature tour, 60 s+) plays at normal speed */
+function vidSpeed(d,focus){ if(!(isFinite(d)&&d>0)) return focus?.5:.25; if(d>=60) return 1; return Math.max(.1,Math.min(2.5,d/(focus?LAP_FOCUS:LAP_BG))); }
 function vidRate(focus){ const v=S&&S.vid; if(!v) return; const el=v.el, d=el.duration;
-  const to=isFinite(d)&&d>0?Math.max(.1,Math.min(2.5,d/(focus?LAP_FOCUS:LAP_BG))):(focus?.5:.25);
+  const to=vidSpeed(d,focus);
   cancelAnimationFrame(v.rr||0); const from=el.playbackRate||1, t0=performance.now();
   const st=t=>{ if(!S||S.vid!==v) return; const k=Math.min(1,(t-t0)/1500), e=k*k*(3-2*k); try{ el.playbackRate=from+(to-from)*e; }catch(_){} if(k<1) v.rr=requestAnimationFrame(st); };
   v.rr=requestAnimationFrame(st); }
