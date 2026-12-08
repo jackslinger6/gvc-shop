@@ -141,11 +141,11 @@ document.addEventListener("click",async e=>{
     await setBent(jid,tid,a,p,g>=k+1?k:k+1); return; }
   if(t.dataset.pm){ const [i,d]=t.dataset.pm.split("|").map(Number); const p=a.parts[i], r=ROWS[key(p.job_no,p.part_no)]; await setBent(jid,tid,a,p,bent(r)+d); return; }
   const i=+(t.dataset.fv??t.dataset.pdf); const p=a.parts[i], r=ROWS[key(p.job_no,p.part_no)]; if(!r) return;
-  const openPdf=()=>{ if(!r.pdf_path) return; if(typeof viewDrawing==="function") viewDrawing(URLS[r.thumb_path]||"data:image/gif;base64,R0lGODlhAQABAAAAACw=","Bend drawing - "+r.part_no,false,URLS[r.pdf_path]); else window.open(URLS[r.pdf_path],"_blank"); };
+  const openPdf=()=>{ if(!r.pdf_path) return; front(); if(typeof viewDrawing==="function") viewDrawing(URLS[r.thumb_path]||"data:image/gif;base64,R0lGODlhAQABAAAAACw=","Bend drawing - "+r.part_no,false,URLS[r.pdf_path]); else window.open(URLS[r.pdf_path],"_blank"); };
   if(t.dataset.pdf!=null){ openPdf(); return; }
   const F=await flat(r);
   if(!F||!window.gvcFlat){ openPdf(); return; }
-  window.gvcFlat.view({title:(p.b?p.b+" · ":"")+r.part_no,sub:[r.name&&r.name!==r.part_no?r.name:"",p.note||""].filter(Boolean).join(" · "),mat:r.material,svg:F.x.svg,W:F.x.W,H:F.x.H,z:9500,
+  window.gvcFlat.view({title:(p.b?p.b+" · ":"")+r.part_no,sub:[r.name&&r.name!==r.part_no?r.name:"",p.note||""].filter(Boolean).join(" · "),mat:r.material,svg:F.x.svg,W:F.x.W,H:F.x.H,z:10095,
     count:canA(a)?{qty:r.qty||0,got:()=>bent(r),set:n=>{ setBent(jid,tid,a,p,n); }}:null,
     actions:r.pdf_path?[{label:"Bend drawing",cls:"re",why:"draw"}]:null,
     onClose:why=>{ if(why==="draw") openPdf(); redraw(jid,tid,a); }});
@@ -160,6 +160,9 @@ document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closes
   document.querySelectorAll(".shov,.bcf.sbdlg").forEach(x=>x.remove());
   const bv=document.querySelector(".sbv"); if(bv&&bv.__back) bv.__back(); else if(bv) bv.remove();
   if(typeof openCount==="function") openCount(jid,sid); else toast("Counting isn't loaded - restart the app."); },true);
+/* the drawing viewer (#scrim/#dlg) sits under the shop board and its task card - lift it in front while it's open */
+function front(){ const sc=document.getElementById("scrim"); if(!sc||!document.querySelector(".sbv,.bcf.sbdlg,.shov")) return;
+  sc.style.zIndex="10090"; const mo=new MutationObserver(()=>{ if(!sc.classList.contains("on")){ sc.style.zIndex=""; mo.disconnect(); } }); mo.observe(sc,{attributes:true,attributeFilter:["class"]}); }
 window.gvcBendList={ html:(jid,a)=>listHtml(jid,a), extras:(jid,a)=>{ const c=countBtns(a), l=listHtml(jid,a); return c||l?`<div class="gbx2">${c}${l}</div>`:""; },
   mine, has:a=>!!(a&&((Array.isArray(a.parts)&&a.parts.length)||(Array.isArray(a.count)&&a.count.length))),
   refresh:()=>{ Object.keys(ROWS).forEach(k=>delete ROWS[k]); document.querySelectorAll(".gbl[data-h]").forEach(el=>el.removeAttribute("data-h")); soon(); } };

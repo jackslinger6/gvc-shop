@@ -373,7 +373,7 @@ window.gvcBoard=async function(){
   /* drag with mouse or finger; a tap (no drag) opens the card */
   function wireCard(el){
     let sx=0, sy=0, drag=null, hot=null, pid=null;
-    if(viewOnly()||crewM()){ el.style.cursor="pointer"; el.onclick=()=>openCard(el.dataset.j,el.dataset.t); el.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); openCard(el.dataset.j,el.dataset.t); } }; return; }
+    if(viewOnly()||crewM()){ el.style.cursor="pointer"; el.style.touchAction="pan-x pan-y"; /* tap-only cards: a finger on a card scrolls the column (Aaron, Dec 8) */ el.onclick=()=>openCard(el.dataset.j,el.dataset.t); el.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); openCard(el.dataset.j,el.dataset.t); } }; return; }
     const colAt=(x,y)=>{ const e=document.elementFromPoint(x,y); return e&&e.closest&&e.closest("[data-drop]"); };
     el.onpointerdown=e=>{ if(e.button>0) return; e.preventDefault(); try{ getSelection().removeAllRanges(); }catch(x){} sx=e.clientX; sy=e.clientY; pid=e.pointerId; drag=null; try{ el.setPointerCapture(pid); }catch(x){} };
     el.ondragstart=e=>e.preventDefault();
