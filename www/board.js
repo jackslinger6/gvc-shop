@@ -296,7 +296,7 @@ function confirmIn(title,text,yes,no){ return new Promise(res=>{ const s=documen
 /* ---------- 2. the board ---------- */
 let BOARD=null;
 window.gvcBoard=async function(){
-  if(BOARD){ BOARD.close(); }
+  if(BOARD){ const cb=window.gvcBoardClosed; window.gvcBoardClosed=null; BOARD.close(); window.gvcBoardClosed=cb; }   // reopening isn't "closed"
   const kiosk=()=>isKiosk();
   const src=()=>JOBS;
   // the shop login only looks (Kyle, Dec 1): Kyle assigns from his own login; crew mark their own tasks done in the app

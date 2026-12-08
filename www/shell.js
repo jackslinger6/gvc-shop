@@ -224,7 +224,7 @@ nav.innerHTML=`<button class="ni" type="button" data-n="home">${svg("home")}Home
   <button class="ni" type="button" data-n="more">${svg("more")}More<span class="bd" id="shMoreN" hidden></span></button>
   <div class="cw railcrew" id="railCrew" aria-label="The crew"></div>`;
 document.body.appendChild(nav);
-nav.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{ const n=b.dataset.n; if(n==="more") return moreMenu(); if(n==="inv") return go("inv"); if(n==="orders") return window.pordersGo?window.pordersGo("active"):go("porders"); go(n==="jobs"?((window.ME&&(ME.role==="crew"||ME.role==="parts"))?"build":"pipeline"):n); });   // Jobs always opens the Overview (review, Nov 15)
+nav.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{ const n=b.dataset.n; if(n==="more") return moreMenu(); if(n==="inv") return go("inv"); if(n==="orders") return window.pordersGo?window.pordersGo("active"):go("porders"); go(n==="jobs"?((window.ME&&(ME.role==="crew"||ME.role==="parts"))?"crewjobs":"pipeline"):n); });   // crew/Robin straight to crewjobs ("build" was sent Home by the crew guard in punch.js before tabs.js could swap it - Dec 8)   // Jobs always opens the Overview (review, Nov 15)
 top.querySelector("#shChat").onclick=()=>openChat();
 /* "+" lives in the top bar on phones (usability pass, Nov 15): a plain labelled list of the same quick actions the
    wheel had - no hold-and-slide gesture needed. The wheel stays on the desktop rail. */
