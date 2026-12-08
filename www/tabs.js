@@ -159,7 +159,11 @@ function renderMyTodo(){
   B.innerHTML=`<div class="hm shanim">${window.myTodoHtml?window.myTodoHtml():""}</div>`;
   if(window.myTodoWire) window.myTodoWire(B);
 }
-function renderCrewJobs(){ const B=$("#board"); B.className="home cjobs"; B.style.gridTemplateColumns=""; B.innerHTML=""; }
+function renderCrewJobs(){ const B=$("#board"); B.className="home cjobs"; B.style.gridTemplateColumns=""; B.innerHTML="";
+  /* crew (Colton, Aaron, ...): Jobs = the shop board - tap your job there (Kyle, Dec 8). Robin keeps the job list. */
+  if(isCrewM()&&window.gvcBoard){ B.innerHTML=`<div class="tnote" style="padding:16px">Opening the shop board…</div>`;
+    window.gvcBoardClosed=()=>{ if(cur==="crewjobs"){ cur=homeView(); render(); } };
+    if(!document.querySelector(".sbv")) window.gvcBoard(); } }
 window.extraViews=Object.assign(window.extraViews||{},{punch:renderPunch,drawings:renderDrawings,mytodo:renderMyTodo,crewjobs:renderCrewJobs});
 // when parts are imported or refreshed in the panel, the counts here go stale
 const _ojp=window.openJobParts; if(_ojp) window.openJobParts=function(...a){ countsAt=0; return _ojp.apply(this,a); };
@@ -176,7 +180,7 @@ GVC.on("render:before",()=>{
 });
 GVC.on("render:after",()=>{
   if(cur===homeView()||["punch","today","purchasing","drawings","mytodo","crewjobs","crew"].includes(cur)){ const sub=$("#subnav"); if(sub) sub.hidden=true; }
-  { const L=document.querySelector("#app>section.list"); if(L){ if(!(window.ME&&ME.role==="parts")) L.classList.toggle("shhide",!(cur==="crewjobs"||["overview","pipeline","ordering","build"].includes(cur)));   // not under Finished jobs (Nov 28 retest)
+  { const L=document.querySelector("#app>section.list"); if(L){ if(!(window.ME&&ME.role==="parts")) L.classList.toggle("shhide",!(cur==="crewjobs"||["overview","pipeline","ordering","build"].includes(cur))||(cur==="crewjobs"&&isCrewM()));   // not under Finished jobs (Nov 28 retest)
     else L.classList.toggle("shhide",cur!=="crewjobs");
     if(cur==="crewjobs") L.classList.remove("closed"); } }   // crew/Robin: the list IS their Jobs page
   navState();

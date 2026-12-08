@@ -307,7 +307,7 @@ window.gvcBoard=async function(){
   const FX=()=>window.gvcBoardFx||null;   // board-fx.js: motion, ticker, TV rotation (Dec 3)
   let jf=null;   // job filter: null = all
   let ch=null, poll=null, tick=null, rT=0;
-  const close=()=>{ if(isKiosk()) return; ov.remove(); BOARD=null; if(ch) try{ sb.removeChannel(ch); }catch(e){} clearInterval(poll); clearInterval(tick); try{ FX()&&FX().stop(); }catch(e){} };
+  const close=()=>{ if(isKiosk()) return; ov.remove(); BOARD=null; if(ch) try{ sb.removeChannel(ch); }catch(e){} clearInterval(poll); clearInterval(tick); try{ FX()&&FX().stop(); }catch(e){} const cb=window.gvcBoardClosed; window.gvcBoardClosed=null; if(cb) cb(); };
   ov.__back=()=>{ close(); return true; };
   const reload=async()=>{ try{ await loadJobs(); }catch(e){ return; } await draw(); };
   const soon=()=>{ clearTimeout(rT); rT=setTimeout(reload,400); };
@@ -437,7 +437,7 @@ window.gvcBoard=async function(){
       s.remove(); if(!(await deleteTask(jid,tid))) toast("Couldn't delete that task."); await reload(); };
     q("[data-x]").onclick=()=>s.remove();
   }
-  BOARD={draw,reload,close:()=>{ if(isKiosk()) return; ov.remove(); BOARD=null; if(ch) try{ sb.removeChannel(ch); }catch(e){} clearInterval(poll); clearInterval(tick); try{ FX()&&FX().stop(); }catch(e){} }};
+  BOARD={draw,reload,close};
   try{ await loadJobs(); }catch(e){ ov.innerHTML=`<div class="sbh"><h1>SHOP BOARD</h1><span class="dt">Couldn't load: ${E(e.message||e)}</span>${isKiosk()?"":`<button type="button" data-close>✕ Close</button>`}</div>`; const c=ov.querySelector("[data-close]"); if(c) c.onclick=close; BOARD=null; return; }
   try{ FX()&&FX().start(ov,{reload}); }catch(e){ console.warn("board fx",e); }
   await draw();
