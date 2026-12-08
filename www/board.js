@@ -404,7 +404,7 @@ window.gvcBoard=async function(){
       <div class="djob" style="border-left:5px solid ${colorOf(j.id)};padding-left:8px">${E(j.name)}${g?" · "+E(g.name):""}</div>
       <div class="dname">${E(a.name)}</div>
       ${(a.photos||[]).length?`<div class="dph">${a.photos.map((p,i)=>purl[p]?`<img src="${E(purl[p])}" alt="Photo ${i+1} of ${E(a.name)}" data-ph>`:"").join("")}</div>`:""}
-      ${steps(a).length?`<div class="dstp"></div>`:""}
+      ${window.gvcBendList&&window.gvcBendList.has(a)?window.gvcBendList.extras(jid,a):steps(a).length?`<div class="dstp"></div>`:""}
       ${g?(()=>{ const sib=(j.assemblies||[]).filter(x=>x.group===g.id), dn=sib.filter(x=>x.status==="done").length;
         return `<div class="dasm"><div class="lbl">${E(g.name)} - ${dn} of ${sib.length} done</div>${sib.map(x=>`<div class="${x.id===a.id?"cur":""}${x.status==="done"?" dn":""}">${x.status==="done"?"✓":x.status==="qc"?"◔":"○"} ${E(x.name)}${wl(x).length&&x.status!=="done"?` <i>${E(wl(x).join(", "))}</i>`:""}</div>`).join("")}</div>`; })():""}
       <div class="dwho">${a.status==="qc"?`Done by <b>${E(a.finishedBy||who.join(", ")||"?")}</b> - waiting for Kyle to check it`:who.length?`<b>${E(who.join(", "))}</b> ${a.status==="bend"?"- waiting on bending":"is on it"}`:"Nobody on it yet"}${a.by?` · added by ${E(a.by)}`:""}</div>
@@ -487,7 +487,7 @@ const find=(jid,tid)=>{ const J=(typeof jobs!=="undefined"&&Array.isArray(jobs))
 function inner(jid,a){ const L=list(a), dn=L.filter(x=>tk(a,x)).length;
   return `<div class="gsl">Instructions${L.length>1?` · ${dn} of ${L.length} done`:""}</div>`+L.map((x,k)=>{ const t=tk(a,x);
     return `<button type="button" class="gstp${t?" on":""}" data-gstp="${k}" ${can()?"":"disabled"} aria-pressed="${t?"true":"false"}"><span class="bx">${t?"✓":""}</span><span class="tw"><span class="tx">${E(x)}</span>${t&&t.by?`<i>${E(t.by)}</i>`:""}</span></button>`; }).join(""); }
-window.gvcTaskSteps={ list, html:(jid,a)=>list(a).length?`<div class="gsteps" data-gj="${E(jid)}" data-gt="${E(a.id)}">${inner(jid,a)}</div>`:"" };
+window.gvcTaskSteps={ list, html:(jid,a)=>window.gvcBendList&&window.gvcBendList.has(a)?window.gvcBendList.extras(jid,a):list(a).length?`<div class="gsteps" data-gj="${E(jid)}" data-gt="${E(a.id)}">${inner(jid,a)}</div>`:"" };
 document.addEventListener("click",async e=>{
   const b=e.target.closest&&e.target.closest("[data-gstp]"); if(!b||b.disabled) return; const box=b.closest(".gsteps"); if(!box) return;
   e.preventDefault(); e.stopPropagation();
