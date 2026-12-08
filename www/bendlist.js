@@ -43,6 +43,9 @@ const key=(j,p)=>j+"|"+p;
 const me=()=>(window.ME&&ME.name)||"";
 const preview=()=>!!(window.ME&&ME.preview);
 const can=()=>!["viewer","parts"].includes(window.ME&&ME.role);
+// crew can only change tasks assigned to them (Kyle, Dec 8) - everyone else's list is look-only
+const mine=a=>!(window.ME&&ME.role==="crew")||String(a&&a.who||"").split(",").map(x=>x.trim()).includes(ME.name);
+const canA=a=>can()&&mine(a);
 const toast=m=>{ if(typeof todoToast==="function"){ todoToast(m,null); const u=document.getElementById("toastUndo"); if(u) u.style.display="none"; } else alert(m); };
 const findTask=(jid,tid)=>{ const J=(typeof jobs!=="undefined"&&Array.isArray(jobs))?jobs:[]; const j=J.find(x=>x.id===jid); return j&&(j.assemblies||[]).find(x=>x.id===tid); };
 const bent=r=>Math.min(r&&r.bent_qty||0, r&&r.qty||0);
@@ -63,7 +66,7 @@ async function flat(r){
   try{ const t=await (await fetch(URLS[r.dxf_path])).text(); const x=window.gvcFlat.fromDxf(t); if(x) FL[r.dxf_path]={x}; }catch(e){}
   return FL[r.dxf_path]||null;
 }
-function row(p,i){
+function row(p,i,a){
   const r=ROWS[key(p.job_no,p.part_no)];
   if(!r) return `<div class="gbi"><div class="gbt">no data</div><div><div class="gbn"><span>${p.b?`<span class="gbb">${E(p.b)}</span>`:""}${E(p.part_no)}</span></div><div class="gbno">Not in ${E(p.job_no)}'s parts list</div></div></div>`;
   const q=r.qty||0, g=bent(r), full=q>0&&g>=q, F=r.dxf_path&&FL[r.dxf_path];
@@ -74,7 +77,7 @@ function row(p,i){
     <div><div class="gbn"><span>${p.b?`<span class="gbb">${E(p.b)}</span>`:""}${E(r.part_no)}</span><span class="q ${full?"full":""}">${g} of ${q}${full?" ✓":""}</span></div>
       <div class="gbm"><span class="gbmat ${al?"al":""}">${E(r.material||"")}</span>${E(r.name&&r.name!==r.part_no?r.name:"")}${r.bends?` · ${r.bends} bend${r.bends>1?"s":""}`:""}${r.flat_w&&r.flat_h&&window.gvcFlat?` · ${window.gvcFlat.inch(Math.max(+r.flat_w,+r.flat_h))} × ${window.gvcFlat.inch(Math.min(+r.flat_w,+r.flat_h))} flat`:""}</div>
       ${p.note?`<div class="gbno">${E(p.note)}</div>`:""}
-      <div class="gbx">${q<=24?Array.from({length:q},(_,k)=>`<button type="button" class="pc ${k<g?"on":""}" data-pc="${i}|${k}" ${can()?"":"disabled"} aria-label="Piece ${k+1} bent">✓</button>`).join(""):`<button type="button" class="dw" data-pm="${i}|-1">−</button><button type="button" class="dw" data-pm="${i}|1">+ 1 bent</button>`}
+      <div class="gbx">${q<=24?Array.from({length:q},(_,k)=>`<button type="button" class="pc ${k<g?"on":""}" data-pc="${i}|${k}" ${canA(a)?"":"disabled"} aria-label="Piece ${k+1} bent">✓</button>`).join(""):(canA(a)?`<button type="button" class="dw" data-pm="${i}|-1">−</button><button type="button" class="dw" data-pm="${i}|1">+ 1 bent</button>`:"")}
         ${r.pdf_path?`<button type="button" class="dw" data-pdf="${i}">Bend drawing</button>`:""}</div>
       ${g&&r.bent_by?`<div class="gbby">Last: ${E(r.bent_by)} ${r.bent_at?E(new Date(r.bent_at).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})):""}</div>`:""}
     </div></div>`;
@@ -85,8 +88,8 @@ function inner(a){
   const full=pcs>0&&got>=pcs;
   return `<div class="gbh"><span>Bend list · ${parts} of ${L.length} parts</span><b class="${full?"full":""}">${got} of ${pcs} pcs bent${full?" ✓":""}</b></div>
     <div class="gbbar"><i style="width:${pcs?Math.round(got/pcs*100):0}%"></i></div>
-    <div class="gbtools">${window.gvcScan&&can()?`<button type="button" class="gbscan" data-scan="1">📷 Scan a part</button>`:""}<span class="gbm">Tap a box for each piece you bend. Tap the picture for the flat pattern.</span></div>
-    ${L.map(row).join("")}`;
+    <div class="gbtools">${window.gvcScan&&canA(a)?`<button type="button" class="gbscan" data-scan="1">📷 Scan a part</button>`:""}<span class="gbm">${canA(a)?"Tap a box for each piece you bend. Tap the picture for the flat pattern.":"Look only - this task is assigned to "+E(a.who||"someone else")+"."}</span></div>
+    ${L.map((p,i)=>row(p,i,a)).join("")}`;
 }
 function boxes(jid,tid){ return [...document.querySelectorAll(`.gbl[data-gj="${CSS.escape(jid)}"][data-gt="${CSS.escape(tid)}"]`)]; }
 function redraw(jid,tid,a){ boxes(jid,tid).forEach(b=>{ b.__a=a; b.innerHTML=inner(a); }); }
@@ -109,7 +112,7 @@ new MutationObserver(()=>{ if(document.querySelector(".gbl:not([data-h])")) soon
 async function setBent(jid,tid,a,p,n){
   const r=ROWS[key(p.job_no,p.part_no)]; if(!r) return;
   if(preview()){ toast("Preview - nothing is saved."); return; }
-  if(!can()) return;
+  if(!canA(a)){ toast("Only "+(a.who||"the person on it")+" or Kyle can change this one."); return; }
   const q=r.qty||0; n=Math.max(0,Math.min(q,n)); const before={bent_qty:r.bent_qty,bent_at:r.bent_at,bent_by:r.bent_by};
   const at=new Date().toISOString(), who=me();
   const patch=n>0?{bent_qty:n,bent_at:at,bent_by:who}:{bent_qty:null,bent_at:null,bent_by:null};
@@ -143,13 +146,13 @@ document.addEventListener("click",async e=>{
   const F=await flat(r);
   if(!F||!window.gvcFlat){ openPdf(); return; }
   window.gvcFlat.view({title:(p.b?p.b+" · ":"")+r.part_no,sub:[r.name&&r.name!==r.part_no?r.name:"",p.note||""].filter(Boolean).join(" · "),mat:r.material,svg:F.x.svg,W:F.x.W,H:F.x.H,z:9500,
-    count:{qty:r.qty||0,got:()=>bent(r),set:n=>{ setBent(jid,tid,a,p,n); }},
+    count:canA(a)?{qty:r.qty||0,got:()=>bent(r),set:n=>{ setBent(jid,tid,a,p,n); }}:null,
     actions:r.pdf_path?[{label:"Bend drawing",cls:"re",why:"draw"}]:null,
     onClose:why=>{ if(why==="draw") openPdf(); redraw(jid,tid,a); }});
 },true);
 
 /* a.count = [{job_id, sup_id, label}] -> "Count the parts" buttons that open the order's count sheet (counts.js, same sheet Kyle uses) */
-const countBtns=a=>(Array.isArray(a&&a.count)?a.count:[]).map((c,i)=>`<button type="button" class="gbcount" data-gcount="${E(c.job_id)}|${E(c.sup_id)}">📦 ${E(c.label||"Count the parts")}<small>Same count sheet as the office - tick or scan each piece as you find it</small></button>`).join("");
+const countBtns=a=>(Array.isArray(a&&a.count)&&canA(a)?a.count:[]).map((c,i)=>`<button type="button" class="gbcount" data-gcount="${E(c.job_id)}|${E(c.sup_id)}">📦 ${E(c.label||"Count the parts")}<small>Same count sheet as the office - tick or scan each piece as you find it</small></button>`).join("");
 const listHtml=(jid,a)=>a&&Array.isArray(a.parts)&&a.parts.length?`<div class="gbl" data-gj="${E(jid)}" data-gt="${E(a.id)}"><div class="gbm">Loading the bend list…</div></div>`:"";
 document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("[data-gcount]"); if(!b) return; e.preventDefault(); e.stopPropagation();
   const [jid,sid]=b.dataset.gcount.split("|");
@@ -158,6 +161,6 @@ document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closes
   const bv=document.querySelector(".sbv"); if(bv&&bv.__back) bv.__back(); else if(bv) bv.remove();
   if(typeof openCount==="function") openCount(jid,sid); else toast("Counting isn't loaded - restart the app."); },true);
 window.gvcBendList={ html:(jid,a)=>listHtml(jid,a), extras:(jid,a)=>{ const c=countBtns(a), l=listHtml(jid,a); return c||l?`<div class="gbx2">${c}${l}</div>`:""; },
-  has:a=>!!(a&&((Array.isArray(a.parts)&&a.parts.length)||(Array.isArray(a.count)&&a.count.length))),
+  mine, has:a=>!!(a&&((Array.isArray(a.parts)&&a.parts.length)||(Array.isArray(a.count)&&a.count.length))),
   refresh:()=>{ Object.keys(ROWS).forEach(k=>delete ROWS[k]); document.querySelectorAll(".gbl[data-h]").forEach(el=>el.removeAttribute("data-h")); soon(); } };
 })();
