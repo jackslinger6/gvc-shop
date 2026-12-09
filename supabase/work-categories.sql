@@ -9,4 +9,4 @@
 
 -- Dec 8 (later): gvc_time_replace_day(p_date, p_old text[], p_rows jsonb) - replaces one day's time in time_entries in ONE
 -- transaction, with stable ids gvc-<date>-<n> so a retry can't double up. Admin only. www/time.js calls it and falls back to
--- the step-by-step save if it isn't in the database yet. (Migration "gvc_time_replace_day" - waiting on Kyle's OK to apply.)
+-- the step-by-step save if it isn't in the database yet. (Migration "gvc_time_replace_day" applied Dec 8.)
