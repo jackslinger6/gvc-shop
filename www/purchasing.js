@@ -64,7 +64,7 @@ css.textContent=`
 .pboard .pbk .pstat,.pur .pcard .pstat{font-weight:700;font-size:14.5px;color:var(--text)}
 .pur .pcard .pm{display:flex;flex-direction:column;gap:3px;min-width:0}
 .pur .pcard .pref2{font-size:12.5px;color:var(--muted)}
-.pur .pono{font-variant-numeric:tabular-nums;color:var(--accent,#ff8a2a)}.pur .pono.none{color:#ff6b5e}
+.pur .pono,.pboard .pono{font:800 12.5px var(--font-ui,Inter,sans-serif);font-variant-numeric:tabular-nums;color:var(--accent,#ff8a2a);margin-right:2px;align-self:center}.pur .pono.none,.pboard .pono.none{color:#ff6b5e}
 .pur .pjobs{display:flex;gap:5px;flex-wrap:wrap}.pur .pjobs i{font-style:normal;font:700 12px var(--font-ui,Inter,sans-serif);border:1px solid var(--line);border-radius:6px;padding:1px 7px}
 .pboard .pnone{color:var(--muted);font-size:13px;padding:6px 4px}
 .pboard .pbempty{min-height:0;opacity:.6}
@@ -140,16 +140,27 @@ const hay=r=>[r.no,r.title,r.vendor,r.kl,r.lab,...r.refs,...r.jobs.map(j=>j.name
 const jobsLine=r=>r.jobs.length?r.jobs.map(j=>esc(window.jobShort?jobShort(j):(jnum(j)||j.name))).join(" + "):esc(r.kind==="stock"?"Stock order":r.kind==="req"?(r.title||"Supply request"):(r.title||r.kl));
 const refLine=r=>[r.no,r.vendor].filter(Boolean).map(esc).join(" · ")||esc(r.kl);
 /* Dec 8 (Kyle): sorted by PO - the PO number and vendor lead, the jobs on it are underneath, and the badge says what to do */
+/* where it is, first (Kyle, Dec 8): "Ready to pick up at Russel Metals", then the PO + jobs, then what it is */
+const whereLine=r=>{ const v=r.vendor||"", l=r.lab||"";
+  if(!v||r.kind==="req") return l;
+  if(/pick up/i.test(l)) return `Ready to pick up at ${v}`;
+  if(/count it|Delivered/i.test(l)) return `Here from ${v} - count it`;
+  if(/Being made|production|On its way/i.test(l)) return `Being made at ${v}`;
+  if(/no PO/i.test(l)) return `Confirmed by ${v} - no PO yet`;
+  if(/Ordered|On order/i.test(l)) return `Ordered from ${v}`;
+  if(/Waiting for quote|Asked for quotes/i.test(l)) return `Waiting on ${v}'s quote`;
+  if(/Quote in|Comparing/i.test(l)) return `Quote in from ${v}`;
+  if(/replied/i.test(l)) return `${v} replied`;
+  return `${l} · ${v}`; };
 const actBadge=r=>r.need?`<span class="pna">${esc(r.act||"Needs action")}</span>`:"";
 function rowHtml(r,i){
   const c=COL[r.b]||"#8e96a3";
-  const head=r.kind==="req"?esc(r.title||"Supply request"):`${r.no?`<span class="pono">${esc(r.no)}</span> `:`<span class="pono none">No PO</span> `}${esc(r.vendor||r.kl)}`;
-  const js=r.jobs.map(j=>`<i>${esc(window.jobShort?jobShort(j):(jnum(j)||j.name))}</i>`).join("");
+  const head=r.kind==="req"?esc(r.title||"Supply request"):esc(whereLine(r));
+  const js=r.jobs.map(j=>`<i>${esc(jnum(j)||j.name)}</i>`).join("");
   return `<button type="button" class="prow pcard${r.jobs.length?" jgrad":""}" data-pr="${i}" style="--c:${c};${window.jobGrad?jobGrad(r.jobs.map(j=>j.id)):""}"><span class="pc"></span>
     <span class="pm"><span class="pj">${head}</span>
-      ${js?`<span class="pjobs">${js}</span>`:""}
+      <span class="pjobs">${r.kind==="req"?`<span class="pstat">${esc(r.lab)}</span>`:r.no?`<span class="pono">${esc(r.no)}</span>`:`<span class="pono none">No PO</span>`}${js}</span>
       ${r.title&&r.kind!=="req"?`<span class="pwhat">${esc(window.shortWhat(r.title))}</span>`:""}
-      <span class="pstat">${esc(r.lab)}</span>
       ${r.refs.length?`<span class="pref2">Supplier ref ${r.refs.map(esc).join(" · ")}</span>`:r.kind==="req"&&r.sub?`<span class="pref2">${esc(r.sub)}</span>`:""}</span>
     <span class="pr">${actBadge(r)}</span></button>`;
 }
@@ -157,9 +168,9 @@ let ROWS=[], BROWS=[];
 function boardHtml(rows){ BROWS=rows;
   return `<div class="pboard">${BCOLS.map(([k,t,c])=>{ const L=rows.map((r,i)=>({r,i})).filter(({r})=>stgOf(r)===k);
     return `<section class="pbc${L.length?"":" pbempty"}" style="--c:${c}"><div class="pbh">${t}<span>${L.length}</span></div>${L.map(({r,i})=>`<button type="button" class="pbk${r.jobs.length?" jgrad":""}" data-pbk="${i}" style="${window.jobGrad?jobGrad(r.jobs.map(j=>j.id)):""}">
-      <span class="pj">${r.kind==="req"?esc(r.title||"Supply request"):`${r.no?`<span class="pono">${esc(r.no)}</span> `:`<span class="pono none">No PO</span> `}${esc(r.vendor||r.kl)}`}</span>
-      ${r.jobs.length?`<span class="jj">${r.jobs.map(j=>`<i>${esc(window.jobShort?jobShort(j):(jnum(j)||j.name))}</i>`).join("")}</span>`:""}
-      <span class="pstat">${esc(r.lab)}</span>
+      <span class="pj">${r.kind==="req"?esc(r.title||"Supply request"):esc(whereLine(r))}</span>
+      <span class="jj">${r.no?`<span class="pono">${esc(r.no)}</span>`:r.kind==="req"?"":`<span class="pono none">No PO</span>`}${r.jobs.map(j=>`<i>${esc(jnum(j)||j.name)}</i>`).join("")}</span>
+      ${r.title&&r.kind!=="req"?`<span class="pwhat">${esc(window.shortWhat(r.title,56))}</span>`:""}
       ${r.need?`<span class="na">${esc(r.act||"Needs action")}</span>`:""}</button>`).join("")}</section>`; }).join("")}</div>`; }   // refs are on the order itself (Nov 28 review)
 function render(){
   const B=$("#board"); B.className="home"; B.style.gridTemplateColumns="";
