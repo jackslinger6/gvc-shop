@@ -6,3 +6,7 @@
 --   3. gvc_cat_guess(task name) - same rules as catGuess() in www/cats.js
 -- All open tasks were given a cat from their name (PT mods -> fab by hand); old punches got a cat, hours and task names unchanged.
 -- Backups: gvc_board_backups note "2026-12-08 before work categories (task cat field)".
+
+-- Dec 8 (later): gvc_time_replace_day(p_date, p_old text[], p_rows jsonb) - replaces one day's time in time_entries in ONE
+-- transaction, with stable ids gvc-<date>-<n> so a retry can't double up. Admin only. www/time.js calls it and falls back to
+-- the step-by-step save if it isn't in the database yet. (Migration "gvc_time_replace_day" - waiting on Kyle's OK to apply.)

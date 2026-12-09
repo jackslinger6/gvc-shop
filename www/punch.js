@@ -217,14 +217,15 @@ function fixStartSheet(){
   ov.querySelector("#fsGo").onclick=async()=>{ if(await moveStart(sel.value)){ close(); await load(); toast("Start time fixed: "+clk12(sel.value)); } };
 }
 window.punchFixStart=fixStartSheet;
+/* returns true only when the clock really stopped (Dec 8 audit: Stop said "Stopped" even when it failed) */
 async function punchOut(skipSplit){
-  if(preview()){ toast(PV); return; }
+  if(preview()){ toast(PV); return false; }
   const was=open;
   if(!skipSplit&&was&&was.job_id&&!was.task_id&&!was.step){ const j=jobs.find(x=>x.id===was.job_id); if(j&&(j.assemblies||[]).length) return splitSheet(was,j); } const r=await sb.rpc("gvc_punch_out",{p_who:me()});
-  if(r.error){ toast("Couldn't punch out: "+r.error.message); return; }
+  if(r.error){ toast("Couldn't punch out: "+r.error.message+" - you're still on the clock"); return false; }
   if(was) delete jobPunches[was.job_id];
   open=null; paint(); if(was) toast(`Punched out - ${hrs(paidMs(was.start_at))} on ${was.task_name}`);
-  render();
+  render(); return true;
 }
 
 /* "What did you do?" - after a whole-job punch, put hours on each task (quarter hours). The punch gets cut into one
@@ -285,7 +286,7 @@ async function doneTask(jid,aid){
 }
 window.punchIn=punchIn; window.punchOut=punchOut;
 // for the Today screen (today.js)
-window.gvcPunch={open:()=>open, doneTask:(j,a)=>doneTask(j,a), punchIn:(j,a)=>punchIn(j,a), punchOut:()=>punchOut(), punchJob:(j)=>punchJob(j),
+window.gvcPunch={open:()=>open, doneTask:(j,a)=>doneTask(j,a), punchIn:(j,a)=>punchIn(j,a), punchOut:s=>punchOut(s), punchJob:(j)=>punchJob(j),
   pickTask:()=>pickTask(), addMyWork:()=>addMyWork(), fixStart:()=>fixStartSheet(), myTasks:()=>myTasks(), hm, paidMs:(a,b)=>paidMs(a,b), me, isCrew:()=>isCrew()};
 
 /* ---- MY DAY: my tasks from the week plan (today, + next 2 work days for crew), plus tasks I'm on that aren't scheduled ---- */

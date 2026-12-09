@@ -154,10 +154,12 @@ function suggest(parts,sup,rec,jobNo){
 }
 
 const fname=n=>String(n||"").trim().split(/\s+/)[0].toLowerCase();
+/* one physical order = one count across every job on it. Dec 8 (audit): the PO is the order's identity (Purchasing groups by PO);
+   the vendor + quote number is only the fallback for old lines with no PO. */
 function siblings(j,sup){
-  if(!sup.quoteNo) return [{jobId:j.id,supId:sup.id}];
   const out=[];
-  [...jobs,...archivedJobs].forEach(jj=>(jj.suppliers||[]).forEach(x=>{ if(x.quoteNo&&x.quoteNo===sup.quoteNo&&fname(x.name)===fname(sup.name)) out.push({jobId:jj.id,supId:x.id}); }));
+  if(sup.po) [...jobs,...archivedJobs].forEach(jj=>(jj.suppliers||[]).forEach(x=>{ if(x.po===sup.po&&x.status!=="declined"&&x.status!=="hold") out.push({jobId:jj.id,supId:x.id}); }));
+  else if(sup.quoteNo) [...jobs,...archivedJobs].forEach(jj=>(jj.suppliers||[]).forEach(x=>{ if(!x.po&&x.quoteNo&&x.quoteNo===sup.quoteNo&&fname(x.name)===fname(sup.name)) out.push({jobId:jj.id,supId:x.id}); }));
   out.sort((a,b)=>(a.jobId===j.id?-1:0)-(b.jobId===j.id?-1:0));
   return out.length?out:[{jobId:j.id,supId:sup.id}];
 }
@@ -688,7 +690,7 @@ async function finish(){
     return;
   }
   box.innerHTML=miss.length?`<b>${t.got} of ${t.pcs} pcs here - ${miss.length} part${miss.length>1?"s":""} short.</b><div class="tnote">${esc(missTx)}</div>
-      <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button class="btn" type="button" id="cKeep">Keep counting later</button><button class="btn primary" type="button" id="cRecvShort">Mark received - note what's missing</button></div>`
+      <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button class="btn" type="button" id="cKeep">Keep counting later</button><button class="btn primary" type="button" id="cRecvShort">Mark received - follow up what's short</button></div><div class="tnote" style="margin-top:6px">Kyle gets a to-do for each short part, and it stays on his list until it's sorted.</div>`
     :`<b>All ${t.pcs} pcs here.</b><div class="row" style="margin-top:8px;gap:8px"><button class="btn primary" type="button" id="cRecv">Mark ${esc(sup0?sup0.name:"order")} received${st.sets.length>1?` (all ${st.sets.length} jobs)`:""}</button></div>`;
   D.querySelector(".foot").before(box); box.scrollIntoView({behavior:"smooth",block:"center"});
   let busy=false;
@@ -705,6 +707,9 @@ async function finish(){
       if(window.autoToShop) window.autoToShop(j);
       await sb.from("gvc_counts").update({done_at:now}).eq("job_id",S.jobId).eq("sup_id",S.supId);
       if(!await put(j,`Counted ${sup?sup.name:"order"} - ${j.name}`)) ok=false;
+      /* Dec 8 (audit): a shortage is open work, not just a note - it goes on Kyle's To do until he sorts it */
+      else if(myMiss){ const r=await sb.from("gvc_todos").insert({text:`Short on ${sup&&(sup.po||sup.quoteNo)?(sup.po||"#"+sup.quoteNo)+" ":""}${sup?sup.name:"the order"} (${j.name.split(" ")[0]}): ${myMiss} - reorder, chase or accept`,job_id:S.jobId,source:"count",from_name:(window.ME&&ME.name)||""});
+        if(r.error){ if(typeof todoToast==="function") todoToast("Counted, but the shortage to-do didn't save: "+r.error.message,null); } }
     }
     if(ok){ closeDlg(); if(typeof todoToast==="function") todoToast(`Counted: ${t.got} of ${t.pcs} pcs`,null); }
     else { busy=false; D.querySelectorAll("#cRecv,#cRecvShort").forEach(b=>b.disabled=false); }
@@ -722,7 +727,7 @@ window.countPicker=function(){
   const seen=new Set(), list=[];
   jobs.filter(j=>!j.archived).forEach(j=>(j.suppliers||[]).forEach(s=>{
     if(!act(s)||!(s.status==="arrived"||s.status==="ready")) return;
-    const k=s.quoteNo?fname(s.name)+"|"+s.quoteNo:j.id+"|"+s.id; if(seen.has(k)) return; seen.add(k);
+    const k=s.po?"po|"+s.po:s.quoteNo?fname(s.name)+"|"+s.quoteNo:j.id+"|"+s.id; if(seen.has(k)) return; seen.add(k);
     list.push({j,s});
   }));
   list.sort((a,b)=>(a.s.status==="arrived"?0:1)-(b.s.status==="arrived"?0:1));

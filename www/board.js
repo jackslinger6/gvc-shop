@@ -378,8 +378,8 @@ window.gvcBoard=async function(opt){
      checklist lines - picking one ticks it done and adds it to the note. Closing the question still keeps the time. */
   async function stopSheet(){ const o=onClock(); if(!o) return;
     if(window.ME&&ME.preview){ toast("Preview - nothing is saved."); return; }
-    try{ await PU().punchOut(true); }catch(e){}
-    await whatDid(o); }
+    let ok=false; try{ ok=await PU().punchOut(true); }catch(e){ toast("Couldn't stop the timer: "+(e.message||e)); }
+    if(ok===true) await whatDid(o); else { try{ await window.punchLoad(); }catch(e){} } }
   function whatDid(o){ return new Promise(res=>{ if(!o||!o.id){ res(); return; }
     const j=src().find(x=>x.id===o.job_id), a=j&&(j.assemblies||[]).find(x=>x.id===o.task_id);
     const L0=a?steps(a):[], L=L0.length>1?L0.filter(x=>!ticked(a,x)):[], pick=new Set();   // one line = a description, not a checklist
@@ -394,11 +394,16 @@ window.gvcBoard=async function(opt){
     s.querySelectorAll("[data-wd]").forEach(b=>b.onclick=()=>{ const k=+b.dataset.wd; if(pick.has(k)) pick.delete(k); else pick.add(k); const on=pick.has(k); b.classList.toggle("on",on); b.setAttribute("aria-pressed",on); b.querySelector(".bx").textContent=on?"✓":""; });
     const done=()=>{ s.remove(); res(); };
     s.querySelector("[data-x]").onclick=done; s.onclick=e=>{ if(e.target===s) done(); };
-    s.querySelector("[data-ok]").onclick=async()=>{ const typed=s.querySelector(".stn").value.trim(), picked=[...pick].map(k=>L[k]);
-      const note=[...picked,typed].filter(Boolean).join("; "); done();
-      try{ if(note) await sb.from("gvc_punches").update({note}).eq("id",o.id);
-        for(const st of picked) await tickStep(o.job_id,o.task_id,st,true); }catch(e){ toast("Couldn't save the note: "+(e.message||e)); }
-      if(picked.length) await reload(); }; }); }
+    /* the sheet stays open until the note is really saved; on an error it says so and keeps what was typed */
+    s.querySelector("[data-ok]").onclick=async()=>{ const b=s.querySelector("[data-ok]"), typed=s.querySelector(".stn").value.trim(), picked=[...pick].map(k=>L[k]);
+      const note=[...picked,typed].filter(Boolean).join("; "); if(!note){ done(); return; }
+      b.disabled=true; b.textContent="Saving…";
+      const fail=m=>{ b.disabled=false; b.textContent="Try again"; let w=s.querySelector(".wderr"); if(!w){ w=document.createElement("div"); w.className="lbl wderr"; w.style.color="#ff8a80"; b.parentNode.before(w); } w.textContent="Not saved: "+m+" - your time is saved, only the note isn't."; };
+      try{ const u=await sb.from("gvc_punches").update({note}).eq("id",o.id).select("id");
+        if(u.error) return fail(u.error.message); if(!u.data||!u.data.length) return fail("that time entry wasn't found");
+        for(const st of picked){ if(!(await tickStep(o.job_id,o.task_id,st,true))) return fail("couldn't tick \""+st+"\""); }
+      }catch(e){ return fail(e.message||String(e)); }
+      done(); toast("Saved"); if(picked.length) await reload(); }; }); }
   async function drawCrew(C){
     const o=onClock();
     const mineAll=C.filter(x=>wl(x.a).includes(me())), mineL=mineAll.filter(x=>x.a.status!=="qc"), waitL=mineAll.filter(x=>x.a.status==="qc");

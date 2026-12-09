@@ -406,7 +406,7 @@ td select.who{padding:5px 7px;font-size:12.5px;min-width:110px}
   .col.emptycol{min-height:0}
 }
 </style>
-<link rel="stylesheet" href="ui.css" id="gvcUi">
+<link rel="stylesheet" href="ui.css?v=20261208221144" id="gvcUi">
 </head>
 <body>
 <header>
@@ -919,7 +919,7 @@ function renderCore(){
 /* The open job card is rebuilt from the data on every refresh (other device, realtime, coming back to the app).
    If you've typed something that isn't saved yet, keep the card as it is and just show a note instead of wiping it. */
 function dlgDirty(){
-  const j=job(); const D=$("#dlg"); if(!j||!D||!$("#fName")) return false;
+  const j=dlgBase||job(); const D=$("#dlg"); if(!j||!D||!$("#fName")) return false;
   const v=id=>{ const el=$(id); return el?el.value:null; };
   if(v("#fName")!=null&&v("#fName").trim()!==j.name) return true;
   if(v("#fFolder")!=null&&v("#fFolder").trim()!==(j.folder||"")) return true;
@@ -933,7 +933,7 @@ function dlgDirty(){
 function dlgStale(){
   const D=$("#dlg"); if(!D||D.querySelector("#dlgStale")) return;
   const n=document.createElement("div"); n.id="dlgStale"; n.className="tnote"; n.style.cssText="color:#ffd28a;margin:8px 0 0";
-  n.textContent="This job changed somewhere else while you were editing. Save puts your edits on top of that change; Close throws them away.";
+  n.textContent="This job changed somewhere else while you were editing. Save keeps that change and adds only the fields you edited; Close throws your edits away.";
   const sb=D.querySelector(".jtop")||D.querySelector(".stagebar"); if(sb) sb.after(n); else D.prepend(n);
 }
 
@@ -1247,7 +1247,11 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeJob();});
    suppliers; notes and the edit fields fold away (Claude can change those when asked). Fold state survives redraws. */
 const dlgFold={notes:false,edit:false};
 function drawDlg(){ drawDlgCore(); for(const h of GVC.list("drawDlg:after")) h.fn(); }
-function drawDlgCore(){
+/* Dec 8 (audit): the job form remembers the copy it was drawn from (dlgBase). Save only writes the fields YOU changed
+   (compared with that copy) onto the newest copy of the job, and order lines are matched by id, not position - so an
+   edit someone else made while your form was open is never undone by your Save. */
+let dlgBase=null;
+function drawDlgCore(){ dlgBase=job()?structuredClone(job()):null;
   const j=job(); if(!j){closeDlg();return;}
   const i=SIDX[j.stage]??0, s=STAGES[i];
   const stOpts=x=>Object.entries(ST).map(([k,v])=>`<option value="${k}" ${x.status===k?"selected":""}>${v.t}</option>`).join("");
@@ -1354,9 +1358,14 @@ function drawDlgCore(){
   $("#dlg").querySelectorAll("[data-scnt]").forEach(b=>b.onclick=async()=>{ const jid=openId; const j=collect(); if(JSON.stringify(j)!==JSON.stringify(job())) await put(j); window.openCount(jid,b.dataset.scnt); });
 }
 function collect(){
-  const j=structuredClone(job());
-  j.name=$("#fName").value.trim()||j.name; j.folder=$("#fFolder").value.trim(); j.summary=$("#fSum").value.trim(); j.stage=$("#fStage").value;
-  $("#dlg").querySelectorAll("[data-f]").forEach(el=>{const x=j.suppliers[+el.dataset.i];const f=el.dataset.f;if((x[f]||"")!==el.value){x[f]=el.value;x.updated=new Date().toISOString();if(f==="status"&&el.value==="received"){ x.receivedAt=x.updated; j._newRecv=true; }}});
+  const j=structuredClone(job()), B=dlgBase||job();
+  const ch=(sel,was,put)=>{ const el=$(sel); if(!el) return; const v=el.value.trim(); if(v!==String(was??"").trim()) put(v); };
+  ch("#fName",B.name,v=>{ if(v) j.name=v; }); ch("#fFolder",B.folder||"",v=>{ j.folder=v; }); ch("#fSum",B.summary||"",v=>{ j.summary=v; });
+  { const el=$("#fStage"); if(el&&el.value!==B.stage) j.stage=el.value; }
+  $("#dlg").querySelectorAll("[data-f]").forEach(el=>{ const x0=(B.suppliers||[])[+el.dataset.i]; if(!x0) return; const f=el.dataset.f;
+    if((x0[f]||"")===el.value) return;   // you didn't change this one
+    const x=(j.suppliers||[]).find(s=>s.id===x0.id); if(!x) return;   // the line was removed somewhere else
+    x[f]=el.value; x.updated=new Date().toISOString(); if(f==="status"&&el.value==="received"){ x.receivedAt=x.updated; j._newRecv=true; } });
   if(j._newRecv){ delete j._newRecv; if(window.autoToShop(j)) j._moved=true; }
   if(j._moved){ delete j._moved; const fs=$("#fStage"); if(fs) fs.value=j.stage; }
   return j;
@@ -2440,49 +2449,49 @@ render();
   }catch(e){ done=true; showLogin("Couldn't start: "+(e.message||e), true); }
 })();
 </script>
-<script src="cats.js"></script>
-<script src="photos.js"></script>
-<script src="planner.js"></script>
-<script src="time.js"></script>
-<script src="ncr.js"></script>
-<script src="ideas.js"></script>
-<script src="jobs-extra.js"></script>
-<script src="nest.js"></script>
-<script src="profiles.js"></script>
-<script src="jobparts.js"></script>
-<script src="sawplan.js"></script>
-<script src="board.js"></script>
-<script src="board-fx.js"></script>
-<script src="viewer3d.js"></script>
-<script src="asm3d.js"></script>
-<script src="inspect.js"></script>
-<script src="jobfiles.js"></script>
-<script src="revisions.js"></script>
-<script src="consumables.js"></script>
-<script src="flat.js"></script>
-<script src="bendlist.js"></script>
-<script src="counts.js"></script>
-<script src="scan.js"></script>
-<script src="update.js"></script>
-<script src="nav.js"></script>
-<script src="shell.js"></script>
-<script src="recaps.js"></script>
-<script src="quotes.js"></script>
-<script src="punch.js"></script>
-<script src="today.js"></script>
-<script src="prices.js"></script>
-<script src="team.js"></script>
-<script src="hw-icons.js"></script>
-<script src="hw-photos.js"></script>
-<script src="parts.js"></script>
-<script src="orders.js"></script>
-<script src="pos.js"></script>
-<script src="theme.js"></script>
-<script src="tabs.js"></script>
-<script src="purchasing.js"></script>
-<script src="back.js"></script>
-<script src="widget.js"></script>
-<script src="a11y.js"></script>
+<script src="cats.js?v=20261208221144"></script>
+<script src="photos.js?v=20261208221144"></script>
+<script src="planner.js?v=20261208221144"></script>
+<script src="time.js?v=20261208221144"></script>
+<script src="ncr.js?v=20261208221144"></script>
+<script src="ideas.js?v=20261208221144"></script>
+<script src="jobs-extra.js?v=20261208221144"></script>
+<script src="nest.js?v=20261208221144"></script>
+<script src="profiles.js?v=20261208221144"></script>
+<script src="jobparts.js?v=20261208221144"></script>
+<script src="sawplan.js?v=20261208221144"></script>
+<script src="board.js?v=20261208221144"></script>
+<script src="board-fx.js?v=20261208221144"></script>
+<script src="viewer3d.js?v=20261208221144"></script>
+<script src="asm3d.js?v=20261208221144"></script>
+<script src="inspect.js?v=20261208221144"></script>
+<script src="jobfiles.js?v=20261208221144"></script>
+<script src="revisions.js?v=20261208221144"></script>
+<script src="consumables.js?v=20261208221144"></script>
+<script src="flat.js?v=20261208221144"></script>
+<script src="bendlist.js?v=20261208221144"></script>
+<script src="counts.js?v=20261208221144"></script>
+<script src="scan.js?v=20261208221144"></script>
+<script src="update.js?v=20261208221144"></script>
+<script src="nav.js?v=20261208221144"></script>
+<script src="shell.js?v=20261208221144"></script>
+<script src="recaps.js?v=20261208221144"></script>
+<script src="quotes.js?v=20261208221144"></script>
+<script src="punch.js?v=20261208221144"></script>
+<script src="today.js?v=20261208221144"></script>
+<script src="prices.js?v=20261208221144"></script>
+<script src="team.js?v=20261208221144"></script>
+<script src="hw-icons.js?v=20261208221144"></script>
+<script src="hw-photos.js?v=20261208221144"></script>
+<script src="parts.js?v=20261208221144"></script>
+<script src="orders.js?v=20261208221144"></script>
+<script src="pos.js?v=20261208221144"></script>
+<script src="theme.js?v=20261208221144"></script>
+<script src="tabs.js?v=20261208221144"></script>
+<script src="purchasing.js?v=20261208221144"></script>
+<script src="back.js?v=20261208221144"></script>
+<script src="widget.js?v=20261208221144"></script>
+<script src="a11y.js?v=20261208221144"></script>
 <script>/* shared look goes last so it wins ties with the screens' own styles (redesign stage 1) */
 try{ document.head.appendChild(document.getElementById("gvcUi")); }catch(e){}</script>
 </body>

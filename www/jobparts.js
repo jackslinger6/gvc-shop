@@ -463,8 +463,8 @@ function draw(jobNo,jobName,allRows){
         ${!narrowed?`<button type="button" data-jx="1">${openG.size?"Collapse all":"Expand all"}</button>`:""}</div></details></div>
     ${station==="saw"?"":(()=>{ const cB=rows.filter(p=>pass(p,{flt:"bend",mk,th,ordf,bsub:""})).length, cF=rows.filter(p=>pass(p,{flt:"flat",mk,th,ordf,bsub:""})).length, cA=rows.filter(p=>pass(p,{flt:"all",mk,th,ordf,bsub:""})).length;
       const sb=(k,t)=>{ const n=rows.filter(p=>pass(p,{flt:"bend",mk,th,ordf,bsub:k})).length; return `<button type="button" class="chip${bsub===k?" on":""}" data-bs="${k}" aria-pressed="${bsub===k}">${t} <small>${n}</small></button>`; };
-      return `<div class="jpbend"><div class="seg" role="group" aria-label="Bending">${[["all","All parts",cA],["bend","Needs bending",cB],["flat","Flat",cF]].map(([k,t,n])=>`<button type="button" class="${flt===k?"on":""}" data-bf="${k}" aria-pressed="${flt===k}">${t} <small>${n}</small></button>`).join("")}</div>
-        ${flt==="bend"?`<div class="chips">${sb("","Any")}${sb("ready","Ready to bend now")}${sb("wait","Not here yet")}${sb("done","Bent")}</div>`:""}</div>`; })()}
+      return `<div class="jpbend"><div class="seg" role="group" aria-label="Bending">${[["all","All parts",cA],["bend","Bend parts",cB],["flat","Flat",cF]].map(([k,t,n])=>`<button type="button" class="${flt===k?"on":""}" data-bf="${k}" aria-pressed="${flt===k}">${t} <small>${n}</small></button>`).join("")}</div>
+        ${flt==="bend"?`<div class="chips">${sb("","All")}${sb("ready","Ready to bend now")}${sb("wait","Not here yet")}${sb("done","Bent")}</div>`:""}</div>`; })()}
     ${fsum.length?`<div class="jpfs"><span>${fsum.map(esc).join(" · ")}</span><span class="jpfn">${list.length} of ${rows.length} parts</span><button class="btn sm ghost" type="button" id="jpClr">Clear</button></div>`:""}
     <div id="jpImpBox"></div>
     <div class="list">${body}</div></div>`;

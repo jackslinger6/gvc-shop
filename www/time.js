@@ -80,8 +80,8 @@ function suggest(d){
     L.forEach(x=>{ const ms=window.paidMs?window.paidMs(x.start_at,x.end_at):(+new Date(x.end_at||Date.now())-+new Date(x.start_at)); const h=ms/36e5; if(h<0.01) return;
       const gj=x.job_id&&x.job_id!=="dec-shop-2026"&&!/^dec-shop|shop-/.test(x.job_id)?x.job_id:null; const key=gj||"__shop";
       const g=by[key]=by[key]||{gj,h:0,names:[]}; g.h+=h; const nm=x.task_name||x.job_name||""; if(nm&&!g.names.includes(nm)) g.names.push(nm); });
-    return Object.entries(by).map(([key,g])=>{ const gjob=g.gj&&jobs.find(j=>j.id===g.gj);
-      return {id:rid(),gj:g.gj,ti:gjob?(guessTI(gjob)||""):shopJob(d),h:r4(g.h),note:g.names.join(", ")}; }); }
+    return Object.entries(by).map(([key,g])=>{ const gjob=g.gj&&(jobs.find(j=>j.id===g.gj)||(typeof archivedJobs!=="undefined"?archivedJobs:[]).find(j=>j.id===g.gj));
+      return {id:rid(),gj:g.gj,ti:gjob?(guessTI(gjob)||""):g.gj?"":shopJob(d),h:r4(g.h),note:g.names.join(", ")}; }); }
   const G=P(); if(!G||!G.loaded()) return [];
   const {M,R}=G.mc(); const ids=(M.S[ME]||{})[d]||[]; const by={};
   ids.forEach(k=>{ const t=M.T[k], r=R[ME][k]; if(!t||!r) return; const h=r.w; if(h<0.01) return;
@@ -206,11 +206,16 @@ async function doSend(skipClash){
     const r=T()[d]; if(!r) continue;
     /* Dec 8 (audit): save the new rows FIRST, then remove the old ones - a failure part way never loses hours.
        If the old ones can't be removed, take the new ones back out so nothing is doubled. */
+    /* best: one database transaction with stable ids (gvc_time_replace_day) - an interrupted send can't double up.
+       The step-by-step way below is only used if that function isn't in the database yet. */
+    { const rr=await sb.rpc("gvc_time_replace_day",{p_date:d,p_old:r.sentIds||[],p_rows:b.rows.filter(x=>x.date===d)});
+      if(!rr.error){ r.sentIds=rr.data||[]; r.sent=new Date().toISOString(); r.changed=false; n++; await P().save(); continue; }
+      if(!/gvc_time_replace_day|does not exist|Could not find|schema cache/i.test(rr.error.message||"")){ tmsg="Couldn't send "+P().dlabel(d)+": "+rr.error.message+" (nothing changed)"; break; } }
     const rows=b.rows.filter(x=>x.date===d).map(x=>({id:rid(),...x}));
     const ins=rows.length?await sb.from("time_entries").insert(rows):{error:null}; if(ins.error){ tmsg="Couldn't send "+P().dlabel(d)+": "+ins.error.message+" (nothing changed)"; break; }
     if((r.sentIds||[]).length){ const del=await sb.from("time_entries").delete().in("id",r.sentIds);
       if(del.error){ if(rows.length) await sb.from("time_entries").delete().in("id",rows.map(x=>x.id)); tmsg="Couldn't replace "+P().dlabel(d)+": "+del.error.message+" (the old entries are still there)"; break; } }
-    r.sentIds=rows.map(x=>x.id); r.sent=new Date().toISOString(); r.changed=false; n++;
+    r.sentIds=rows.map(x=>x.id); r.sent=new Date().toISOString(); r.changed=false; n++; await P().save();   // remember each day as soon as it's sent
   }
   await P().save(); await loadTI();
   if(n) tmsg=`Sent ${n} day${n===1?"":"s"} to the time invoice app.${skip.size?` Skipped ${skip.size} that already had time there.`:""}`;

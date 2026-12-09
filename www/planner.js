@@ -169,7 +169,9 @@ async function doSave(){
 // model()+compute() get asked for many times per render (to-dos, planner, My time, chat context). Work it out once
 // and reuse it until something changes (any render, plan load/save, or commit clears it).
 let mc=null;
-function MC(){ if(!mc){ const M=spill(model()); mc={M,R:compute(M)}; } return mc; }
+/* Dec 8: the hour-by-hour schedule isn't used any more - nothing is "placed" on a day or a time slot, so no screen
+   (Today, the phone widget, crew rail, timesheet) shows planned times or assumed 2-hour tasks. Tasks still carry their info. */
+function MC(){ if(!mc){ const M=spill(model()); Object.keys(M.S||{}).forEach(p=>{ M.S[p]={}; }); mc={M,R:compute(M)}; } return mc; }
 /* What you SEE is spilled: a person's day holds 8 h; the part of a task that doesn't fit carries over to the start of
    their next work day ("k#1", "k#2"... view-only pieces, base = real task). Overtime = drag things off or shorten.
    Saved plan never contains the pieces - edits always start from model(). Shared (2+ people) and fixed-time tasks
@@ -601,10 +603,14 @@ const bar=document.createElement("div"); bar.id="crewBar"; bar.style.display="no
 bar.innerHTML=`<button class="btn sm" data-cv="week">Week plan</button><button class="btn sm" data-cv="lanes">Lanes</button>`;
 const board=document.getElementById("board"); board.parentNode.insertBefore(bar,board);
 bar.querySelectorAll("[data-cv]").forEach(b=>b.onclick=()=>{ view=b.dataset.cv; lsSet("gvc_crew_view",view); render(); });
-GVC.on("renderCrew",()=>{ if(view==="week"){ renderWeek(); return true; } return false; });
+/* Dec 8: the old schedule is gone from view - no Lanes (it repeated the board), no auto-placing tasks into hours, no
+   "schedule clash" to-dos. The Week page is the board + what people did (renderWeek). */
+view="week";
+GVC.on("renderCrew",()=>{ renderWeek(); return true; });
 GVC.on("render:before",()=>{ mc=null; });
-GVC.on("render:after",()=>{ try{ syncAssign(); }catch(e){ console.warn("auto-place",e); } bar.style.display=cur==="crew"?"":"none"; bar.querySelectorAll("[data-cv]").forEach(b=>b.classList.toggle("on",b.dataset.cv===view)); },{core:true});
-GVC.on("autoTodos",out=>{ if(!planLoaded) return out;
+GVC.on("render:after",()=>{ bar.style.display="none"; bar.querySelectorAll("[data-cv]").forEach(b=>b.classList.toggle("on",b.dataset.cv===view)); },{core:true});
+GVC.on("autoTodos",out=>{ return out;   // no schedule-clash to-dos (Dec 8)
+  if(!planLoaded) return out;
   try{ const {M,R}=MC(),today=iso(new Date()),lim=iso(new Date(Date.now()+2*86400000));
     const hidden=new Set(todos.filter(t=>t.source==="auto").map(t=>t.text));
     conflicts(M,R).forEach(c=>{ const t=M.T[c.id],p=M.T[c.pid]; const d=dayOf(M,t.who[0],c.id); if(!d||d<today||d>lim) return;
