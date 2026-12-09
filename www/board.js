@@ -49,7 +49,7 @@ body.boardmode .sbv .sbg{grid-auto-columns:minmax(150px,1fr)}   /* shop screen: 
 .sbv .cb{flex:1;overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:8px;min-height:60px}
 .sbv .col.av .cb{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));align-content:start}
 .sbv .emp{color:#6c727b;font-size:14px;text-align:center;padding:16px 6px}
-.sbc{position:relative;background:#1b1f25;border:1px solid #30353d;border-left:6px solid var(--jc,#666);border-radius:12px;padding:9px 10px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.sbc{position:relative;background:#1b1f25;border:1px solid #30353d;border-left:6px solid var(--jc,#666);border-radius:12px;padding:9px 10px;cursor:grab;touch-action:pan-x pan-y;user-select:none;-webkit-user-select:none}
 .sbc:hover{border-color:#5a616b}.sbc .sj{font-size:12.5px;color:#9aa0a8;font-weight:700;letter-spacing:.02em}.sbc .sn{font-size:17px;font-weight:700;margin-top:2px;line-height:1.2}
 .sbc img{display:block;width:100%;height:110px;object-fit:cover;border-radius:8px;margin-top:7px;background:#222;pointer-events:none}
 .sbc .sm{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:12.5px;color:#9aa0a8}.sbc .sm .sbt{border:1px solid currentColor;border-radius:999px;padding:1px 8px;height:auto;overflow:visible;display:inline-block;line-height:1.4}
@@ -470,15 +470,25 @@ window.gvcBoard=async function(opt){
     let sx=0, sy=0, drag=null, hot=null, pid=null;
     if(viewOnly()||crewM()){ el.style.cursor="pointer"; el.onclick=()=>openCard(el.dataset.j,el.dataset.t); el.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); openCard(el.dataset.j,el.dataset.t); } }; return; }
     const colAt=(x,y)=>{ const e=document.elementFromPoint(x,y); return e&&e.closest&&e.closest("[data-drop]"); };
-    el.onpointerdown=e=>{ if(e.button>0) return; e.preventDefault(); try{ getSelection().removeAllRanges(); }catch(x){} sx=e.clientX; sy=e.clientY; pid=e.pointerId; drag=null; try{ el.setPointerCapture(pid); }catch(x){} };
+    /* Dec 8 (Kyle): a swipe on a card scrolls the board like anywhere else. Mouse: press and move = drag the card.
+       Finger: hold the card a moment (it lifts), then move = drag; a quick swipe just scrolls. */
+    let armT=0, armed=false;
+    const arm=()=>{ armed=true; el.classList.add("lift"); try{ el.setPointerCapture(pid); }catch(x){} try{ navigator.vibrate&&navigator.vibrate(15); }catch(x){} };
+    el.addEventListener("touchmove",e=>{ if(armed) e.preventDefault(); },{passive:false});
+    el.onpointerdown=e=>{ if(e.button>0) return; try{ getSelection().removeAllRanges(); }catch(x){} sx=e.clientX; sy=e.clientY; pid=e.pointerId; drag=null; armed=false; clearTimeout(armT);
+      if(e.pointerType==="mouse"){ e.preventDefault(); armed=true; try{ el.setPointerCapture(pid); }catch(x){} }
+      else armT=setTimeout(arm,350); };
     el.ondragstart=e=>e.preventDefault();
     el.onpointermove=e=>{ if(pid==null) return;
+      if(!armed){ if(Math.hypot(e.clientX-sx,e.clientY-sy)>10){ clearTimeout(armT); pid=null; } return; }   // finger moved before the hold: it's a scroll
       if(!drag){ if(Math.hypot(e.clientX-sx,e.clientY-sy)<10) return; const r=el.getBoundingClientRect(); drag=el.cloneNode(true); drag.classList.add("ghost"); drag.style.width=r.width+"px"; drag.dx=sx-r.left; drag.dy=sy-r.top; document.body.appendChild(drag); el.classList.add("lift"); }
       drag.style.left=(e.clientX-drag.dx)+"px"; drag.style.top=(e.clientY-drag.dy)+"px";
       const c=colAt(e.clientX,e.clientY); if(c!==hot){ if(hot) hot.classList.remove("hot"); hot=c; if(hot) hot.classList.add("hot"); }
       // near the edge of the board: scroll it
       const g=ov.querySelector(".sbg"); if(g){ const gr=g.getBoundingClientRect(); if(e.clientX>gr.right-50) g.scrollLeft+=14; else if(e.clientX<gr.left+50) g.scrollLeft-=14; } };
-    const end=async(e,cancel)=>{ if(pid==null) return; pid=null; try{ getSelection().removeAllRanges(); }catch(x){}
+    const end=async(e,cancel)=>{ clearTimeout(armT); const wasArmed=armed; armed=false; if(pid==null){ el.classList.remove("lift"); return; } pid=null; try{ getSelection().removeAllRanges(); }catch(x){}
+      if(!drag) el.classList.remove("lift");
+      if(!wasArmed&&cancel) return;
       if(!drag){ if(!cancel) openCard(el.dataset.j,el.dataset.t); return; }
       try{ drag.remove(); }catch(x){} drag=null; el.classList.remove("lift"); document.querySelectorAll(".sbc.ghost").forEach(g=>g.remove()); const c=hot; if(hot) hot.classList.remove("hot"); hot=null;
       if(!cancel&&c) await dropOn(el.dataset.j,el.dataset.t,c.dataset.drop); };
