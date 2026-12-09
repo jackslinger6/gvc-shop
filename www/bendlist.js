@@ -83,17 +83,30 @@ const fs=a=>FS[a.id]||(FS[a.id]={q:"",show:"todo",mat:""});
 const sfx=pn=>String(pn||"").replace(/^\d+[A-Z]*\s*\./i,"");
 const r05=x=>x?Math.round(+x*20)/20:0;
 const cn=s=>String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+/* one name per stock we actually buy (Kyle, Dec 9): the models call the same sheet "1/8 mild", "12 ga", "11 ga (0.120)", "10 ga",
+   "11 ga P&O"... - all mild steel from .100" to .135" is the 11 ga P&O Russel cuts, so it's one "11 ga" button. Everything else is
+   thickness + family, so "1/4\" (0.250\") Mild steel" and "1/4\" Mild steel" are one "1/4 MS". */
+const FRAC={0.0598:"16 ga",0.0625:"1/16",0.0747:"14 ga",0.078:"5/64",0.1:".100",0.125:"1/8",0.1875:"3/16",0.25:"1/4",0.3125:"5/16",0.375:"3/8",0.5:"1/2",0.625:"5/8",0.75:"3/4",1:"1"};
+function matLabel(r){
+  const s=String(r&&r.material||""); let t=+(r&&r.thickness); if(!t){ const m=s.match(/\((\d*\.\d+)"?\)/)||s.match(/^(\d*\.\d+)"/); t=m?+m[1]:0; }
+  if(!t){ const g=s.match(/\b(\d{1,2}) ?ga\b/i); if(g&&!/alum|stainless|#8/i.test(s)) return +g[1]>=10&&+g[1]<=12?"11 ga":g[1]+" ga"; }
+  if(!t||/check material/i.test(s)) return s;
+  const fam=/alum|5052|6061/i.test(s)?"alum":/stainless|#8|\bss\b/i.test(s)?"#8 SS":/qt ?100/i.test(s)?"QT100":/300w|350w|44w/i.test(s)?"300W":/tread/i.test(s)?"tread":"MS";
+  if(fam==="MS"&&t>=0.0995&&t<=0.1355) return "11 ga";
+  const k=Object.keys(FRAC).map(Number).filter(x=>Math.abs(x-t)<0.004).sort((x,y)=>Math.abs(x-t)-Math.abs(y-t))[0], f=k!=null?FRAC[k]:t.toFixed(3).replace(/^0/,"");
+  return /ga$/.test(f)&&fam==="MS"?f:f+" "+fam;
+}
 function groups(a){
   const out=[], by={};
   (a.parts||[]).forEach((p,i)=>{ const r=ROWS[key(p.job_no,p.part_no)];
-    const k=r?[sfx(r.part_no).toUpperCase(),String(r.material||"").toUpperCase(),r.thickness||"",[r05(r.flat_w),r05(r.flat_h)].sort((x,y)=>x-y).join("x"),r.bends||0].join("|"):"x"+i;
+    const k=r?[sfx(r.part_no).toUpperCase(),matLabel(r).toUpperCase(),[r05(r.flat_w),r05(r.flat_h)].sort((x,y)=>x-y).join("x"),r.bends||0].join("|"):"x"+i;
     if(by[k]&&!by[k].m.some(x=>x.p.job_no===p.job_no)) by[k].m.push({p,i,r}); else if(by[k]) out.push({k:k+"#"+i,m:[{p,i,r}]}); else { by[k]={k,m:[{p,i,r}]}; out.push(by[k]); } });
   out.forEach(g=>{ g.m.sort((x,y)=>String(x.p.job_no).localeCompare(String(y.p.job_no))); g.r=g.m[0].r;
     g.q=g.m.reduce((s,x)=>s+(x.r&&x.r.qty||0),0); g.g=g.m.reduce((s,x)=>s+bent(x.r),0); g.full=g.q>0&&g.g>=g.q; });
   return out;
 }
-const hay=g=>cn(g.m.map(x=>[x.p.part_no,sfx(x.p.part_no),x.p.b,x.p.note,x.r&&x.r.name,x.r&&x.r.material].join(" ")).join(" "));
-const matOf=g=>(g.r&&g.r.material)||"";
+const hay=g=>cn(g.m.map(x=>[x.p.part_no,sfx(x.p.part_no),x.p.b,x.p.note,x.r&&x.r.name,x.r&&x.r.material,x.r&&matLabel(x.r)].join(" ")).join(" "));
+const matOf=g=>g.r?matLabel(g.r):"";
 function row(g,gi,a){
   const m=g.m, r=g.r, p0=m[0].p;
   if(!r) return `<div class="gbi"><div class="gbt">no data</div><div><div class="gbn"><span>${p0.b?`<span class="gbb">${E(p0.b)}</span>`:""}${E(p0.part_no)}</span></div><div class="gbno">Not in ${E(p0.job_no)}'s parts list</div></div></div>`;
@@ -107,7 +120,7 @@ function row(g,gi,a){
   return `<div class="gbi ${full?"full":gg?"part":""}" data-i="${gi}">
     <button type="button" class="gbt" data-fv="${gi}" aria-label="Flat pattern ${E(r.part_no)}">${pic}</button>
     <div><div class="gbn"><span>${bs.map(b=>`<span class="gbb">${E(b)}</span>`).join("")}${pns}</span><span class="q ${full?"full":""}">${gg} of ${q}${full?" ✓":""}</span></div>
-      <div class="gbm"><span class="gbmat ${al?"al":""}">${E(r.material||"")}</span>${E(r.name&&r.name!==r.part_no?r.name:"")}${r.bends?` · ${r.bends} bend${r.bends>1?"s":""}`:""}${r.flat_w&&r.flat_h&&window.gvcFlat?` · ${window.gvcFlat.inch(Math.max(+r.flat_w,+r.flat_h))} × ${window.gvcFlat.inch(Math.min(+r.flat_w,+r.flat_h))} flat`:""}</div>
+      <div class="gbm"><span class="gbmat ${al?"al":""}">${E(matLabel(r))}</span>${E(r.name&&r.name!==r.part_no?r.name:"")}${r.bends?` · ${r.bends} bend${r.bends>1?"s":""}`:""}${r.flat_w&&r.flat_h&&window.gvcFlat?` · ${window.gvcFlat.inch(Math.max(+r.flat_w,+r.flat_h))} × ${window.gvcFlat.inch(Math.min(+r.flat_w,+r.flat_h))} flat`:""}</div>
       ${m.length>1?`<div class="gbsplit">Same part on ${m.length} trucks: ${m.map(x=>`${E(x.r.job_no)} <b class="${bent(x.r)>=(x.r.qty||0)?"ok":""}">${bent(x.r)}/${x.r.qty||0}</b>`).join(" · ")}</div>`:""}
       ${notes.map(n=>`<div class="gbno">${E(n)}</div>`).join("")}
       <div class="gbx">${q<=24?Array.from({length:q},(_,k)=>`<button type="button" class="pc ${k<gg?"on":""}" data-pc="${gi}|${k}" ${canA(a)?"":"disabled"} aria-label="Piece ${k+1} bent">✓</button>`).join(""):(canA(a)?`<button type="button" class="dw" data-pm="${gi}|-1">−</button><button type="button" class="dw" data-pm="${gi}|1">+ 1 bent</button>`:"")}
