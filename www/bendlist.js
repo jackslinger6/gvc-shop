@@ -141,11 +141,11 @@ document.addEventListener("click",async e=>{
     await setBent(jid,tid,a,p,g>=k+1?k:k+1); return; }
   if(t.dataset.pm){ const [i,d]=t.dataset.pm.split("|").map(Number); const p=a.parts[i], r=ROWS[key(p.job_no,p.part_no)]; await setBent(jid,tid,a,p,bent(r)+d); return; }
   const i=+(t.dataset.fv??t.dataset.pdf); const p=a.parts[i], r=ROWS[key(p.job_no,p.part_no)]; if(!r) return;
-  const openPdf=()=>{ if(!r.pdf_path) return; if(typeof viewDrawing==="function") viewDrawing(URLS[r.thumb_path]||"data:image/gif;base64,R0lGODlhAQABAAAAACw=","Bend drawing - "+r.part_no,false,URLS[r.pdf_path]); else window.open(URLS[r.pdf_path],"_blank"); };
+  const openPdf=()=>{ if(!r.pdf_path) return; if(typeof viewDrawing==="function"){ document.body.classList.add("dlgtop"); viewDrawing(URLS[r.thumb_path]||"data:image/gif;base64,R0lGODlhAQABAAAAACw=","Bend drawing - "+r.part_no,false,URLS[r.pdf_path]); } else window.open(URLS[r.pdf_path],"_blank"); };
   if(t.dataset.pdf!=null){ openPdf(); return; }
   const F=await flat(r);
   if(!F||!window.gvcFlat){ openPdf(); return; }
-  window.gvcFlat.view({title:(p.b?p.b+" · ":"")+r.part_no,sub:[r.name&&r.name!==r.part_no?r.name:"",p.note||""].filter(Boolean).join(" · "),mat:r.material,svg:F.x.svg,W:F.x.W,H:F.x.H,z:9500,
+  window.gvcFlat.view({title:(p.b?p.b+" · ":"")+r.part_no,sub:[r.name&&r.name!==r.part_no?r.name:"",p.note||""].filter(Boolean).join(" · "),mat:r.material,svg:F.x.svg,W:F.x.W,H:F.x.H,z:10120,
     count:canA(a)?{qty:r.qty||0,got:()=>bent(r),set:n=>{ setBent(jid,tid,a,p,n); }}:null,
     actions:r.pdf_path?[{label:"Bend drawing",cls:"re",why:"draw"}]:null,
     onClose:why=>{ if(why==="draw") openPdf(); redraw(jid,tid,a); }});
@@ -275,11 +275,11 @@ document.addEventListener("click",async e=>{
       onClose:()=>cbRedraw(jid,tid,a)});
     return; }
   const R=L[+(t.dataset.cfv??t.dataset.cpdf)]; if(!R) return; const r=ROWS[key(R.p.job_no,R.p.part_no)];
-  const openPdf=()=>{ if(!r||!r.pdf_path) return; if(typeof viewDrawing==="function") viewDrawing(URLS[r.thumb_path]||"data:image/gif;base64,R0lGODlhAQABAAAAACw=","Bend drawing - "+r.part_no,false,URLS[r.pdf_path]); else window.open(URLS[r.pdf_path],"_blank"); };
+  const openPdf=()=>{ if(!r||!r.pdf_path) return; if(typeof viewDrawing==="function"){ document.body.classList.add("dlgtop"); viewDrawing(URLS[r.thumb_path]||"data:image/gif;base64,R0lGODlhAQABAAAAACw=","Bend drawing - "+r.part_no,false,URLS[r.pdf_path]); } else window.open(URLS[r.pdf_path],"_blank"); };
   if(t.dataset.cpdf!=null){ openPdf(); return; }
   const F=r&&await flat(r); if(!F||!window.gvcFlat){ openPdf(); return; }
   // the big flat view counts the part (bend parts: the bend boxes stay on the list)
-  window.gvcFlat.view({title:(R.p.b?R.p.b+" · ":"")+r.part_no,sub:[r.name&&r.name!==r.part_no?r.name:"",R.bend?"bend this one":"flat",R.p.note||""].filter(Boolean).join(" · "),mat:r.material,svg:F.x.svg,W:F.x.W,H:F.x.H,z:9500,
+  window.gvcFlat.view({title:(R.p.b?R.p.b+" · ":"")+r.part_no,sub:[r.name&&r.name!==r.part_no?r.name:"",R.bend?"bend this one":"flat",R.p.note||""].filter(Boolean).join(" · "),mat:r.material,svg:F.x.svg,W:F.x.W,H:F.x.H,z:10120,
     count:R.it&&canA(a)?{qty:R.it.qty||0,got:()=>cgot(R.it),set:n=>{ setCount(jid,tid,a,R,n); }}:null,
     actions:r.pdf_path?[{label:"Bend drawing",cls:"re",why:"draw"}]:null,
     onClose:why=>{ if(why==="draw") openPdf(); cbRedraw(jid,tid,a); }});
@@ -301,3 +301,7 @@ window.gvcBendList={ html:(jid,a)=>listHtml(jid,a), extras:(jid,a)=>{ if(Array.i
   mine, has:a=>!!(a&&((Array.isArray(a.parts)&&a.parts.length)||(Array.isArray(a.count)&&a.count.length))),
   refresh:()=>{ Object.keys(ROWS).forEach(k=>delete ROWS[k]); document.querySelectorAll(".gbl[data-h]").forEach(el=>el.removeAttribute("data-h")); soon(); cbHydrate(); } };
 })();
+
+/* a bend drawing opened from a board task (Kyle, Dec 8): it opened behind the task. Lift the drawing pop-up over the task while it's open. */
+(()=>{ const st=document.createElement("style"); st.textContent=`body.dlgtop #scrim{z-index:10150!important}`; document.head.appendChild(st);
+  const sc=document.getElementById("scrim"); if(sc) new MutationObserver(()=>{ if(!sc.classList.contains("on")) document.body.classList.remove("dlgtop"); }).observe(sc,{attributes:true,attributeFilter:["class"]}); })();

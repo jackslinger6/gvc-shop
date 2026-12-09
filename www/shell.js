@@ -731,7 +731,9 @@ const state=()=>{ if(document.getElementById("gFlat")||document.getElementById("
   const sc=document.getElementById("scrim"); b.hidden=!(top()||(sc&&sc.classList.contains("on"))); };
 new MutationObserver(state).observe(document.body,{childList:true,subtree:false,attributes:false});
 const sc=document.getElementById("scrim"); if(sc) new MutationObserver(state).observe(sc,{attributes:true,attributeFilter:["class"]});
-b.onclick=()=>{ const t=top(); if(t){ const x=t.querySelector("[data-x]"); if(x) x.click(); else t.remove(); state(); return; }
+b.onclick=()=>{ const sc0=document.getElementById("scrim");
+  if(document.body.classList.contains("dlgtop")&&sc0&&sc0.classList.contains("on")){ if(typeof closeDlg==="function") closeDlg(); state(); return; }   // a drawing lifted over a board task closes first
+  const t=top(); if(t){ const x=t.querySelector("[data-x]"); if(x) x.click(); else t.remove(); state(); return; }
   if(typeof closeJob==="function") closeJob(); else if(typeof closeDlg==="function") closeDlg(); state(); };
 // tap the dark area around a board task: close it
 document.addEventListener("click",e=>{ const t=e.target; if(t&&t.classList&&t.classList.contains("bcf")&&t.classList.contains("sbdlg")){ const x=t.querySelector("[data-x]"); if(x) x.click(); else t.remove(); state(); } });
