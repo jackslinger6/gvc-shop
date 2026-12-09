@@ -15,6 +15,11 @@ let view=lsGet("gvc_crew_view")||"week", wk=0, weeks=+(lsGet("gvc_wk_n")||1), we
 const css=document.createElement("style");
 css.textContent=`
 #crewBar{display:flex;gap:6px;margin-top:12px}
+.wkv .pdid{margin-top:6px;padding:6px 7px;border-radius:8px;border:1px dashed rgba(58,208,107,.45);background:rgba(58,208,107,.06);font-size:12px;line-height:1.35}
+.wkv .pdid.none{border-color:var(--line);background:none;color:var(--dim);font-style:italic}
+.wkv .pdid .pdh{font-weight:700;color:#7fe3a1;font-size:11px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px}
+.wkv .pdid .pdr{margin-top:3px}.wkv .pdid .pdr span{color:var(--muted)}.wkv .pdid .pdr small{display:block;color:var(--dim)}.wkv .pdid .pdr i{display:block;color:#cfd5dc}
+.wkv .pdid .pdm{margin-top:4px;padding-top:4px;border-top:1px solid rgba(255,255,255,.06);color:var(--muted)}
 #crewBar button.on{border-color:var(--orange);color:#fff}
 .wkv{margin-top:10px;user-select:none;-webkit-user-select:none;position:relative}
 .wkv .pbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0;font-size:13px}
@@ -411,9 +416,40 @@ function dayCell(M,R,p,d,ids,bad){
         return `<div class="pjrow"><button class="pck ${t.done?"on":""}" type="button" data-pck="${esc(k)}" title="${t.done?"Not done":"Done"}">✓</button><div class="pblk psub ${sel===baseK(k)?"sel":""} ${bad.has(k)?"bad":""} ${t.done?"done":""}" style="--c:${t.color}" data-k="${esc(k)}" data-p="${p}" data-d="${d}">${oth.length?"🔗 ":""}${t.needs.length?"🔒 ":""}${esc(t.name)} · ${t.h==null?"~":""}${fh(r?r.w:H(t))}${t.h==null?`<span class="pest" title="No time estimate - counted as 2h for now">estimate needed</span>`:""}${oth.length?`<small>with ${esc(oth.join(", "))}</small>`:""}</div></div>`; }).join("")}</div>`:"");
   }).join("");
 }
+/* What people actually did (Kyle, Dec 8): under each person's plan for today and past days - their punches (task, hours,
+   what they said they did) and the board moves (given a task, finished, put back) from the job logs. Read-only. */
+let DID={}, didRange="", didBusy=false;
+const dayOfTs=t=>iso(new Date(t));
+async function loadDid(D){
+  const today=iso(new Date()); const past=D.filter(d=>d<=today); const rng=past.length?past[0]+"|"+past[past.length-1]:"";
+  if(!rng||rng===didRange||didBusy) return; didBusy=true;
+  try{
+    const a=fromIso(past[0]), b=fromIso(past[past.length-1]); b.setDate(b.getDate()+1);
+    const r=await sb.from("gvc_punches").select("who,job_name,task_name,start_at,end_at,note,step").gte("start_at",a.toISOString()).lt("start_at",b.toISOString()).order("start_at");
+    const out={};
+    (r.data||[]).forEach(x=>{ const k=x.who+"|"+dayOfTs(x.start_at); const L=out[k]=out[k]||{work:{},moves:[]};
+      const nm=x.task_name||x.step||"Whole job", id=(x.job_name||"")+"|"+nm, w=L.work[id]=L.work[id]||{job:x.job_name||"",name:nm,ms:0,notes:[],open:false};
+      w.ms+=window.paidMs?window.paidMs(x.start_at,x.end_at):(+new Date(x.end_at||Date.now())-+new Date(x.start_at)); if(!x.end_at) w.open=true;
+      if(x.note&&!w.notes.includes(x.note)) w.notes.push(x.note); });
+    // board moves from the job logs: "<who> took ...", "<who> finished ...", "... put back"
+    const jl=[...(typeof jobs!=="undefined"?jobs:[]),...(typeof archivedJobs!=="undefined"?archivedJobs:[])];
+    jl.forEach(j=>(j.log||[]).forEach(l=>{ const t=String(l.text||""); if(!l.at||!/\(shop board\)|punched in on/.test(t)) return; const d=dayOfTs(l.at); if(d<past[0]||d>past[past.length-1]) return;
+      const m=t.match(/^(\S+) (took|finished|punched in on) "?(.+?)"?( - to check)? \(shop board\)$/)||t.match(/^(\S+) (punched in on) (.+)$/); if(!m) return;
+      const who=m[1], verb=m[2]==="took"?"Given":m[2]==="finished"?"Finished":null; if(!verb) return;
+      const L=out[who+"|"+d]=out[who+"|"+d]||{work:{},moves:[]}; L.moves.push(`${verb}: ${m[3]}`); }));
+    DID=out; didRange=rng;
+  }catch(e){ console.warn("did",e); }
+  finally{ didBusy=false; }
+  if(typeof cur!=="undefined"&&cur==="crew") render();
+}
+function didHtml(p,d){ const today=iso(new Date()); if(d>today) return ""; const L=DID[p+"|"+d]; if(!L) return d<today?`<div class="pdid none">Nothing punched</div>`:"";
+  const W=Object.values(L.work).sort((a,b)=>b.ms-a.ms), tot=W.reduce((s,w)=>s+w.ms,0);
+  return `<div class="pdid"><div class="pdh">${d===today?"Done so far":"Did"} · ${fh(tot/36e5)}</div>${W.map(w=>`<div class="pdr"><b>${esc(w.name)}</b> <span>${fh(w.ms/36e5)}${w.open?" · on it":""}</span>${w.job?`<small>${esc(window.jobNum&&jobNum(w.job)||w.job)}</small>`:""}${w.notes.map(n=>`<i>"${esc(n)}"</i>`).join("")}</div>`).join("")}
+    ${L.moves.length?`<div class="pdm">${L.moves.map(esc).join("<br>")}</div>`:""}</div>`; }
 function renderWeek(){
   const B=$("#board"); B.className="wkv"; B.style.gridTemplateColumns="";
   if(!planLoaded){ B.innerHTML=`<div class="lbl" style="padding:20px">Loading the plan…</div>`; return; }
+  loadDid(weekDays());
   const {M,R}=MC(), C=conflicts(M,R), D=weekDays(), today=iso(new Date());
   lastM=M; const bad=new Set(C.map(c=>c.id));
   const SS=schedState(M), pool=SS.pool, leftN=pool.filter(t=>t.left).length;
@@ -444,7 +480,7 @@ function renderWeek(){
     const ids=M.S[p][d]||[]; const used=ids.reduce((a,k)=>a+(R[p][k]?R[p][k].w:0),0);
     // UX audit 20: hours from tasks with no estimate are assumed (2h each) - say so instead of a firm total
     const guess=ids.filter(k=>{ const t=M.T[k]; return t&&t.h==null&&!t.cont; }).length;
-    return `<td data-p="${p}" data-d="${d}"><div class="ld ${used>8.01?"over":""}"><span>${used?(guess?"~":"")+fh(used)+" / 8h"+(guess?` <span class="pest" title="${guess} task${guess>1?"s have":" has"} no estimate - counted as 2h each">${guess} assumed</span>`:""):"Open"}</span><button data-off="${p}|${d}" title="Mark ${p} off ${dlabel(d)}">off</button></div>${dayCell(M,R,p,d,ids,bad)}</td>`; }).join("")+`</tr>`; });
+    return `<td data-p="${p}" data-d="${d}"><div class="ld ${used>8.01?"over":""}"><span>${used?(guess?"~":"")+fh(used)+" / 8h"+(guess?` <span class="pest" title="${guess} task${guess>1?"s have":" has"} no estimate - counted as 2h each">${guess} assumed</span>`:""):"Open"}</span><button data-off="${p}|${d}" title="Mark ${p} off ${dlabel(d)}">off</button></div>${dayCell(M,R,p,d,ids,bad)}${didHtml(p,d)}</td>`; }).join("")+`</tr>`; });
   h+=`</tbody></table></div><div class="ppanel" id="pPanel"></div></div>`;
   B.innerHTML=h;
   panel(M);
