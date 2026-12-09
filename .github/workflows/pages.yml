@@ -33,6 +33,7 @@ jobs:
           cache: npm
       - run: npm ci && npm run vendor
       - run: git rev-parse HEAD > www/version.txt
+      - run: python3 scripts/stamp-versions.py "$(git rev-parse --short HEAD)" || true   # cache-busting (Dec 8)
 
       - name: Add the redesign preview at /preview/ (if the branch exists)
         run: |
@@ -42,6 +43,7 @@ jobs:
             SHA=$(git -C /tmp/redesign rev-parse --short HEAD)
             sed -i "s#<title>GVC Vault</title>#<title>GVC Vault Preview</title><script>window.GVC_PREVIEW='web (${SHA})'</script>#" /tmp/redesign/www/index.html
             git -C /tmp/redesign rev-parse HEAD > /tmp/redesign/www/version.txt
+            (cd /tmp/redesign && python3 scripts/stamp-versions.py "${SHA}") || true
             rm -rf www/preview && cp -r /tmp/redesign/www www/preview
             echo "preview added from redesign ${SHA}"
           else

@@ -1,0 +1,6 @@
+-- Dec 8 2026 (applied live as migration gvc_board_task_assign_no_timer)
+-- gvc_board_task 'take' no longer touches gvc_punches: assigning a task only sets who is on it.
+-- Status becomes 'ready' (assigned, not started) unless it was already 'prog' or 'bend'.
+-- Starting/stopping the clock is only the worker's Start/Stop (gvc_punch_in / gvc_punch_out).
+-- Log text: "<who> took ..." when people take it for themselves, "<who> given ..." when Kyle assigns it.
+-- 'release' and 'finish' still close an open punch on that same task. Full body: see the live function.

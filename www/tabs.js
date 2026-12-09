@@ -10,7 +10,7 @@
 (()=>{
 const isAdmin=()=>!(window.ME&&(ME.role==="crew"||ME.role==="parts"));
 const isCrewM=()=>!!(window.ME&&ME.role==="crew");
-const homeView=()=>isAdmin()?"todo":isCrewM()?"today":"home";
+const homeView=()=>isAdmin()?"todo":isCrewM()?"crewjobs":"home";   // crew Home = the shop board (Kyle, Dec 8)
 const showDrawings=()=>!(window.ME&&ME.role==="parts");
 window.gvcHomeIsTodo=()=>isAdmin();
 window.gvcHomeView=homeView;
@@ -73,7 +73,7 @@ if(nav){
    The desktop rail keeps more (Drawings, Today and the + wheel for Kyle). Old links (#punch, #mytodo, #porders) still work. */
 const NAVS={
   admin:{phone:["home","jobs","purchasing","crew","more"], desk:["home","jobs","purchasing","drawings","today","crew","more","plus"]},
-  crew: {phone:["home","jobs","drawings","time","more"],   desk:["home","jobs","drawings","time","crew","more","plus"]},
+  crew: {phone:["home","drawings","time","more"],          desk:["home","drawings","time","more"]},   // Dec 8: Board · Drawings · Time · More - the board is their Today and their Jobs
   parts:{phone:["home","purchasing","inv","jobs","more"],  desk:["home","purchasing","inv","jobs","more","plus"]},
 };
 function navState(){
@@ -84,9 +84,10 @@ function navState(){
   const all=["home","jobs","orders","purchasing","drawings","today","punch","inv","time","crew","more","plus"];
   all.forEach(k=>{ const e=el(k); if(e&&!want.includes(k)) e.style.setProperty("display","none","important"); });
   want.forEach(k=>{ const e=el(k); if(!e) return; e.style.setProperty("display","flex","important"); nav.insertBefore(e,nav.querySelector(".railcrew")); });
-  const hl=nav.querySelector('[data-n="home"]'); if(hl){ const t=role==="admin"?"Home":"Today"; const tn=[...hl.childNodes].find(n=>n.nodeType===3&&n.textContent.trim()); if(tn&&tn.textContent.trim()!==t) tn.textContent=t; }
+  { const cb=nav.querySelector('[data-n="crew"]'); if(cb){ const t=role==="admin"?"Board":"Crew"; const tn=[...cb.childNodes].find(n=>n.nodeType===3&&n.textContent.trim()); if(tn&&tn.textContent.trim()!==t) tn.textContent=t; } }
+  const hl=nav.querySelector('[data-n="home"]'); if(hl){ const t=role==="admin"?"Home":role==="crew"?"Board":"Today"; const tn=[...hl.childNodes].find(n=>n.nodeType===3&&n.textContent.trim()); if(tn&&tn.textContent.trim()!==t) tn.textContent=t; }
   // which button is lit
-  const on=cur===homeView()?"home":cur==="today"?"today":["crewjobs","overview","pipeline","ordering","build","archive"].includes(cur)?"jobs":
+  const on=cur===homeView()?"home":cur==="sboard"?"crew":cur==="today"?"today":["crewjobs","overview","pipeline","ordering","build","archive"].includes(cur)?"jobs":
     ["purchasing","pos","porders","requests"].includes(cur)?"purchasing":cur;
   nav.querySelectorAll("[data-n]").forEach(b=>{ const lit=b.dataset.n===on; b.classList.toggle("on",lit); if(lit) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current"); });
   if(phone) nav.style.setProperty("grid-template-columns",`repeat(${want.length},minmax(0,1fr))`,"important"); else nav.style.removeProperty("grid-template-columns");
@@ -160,11 +161,11 @@ function renderMyTodo(){
   if(window.myTodoWire) window.myTodoWire(B);
 }
 function renderCrewJobs(){ const B=$("#board"); B.className="home cjobs"; B.style.gridTemplateColumns=""; B.innerHTML="";
-  /* crew (Colton, Aaron, ...): Jobs = the shop board - tap your job there (Kyle, Dec 8). Robin keeps the job list. */
-  if(isCrewM()&&window.gvcBoard){ B.innerHTML=`<div class="tnote" style="padding:16px">Opening the shop board…</div>`;
-    window.gvcBoardClosed=()=>{ if(cur==="crewjobs"){ cur=homeView(); render(); } };
-    if(!document.querySelector(".sbv")) window.gvcBoard(); } }
-window.extraViews=Object.assign(window.extraViews||{},{punch:renderPunch,drawings:renderDrawings,mytodo:renderMyTodo,crewjobs:renderCrewJobs});
+  /* crew (Colton, Aaron, ...): Home = the shop board, kept open under the bottom bar (Kyle, Dec 8). Robin keeps the job list. */
+  if(isCrewM()&&window.gvcBoardShow){ B.innerHTML=`<div class="tnote" style="padding:16px">Opening the shop board…</div>`; window.gvcBoardShow(true); } }
+/* Kyle's Board tab (Dec 8): the shop board in place of the week plan - the week plan moved to More */
+function renderShopBoard(){ const B=$("#board"); B.className="home"; B.style.gridTemplateColumns=""; B.innerHTML=`<div class="tnote" style="padding:16px">Opening the shop board…</div>`; if(window.gvcBoardShow) window.gvcBoardShow(true); }
+window.extraViews=Object.assign(window.extraViews||{},{punch:renderPunch,drawings:renderDrawings,mytodo:renderMyTodo,crewjobs:renderCrewJobs,sboard:renderShopBoard});
 // when parts are imported or refreshed in the panel, the counts here go stale
 const _ojp=window.openJobParts; if(_ojp) window.openJobParts=function(...a){ countsAt=0; return _ojp.apply(this,a); };
 
@@ -174,15 +175,21 @@ GVC.on("render:before",()=>{
   if(cur==="mytodo") cur=isCrewM()?"today":homeView();          // old crew Home link
   if(cur==="punch") cur=(isAdmin()||isCrewM())?"today":homeView(); // old Punch tab link
   if(cur==="today"&&!(isAdmin()||isCrewM())) cur=homeView();
+  if(cur==="sboard"&&!isAdmin()) cur=homeView();
   if(cur==="purchasing"&&isCrewM()) cur=homeView();               // crew don't see orders (same as the job card)
   if(cur==="drawings"&&!showDrawings()) cur=homeView();
   if(!isAdmin()&&["pipeline","ordering","build","overview"].includes(cur)) cur="crewjobs";   // crew + Robin: Jobs = the All jobs list, no boards
+  /* crew (Dec 8, Kyle): Board · Drawings · Time · More. Today, the week plan, the job list, inventory, NCR/revision lists and
+     finished jobs all fold into the board; anything else lands back on it. revs stays reachable for the "Model idea" form. */
+  if(isCrewM()&&!["crewjobs","drawings","requests","revs"].includes(cur)) cur="crewjobs";
 });
 GVC.on("render:after",()=>{
-  if(cur===homeView()||["punch","today","purchasing","drawings","mytodo","crewjobs","crew"].includes(cur)){ const sub=$("#subnav"); if(sub) sub.hidden=true; }
+  if(cur===homeView()||["punch","today","purchasing","drawings","mytodo","crewjobs","crew","sboard"].includes(cur)){ const sub=$("#subnav"); if(sub) sub.hidden=true; }
   { const L=document.querySelector("#app>section.list"); if(L){ if(!(window.ME&&ME.role==="parts")) L.classList.toggle("shhide",!(cur==="crewjobs"||["overview","pipeline","ordering","build"].includes(cur))||(cur==="crewjobs"&&isCrewM()));   // not under Finished jobs (Nov 28 retest)
     else L.classList.toggle("shhide",cur!=="crewjobs");
     if(cur==="crewjobs") L.classList.remove("closed"); } }   // crew/Robin: the list IS their Jobs page
+  // the crew's board lives over the page: show it on Board, hide it on Drawings / Time; close it when Kyle leaves the preview
+  if(window.gvcBoardShow){ if(isCrewM()) window.gvcBoardShow(cur==="crewjobs"); else if(isAdmin()) window.gvcBoardShow(cur==="sboard"); else window.gvcBoardShow(false,true); }
   navState();
 });
 })();

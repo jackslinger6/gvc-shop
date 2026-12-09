@@ -7,6 +7,10 @@ const css=document.createElement("style");
 css.textContent=`
 .jp .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .jp .jpev svg{display:block;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:8px}
+.jp .jpbend{margin-top:10px}.jp .jpbend .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.jp .jpbend .seg button{min-height:46px;border:0;border-right:1px solid var(--line);background:var(--panel2);color:var(--text);font:600 14.5px var(--font-ui,inherit);cursor:pointer}
+.jp .jpbend .seg button:last-child{border-right:0}.jp .jpbend .seg button.on{background:#ff8a2a;color:#1b0f05}
+.jp .jpbend .seg small{font-weight:500;opacity:.75;margin-left:3px}.jp .jpbend .chips{margin:8px 0 0}
 .jp .jpbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
 .jp .jpgb{display:flex!important;flex-direction:row!important;gap:6px;align-items:center;font-size:12.5px;color:var(--muted);margin:0!important;white-space:nowrap}
 .jp .jpgb select{font:inherit;font-size:13.5px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:36px}
@@ -82,6 +86,7 @@ document.head.appendChild(css);
 
 const cache={};          // job_no -> rows
 const urls={};           // storage path -> signed url
+let bsub="";   /* Dec 8 (Kyle): Bending is just Needs bending / Flat; ready / not here / bent is a sub-filter of Needs bending */
 let q="", flt="all", mk="", th="", ordf="", station="laser", grouped="asm", openG=new Set(), origin=null, scrollTo=null;   // stage 8: material kind + thickness filters, Assembly by default
 
 async function load(jobNo,force){
@@ -163,7 +168,7 @@ const awaiting=p=>unbent(p)&&!here(p);
 function partStatus(p){
   if(p.not_ordered) return `<span class="jsb no">Not ordered</span>`;
   if(!(p.bends>0)) return `<span class="jsb none">Flat - no bending</span>`;
-  if(!here(p)&&!stepQty(p,"bent")) return `<span class="jsb wait">Awaiting arrival</span>`;
+  if(!here(p)&&!stepQty(p,"bent")) return `<span class="jsb wait">Not here yet</span>`;
   const q=p.qty||1, n=stepQty(p,"bent"), i=stepInfo(p,"bent");
   if(n>=q) return `<span class="jsb ok">Bent${q>1?` ${q}/${q}`:""}</span>${i.by&&!/before/i.test(i.by)?` <span>${esc(i.by)} ${esc(fmtD(i.at))}</span>`:""}`;
   if(n>0) return `<span class="jsb part">Bent ${n} of ${q}</span>`;
@@ -421,15 +426,16 @@ function draw(jobNo,jobName,allRows){
   if(mk&&!kinds.includes(mk)){ mk=""; th=""; }
   const pass=(p,f)=>{ f=f||{flt,mk,th,ordf};
     if(f.ordf==="yes"&&p.not_ordered) return false; if(f.ordf==="no"&&!p.not_ordered) return false;
-    if(f.flt==="bent"&&!(p.bends>0)) return false; if(f.flt==="flat"&&p.bends>0) return false;
-    if(f.flt==="tobend"&&!unbent(p)) return false; if(f.flt==="ready"&&!toBend(p)) return false; if(f.flt==="wait"&&!awaiting(p)) return false; if(f.flt==="done"&&!(p.bends>0&&isBent(p))) return false;
+    const bs=f.bsub!=null?f.bsub:bsub;
+    if(f.flt==="bend"&&!(p.bends>0)) return false; if(f.flt==="flat"&&p.bends>0) return false;
+    if(f.flt==="bend"&&bs==="ready"&&!toBend(p)) return false; if(f.flt==="bend"&&bs==="wait"&&!awaiting(p)) return false; if(f.flt==="bend"&&bs==="done"&&!isBent(p)) return false;
     if(f.mk&&matKind(p.material)!==f.mk) return false; if(f.th&&thick(+p.thickness,p.material)!==f.th) return false;
     return true; };
   const list=rows.filter(p=>{ if(!pass(p)) return false;
     const hay=[p.part_no,p.name,p.assembly,grpKey(p),matText(p),p.material,p.notes].join(" ").toLowerCase();
     return words.every(w=>hay.includes(w)); });
   const bent=rows.filter(p=>p.bends>0).length;
-  const nF=(mk?1:0)+(th?1:0)+(flt!=="all"?1:0)+(ordf?1:0); const nNo=rows.filter(p=>p.not_ordered).length;
+  const nF=(mk?1:0)+(th?1:0)+(ordf?1:0); const nNo=rows.filter(p=>p.not_ordered).length;   // bending has its own buttons on the page now
   const nTb=rows.filter(toBend).length, nWait=rows.filter(awaiting).length;
   const narrowed=!!(words.length||nF);   // searching or filtering opens every group that still has a match
   let body="";
@@ -438,14 +444,14 @@ function draw(jobNo,jobName,allRows){
   else body=groups(list,rows).map(g=>{ const open=narrowed||openG.has(g.k); const pcs=g.parts.reduce((a,p)=>a+(p.qty||0),0), gb=g.parts.filter(p=>p.bends>0).length;
     const th0=g.parts.find(p=>p.thumb_path&&urls[p.thumb_path]);
     return `<div class="grp ${open?"open":""}"><button class="gh" type="button" data-g="${esc(g.k)}" aria-expanded="${open}"><span class="ar">▶</span>
-      <span><div class="gn">${esc(g.name)}</div><div class="gs">${(()=>{ const tb=g.parts.filter(toBend).length, w=g.parts.filter(p=>p.bends>0&&!p.not_ordered&&!here(p)&&!isBent(p)).length; const ob=g.parts.filter(p=>p.bends>0&&!p.not_ordered).length; return tb?`<b style="color:#ffb14a">${tb} ready to bend</b>${w?` · ${w} awaiting arrival`:""}`:w?`${w} awaiting arrival`:ob?"all bent":gb?"bend parts not ordered yet":"no bending"; })()}</div></span><span class="gc">${g.parts.length}</span></button>
+      <span><div class="gn">${esc(g.name)}</div><div class="gs">${(()=>{ const tb=g.parts.filter(toBend).length, w=g.parts.filter(p=>p.bends>0&&!p.not_ordered&&!here(p)&&!isBent(p)).length; const ob=g.parts.filter(p=>p.bends>0&&!p.not_ordered).length; return tb?`<b style="color:#ffb14a">${tb} ready to bend</b>${w?` · ${w} not here yet`:""}`:w?`${w} not here yet`:ob?"all bent":gb?"bend parts not ordered yet":"no bending"; })()}</div></span><span class="gc">${g.parts.length}</span></button>
       <div class="gb">${open?g.parts.map(partRow).join(""):""}</div></div>`; }).join("");
-  const fsum=[ordf==="no"?"Not ordered yet":ordf==="yes"?"Ordered":"",mk,th,flt==="bent"?"Has bends":flt==="flat"?"Flat parts":flt==="tobend"?"Still to bend":flt==="ready"?"Ready to bend":flt==="wait"?"Awaiting arrival":flt==="done"?"Bent":""].filter(Boolean);
+  const fsum=[ordf==="no"?"Not ordered yet":ordf==="yes"?"Ordered":"",mk,th,""].filter(Boolean);
   const jcol=(()=>{ const jj=(typeof jobs!=="undefined"?jobs:[]).concat(typeof archivedJobs!=="undefined"?archivedJobs:[]).find(x=>window.jobNum&&jobNum(x.name)===jobNo); return jj&&window.jobColor?jobColor(jj.id):"#6c727a"; })();
   D.innerHTML=`<div class="jp" style="--jc:${jcol}">
     <div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">${esc(jobNo)} · Parts & drawings</h3><button class="btn ghost" type="button" id="jpBack">${origin?"Close":"Back to job"}</button></div>
     <div class="sum">${station==="saw"?`${(()=>{ const un=rows.filter(p=>!p.not_ordered&&!stepDone(p,"cut")), r=un.filter(here).length, w=un.length-r;
-      return (r?`<b>${r} ready to cut</b>`:un.length?"<b>Nothing here to cut yet</b>":"<b>Everything ordered is cut</b>")+(w?` · ${w} waiting on material`:""); })()}${nNo?` · ${nNo} not ordered yet`:""}<br><button class="btn sm" type="button" id="jpSawMaster" style="margin-left:6px">Master cut list</button><button class="btn sm primary" type="button" id="jpSawPrint" style="margin-left:6px">🖨 Print cut list</button><button class="btn sm" type="button" id="jpStock" style="margin-left:6px">✂ Saw station</button>`:""}${station==="saw"?"":`${nTb?`<button type="button" class="linkb" id="jpTb"><b>${nTb} ready to bend</b></button>`:rows.some(p=>p.bends>0&&!p.not_ordered&&here(p))?`<b>All received parts bent</b>`:nWait?"<b>Nothing here to bend yet</b>":"No parts to bend"}${nWait?` · <button type="button" class="linkb" id="jpAw">${nWait} awaiting arrival</button>`:""}
+      return (r?`<b>${r} ready to cut</b>`:un.length?"<b>Nothing here to cut yet</b>":"<b>Everything ordered is cut</b>")+(w?` · ${w} waiting on material`:""); })()}${nNo?` · ${nNo} not ordered yet`:""}<br><button class="btn sm" type="button" id="jpSawMaster" style="margin-left:6px">Master cut list</button><button class="btn sm primary" type="button" id="jpSawPrint" style="margin-left:6px">🖨 Print cut list</button><button class="btn sm" type="button" id="jpStock" style="margin-left:6px">✂ Saw station</button>`:""}${station==="saw"?"":`${nTb?`<button type="button" class="linkb" id="jpTb"><b>${nTb} ready to bend</b></button>`:rows.some(p=>p.bends>0&&!p.not_ordered&&here(p))?`<b>All received parts bent</b>`:nWait?"<b>Nothing here to bend yet</b>":"No parts to bend"}${nWait?` · <button type="button" class="linkb" id="jpAw">${nWait} not here yet</button>`:""}
       <details class="jpcnt" style="display:inline"><summary style="display:inline;cursor:pointer;margin-left:6px;text-decoration:underline">all counts</summary> · ${rows.length-nNo} parts (${rows.filter(p=>!p.not_ordered).reduce((a,p)=>a+(p.qty||0),0)} pcs) · ${bent} with bends · ${rows.length-nNo-bent} flat${nNo?` · <button type="button" class="linkb" id="jpNo">${nNo} in the model, not ordered</button>`:""}</details>`}</div>
     ${nSaw?`<div class="jptabs"><button type="button" class="btn sm${station==="laser"?" primary":""}" data-st="laser">Laser &amp; bend</button><button type="button" class="btn sm${station==="saw"?" primary":""}" data-st="saw">Saw cut &amp; prep (${nSaw})</button></div>`:""}
     <div class="jpbar"><input id="jpQ" type="search" placeholder="Search part number, name, assembly, material…" value="${esc(q)}">
@@ -455,6 +461,10 @@ function draw(jobNo,jobName,allRows){
       <details class="jpmore"><summary class="btn sm">More ▾</summary><div class="jpmm">
         <button type="button" id="jpImp">Import ZIP</button><button type="button" id="jpImp3">Add 3D models</button><button type="button" id="jpRefresh">Refresh</button>
         ${!narrowed?`<button type="button" data-jx="1">${openG.size?"Collapse all":"Expand all"}</button>`:""}</div></details></div>
+    ${station==="saw"?"":(()=>{ const cB=rows.filter(p=>pass(p,{flt:"bend",mk,th,ordf,bsub:""})).length, cF=rows.filter(p=>pass(p,{flt:"flat",mk,th,ordf,bsub:""})).length, cA=rows.filter(p=>pass(p,{flt:"all",mk,th,ordf,bsub:""})).length;
+      const sb=(k,t)=>{ const n=rows.filter(p=>pass(p,{flt:"bend",mk,th,ordf,bsub:k})).length; return `<button type="button" class="chip${bsub===k?" on":""}" data-bs="${k}" aria-pressed="${bsub===k}">${t} <small>${n}</small></button>`; };
+      return `<div class="jpbend"><div class="seg" role="group" aria-label="Bending">${[["all","All parts",cA],["bend","Bend parts",cB],["flat","Flat",cF]].map(([k,t,n])=>`<button type="button" class="${flt===k?"on":""}" data-bf="${k}" aria-pressed="${flt===k}">${t} <small>${n}</small></button>`).join("")}</div>
+        ${flt==="bend"?`<div class="chips">${sb("","All")}${sb("ready","Ready to bend now")}${sb("wait","Not here yet")}${sb("done","Bent")}</div>`:""}</div>`; })()}
     ${fsum.length?`<div class="jpfs"><span>${fsum.map(esc).join(" · ")}</span><span class="jpfn">${list.length} of ${rows.length} parts</span><button class="btn sm ghost" type="button" id="jpClr">Clear</button></div>`:""}
     <div id="jpImpBox"></div>
     <div class="list">${body}</div></div>`;
@@ -470,13 +480,12 @@ function draw(jobNo,jobName,allRows){
         <div class="jpfh">Material</div><div class="chips">${chip("mk","","Any")}${kinds.sort().map(k=>chip("mk",k,k)).join("")}</div>
         <div class="jpfh">Thickness</div>${f.mk?`<div class="chips">${chip("th","","Any")}${ths.map(t=>chip("th",t,t)).join("")}</div>`:`<div class="tnote">Pick a material first.</div>`}
         ${nNo?`<div class="jpfh">Ordering</div><div class="chips">${chip("ordf","","All")}${chip("ordf","yes","Ordered")}${chip("ordf","no","Not ordered yet")}</div>`:""}
-        <div class="jpfh">Bending</div><div class="chips">${chip("flt","all","All")}${chip("flt","tobend","Still to bend")}${chip("flt","ready","Ready to bend")}${chip("flt","wait","Awaiting arrival")}${chip("flt","done","Bent")}${chip("flt","bent","Has bends")}${chip("flt","flat","Flat parts")}</div>
         <div class="row" style="justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn" type="button" id="jpfClr">Clear</button><button class="btn primary" type="button" id="jpfGo" style="min-height:44px">Show ${n} part${n===1?"":"s"}</button></div></div>`;
       if(!ov.classList.contains("on")) requestAnimationFrame(()=>ov.classList.add("on"));
       ov.querySelector(".shsheet").style.transform="none";
       ov.querySelector(".shx").onclick=close;
       ov.querySelectorAll("[data-fk]").forEach(b=>b.onclick=()=>{ f={...f,[b.dataset.fk]:b.dataset.fv}; if(b.dataset.fk==="mk") f.th=""; paint(); });
-      ov.querySelector("#jpfClr").onclick=()=>{ f={flt:"all",mk:"",th:"",ordf:""}; paint(); };
+      ov.querySelector("#jpfClr").onclick=()=>{ f={flt,mk:"",th:"",ordf:""}; paint(); };
       ov.querySelector("#jpfGo").onclick=()=>{ flt=f.flt; mk=f.mk; th=f.th; ordf=f.ordf; close(); redraw(); }; };
     ov.onclick=e=>{ if(e.target===ov) close(); };
     paint(); };
@@ -484,11 +493,13 @@ function draw(jobNo,jobName,allRows){
   $("#jpBack").onclick=()=>backOut(jobNo);
   const qi=$("#jpQ"); qi.oninput=()=>{ q=qi.value; const pos=qi.selectionStart; draw(jobNo,jobName,allRows); const n=$("#jpQ"); n.focus(); n.setSelectionRange(pos,pos); };
   $("#jpF").onclick=filterSheet;
-  D.querySelectorAll("[data-st]").forEach(b=>b.onclick=()=>{ station=b.dataset.st; flt="all"; openG.clear(); redraw(); });
-  const clr=$("#jpClr"); if(clr) clr.onclick=()=>{ flt="all"; mk=""; th=""; ordf=""; redraw(); };
+  D.querySelectorAll("[data-st]").forEach(b=>b.onclick=()=>{ station=b.dataset.st; flt="all"; bsub=""; openG.clear(); redraw(); });
+  const clr=$("#jpClr"); if(clr) clr.onclick=()=>{ mk=""; th=""; ordf=""; redraw(); };
+  D.querySelectorAll("[data-bf]").forEach(b=>b.onclick=()=>{ flt=b.dataset.bf; if(flt!=="bend") bsub=""; redraw(); });
+  D.querySelectorAll("[data-bs]").forEach(b=>b.onclick=()=>{ bsub=b.dataset.bs; redraw(); });
   const jno=$("#jpNo"); if(jno) jno.onclick=()=>{ ordf="no"; redraw(); };
-  const jtb=$("#jpTb"); if(jtb) jtb.onclick=()=>{ flt="ready"; redraw(); };
-  const jaw=$("#jpAw"); if(jaw) jaw.onclick=()=>{ flt="wait"; redraw(); };
+  const jtb=$("#jpTb"); if(jtb) jtb.onclick=()=>{ flt="bend"; bsub="ready"; redraw(); };
+  const jaw=$("#jpAw"); if(jaw) jaw.onclick=()=>{ flt="bend"; bsub="wait"; redraw(); };
   wireFlats(D,allRows);
   D.querySelectorAll("[data-more]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); const c=b.closest(".p2"); const on=!c.classList.contains("mo"); c.classList.toggle("mo",on); b.setAttribute("aria-expanded",on); b.textContent=on?"Less ▴":"More ▾"; });
   D.querySelectorAll("[data-step]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); const p=allRows.find(x=>x.id===b.dataset.sid); if(p) stepConfirm(p,b.dataset.step,redraw); });
@@ -592,7 +603,7 @@ function import3dBox(jobNo,jobName,rows){
 try{ const g=localStorage.getItem("gvc_jp_group2"); if(["name","asm","mat"].includes(g)) grouped=g; }catch(e){}
 window.jpCount=async()=>{ if(typeof sb==="undefined") return {}; const r=await sb.from("gvc_job_parts").select("job_no,bends").eq("not_ordered",false); const o={};
   (r.data||[]).forEach(x=>{ const c=o[x.job_no]=o[x.job_no]||{n:0,bent:0}; c.n++; if(x.bends>0) c.bent++; }); return o; };
-window.jpFresh=()=>{ q=""; flt="all"; mk=""; th=""; ordf=""; openG.clear(); scrollTo=null; };
+window.jpFresh=()=>{ q=""; flt="all"; bsub=""; mk=""; th=""; ordf=""; openG.clear(); scrollTo=null; };
 window.jpGroups=(l,mode)=>{ grouped=mode; return groups(l,l); }; window.jpThick=thick; window.jpMatText=matText; window.jpGrpKey=grpKey;
 
 /* ---- import a generator zip: manifest.json + dxf/*.dxf + pdf/*.pdf + thumb/*.png ---- */
@@ -663,7 +674,7 @@ GVC.on("drawDlg:after",()=>{
   const b=document.createElement("button"); b.className="btn sm"; b.type="button"; b.id="jpBtn"; b.textContent="Parts & drawings";
   const cnt=cache[no]; if(cnt) b.textContent=`Parts & drawings (${cnt.length})`;
   else if(typeof sb!=="undefined") sb.from("gvc_job_parts").select("id",{count:"exact",head:true}).eq("job_no",no).eq("not_ordered",false).then(r=>{ if(r.count) b.textContent=`Parts & drawings (${r.count})`; });
-  b.onclick=()=>{ q=""; flt="all"; mk=""; th=""; ordf=""; openG.clear(); scrollTo=null; openJobParts(no,j.name); };
+  b.onclick=()=>{ q=""; flt="all"; bsub=""; mk=""; th=""; ordf=""; openG.clear(); scrollTo=null; openJobParts(no,j.name); };
   const q2=D.querySelector("#jQuick"); if(q2){ q2.appendChild(b); return; }   // job card Overview (stage 4)
   const row=document.createElement("div"); row.className="row"; row.style.marginTop="8px"; row.appendChild(b); bar.after(row);
 });

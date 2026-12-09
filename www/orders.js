@@ -491,9 +491,10 @@ async function connect(){
 }
 
 /* ================= view + hooks ================= */
+let boxAsked=false;
 function renderPorders(){
   const B=$("#board"); B.className="pov"; B.style.gridTemplateColumns="";
-  if(!BOX&&!pv()){ BOX={box:"?"}; call({action:"rfq_box"}).then(r=>{ BOX=r; if(cur==="porders"&&!poId) render(); }).catch(()=>{ BOX=null; }); }
+  if(!BOX&&!boxAsked&&!pv()){ boxAsked=true; BOX={box:"?"}; call({action:"rfq_box"}).then(r=>{ BOX=r||null; if(r&&cur==="porders"&&!poId) render(); }).catch(()=>{ BOX=null; }); }   // ask once - an empty answer re-rendered and asked again forever (Dec 8)
   const o=poId&&PO.find(x=>x.id===poId);
   if(o){ renderOrder(B,o); if(isPractice(o)) B.insertAdjacentHTML("afterbegin",`<div class="pracban">Practice order - made so Robin could try the screens. Not a real order; it isn't counted anywhere.</div>`); } else { poId=null; renderList(B); }
 }
@@ -513,8 +514,8 @@ function robinNext(){
   const out=[], now=Date.now(), dd=t=>Math.floor((now-new Date(t||now))/864e5);
   const open=o=>()=>{ tab="active"; poId=o.id; shellGo("porders"); toTop(); };
   PR().forEach(o=>{ const N=nums(o), Q=quotes(o), nm=(N.big?N.big+" · ":"")+N.name;
-    if(o.status==="ready") out.push({r:1,link:{po:o.id,count:1},tag:"PICK UP",c:"#3ad06b",text:`Pick up at ${o.vendor||"the vendor"}`,sub:nm,act:{t:"PICKED UP - COUNT IT",fn:()=>countSheet(o)},act2:{t:"OPEN",fn:open(o)}});
-    else if(o.status==="delivered") out.push({r:2,link:{po:o.id,count:1},tag:"COUNT IT IN",c:"#2f8ff0",text:`Count in ${N.name}`,sub:[N.big,o.vendor].filter(Boolean).join(" · "),act:{t:"COUNT IT IN",fn:()=>countSheet(o)},act2:{t:"OPEN",fn:open(o)}});
+    if(o.status==="ready") out.push({r:1,link:{po:o.id,count:1},tag:"PICK UP",c:"#3ad06b",text:`Ready at ${o.vendor||"the vendor"}`,sub:nm,act:{t:"PICKED UP - COUNT IT",fn:()=>countSheet(o)},act2:{t:"OPEN",fn:open(o)}});
+    else if(o.status==="delivered") out.push({r:2,link:{po:o.id,count:1},tag:"COUNT IT IN",c:"#2f8ff0",text:N.name,sub:[N.big,o.vendor].filter(Boolean).join(" · "),act:{t:"COUNT IT IN",fn:()=>countSheet(o)},act2:{t:"OPEN",fn:open(o)}});
     else if(o.status==="compare"&&Q.length) out.push({r:3,link:{po:o.id},tag:"PICK A VENDOR",c:"#22c3e6",text:`Compare quotes: ${N.name}`,sub:`${N.big?N.big+" · ":""}${Q.length} quote${Q.length>1?"s":""} in${cheapest(o)?" · lowest "+$$(cheapest(o)):""}`,act:{t:"COMPARE QUOTES",fn:open(o)}});
     else if(o.status==="rfq"&&!Q.length&&dd(o.created_at)>=2) out.push({r:5,link:{po:o.id},tag:"NO REPLY",c:"#e5483b",text:`No quotes back: ${N.name}`,sub:`${N.big?N.big+" · ":""}asked ${(o.asked||[]).join(", ")||"vendors"} ${dd(o.created_at)} days ago`,act:{t:"OPEN",fn:open(o)}});
     else if(o.status==="shipped"&&o.eta&&/today/i.test(o.eta)) out.push({r:6,link:{po:o.id},tag:"COMING TODAY",c:"#f5b041",text:`${N.name} should show up today`,sub:nm,act:{t:"OPEN",fn:open(o)}});
@@ -526,8 +527,8 @@ function robinNext(){
     const jn=(r.jobs||[]).map(j=>window.jobNum?jobNum(j.name):j.name).filter(Boolean).join(", ");
     const sub=[r.no,jn,r.title].filter(Boolean).join(" · ");
     const count=one&&window.openCount?{t:pick?"PICKED UP - COUNT IT":"COUNT IT IN",fn:()=>openCount(one[0],one[1])}:null;
-    out.push(pick?{r:1,link:one?{count:one}:{v:"purchasing"},tag:"PICK UP",c:"#3ad06b",text:`Pick up at ${r.vendor||"the vendor"}`,sub,act:count||{t:"OPEN",fn:r.open},act2:count?{t:"OPEN",fn:r.open}:null}
-      :{r:2,link:one?{count:one}:{v:"purchasing"},tag:"COUNT IT IN",c:"#2f8ff0",text:`Count in ${r.title||r.no||"the delivery"}`,sub:[r.no,jn,r.vendor].filter(Boolean).join(" · "),act:count||{t:"OPEN",fn:r.open},act2:count?{t:"OPEN",fn:r.open}:null});
+    out.push(pick?{r:1,link:one?{count:one}:{v:"purchasing"},tag:"PICK UP",c:"#3ad06b",text:`Ready at ${r.vendor||"the vendor"}`,sub,act:count||{t:"OPEN",fn:r.open},act2:count?{t:"OPEN",fn:r.open}:null}
+      :{r:2,link:one?{count:one}:{v:"purchasing"},tag:"COUNT IT IN",c:"#2f8ff0",text:`${r.title||r.no||"Delivery"}`,sub:[r.no,jn,r.vendor].filter(Boolean).join(" · "),act:count||{t:"OPEN",fn:r.open},act2:count?{t:"OPEN",fn:r.open}:null});
   });
   // supply requests Kyle approved - she orders them
   (window.reqList?window.reqList():[]).filter(r=>r.status==="approved").forEach(r=>out.push({r:4,link:{req:"approved"},tag:"TO ORDER",c:"#ff8a2a",text:`Order ${window.reqLine(r)}`,sub:[r.how==="out"?"OUT":"",r.who?r.who+" asked":"",r.note||""].filter(Boolean).join(" · ")||"On the order list",act:{t:"OPEN",fn:()=>window.reqGo("approved")}}));

@@ -1,0 +1,9 @@
+-- Applied Dec 8 2026 (migrations gvc_ensure_pos_and_count_tasks, gvc_ensure_pos_fix_names, gvc_ensure_count_tasks_fix_names).
+-- gvc_ensure_pos(): every ordered job order line (Ordered / In production / Ready / Arrived) with no PO gets one.
+--   Lines share a PO when they're the same vendor order: vendor quote number, else our RFQ (RFQ-1008-1087 -> RFQ-1008),
+--   else the exact sent time (same email). PO + links made in one transaction under pg_advisory_xact_lock.
+-- gvc_ensure_count_tasks(): an Arrived order line gets one board task "Count PO-… - <vendor>" (auto:'count') unless an
+--   open task already counts it; a Received line's auto count task is marked done. One transaction, locked.
+-- Both: admin only from the app (gvc_role()='admin'); also callable with no JWT (scheduled checks via the Supabase connector).
+-- The full function bodies are in the live database: select pg_get_functiondef('public.gvc_ensure_pos'::regproc);
+--                                                     select pg_get_functiondef('public.gvc_ensure_count_tasks'::regproc);

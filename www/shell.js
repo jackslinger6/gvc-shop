@@ -224,7 +224,7 @@ nav.innerHTML=`<button class="ni" type="button" data-n="home">${svg("home")}Home
   <button class="ni" type="button" data-n="more">${svg("more")}More<span class="bd" id="shMoreN" hidden></span></button>
   <div class="cw railcrew" id="railCrew" aria-label="The crew"></div>`;
 document.body.appendChild(nav);
-nav.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{ const n=b.dataset.n; if(n==="more") return moreMenu(); if(n==="inv") return go("inv"); if(n==="orders") return window.pordersGo?window.pordersGo("active"):go("porders"); go(n==="jobs"?((window.ME&&(ME.role==="crew"||ME.role==="parts"))?"crewjobs":"pipeline"):n); });   // crew/Robin straight to crewjobs ("build" was sent Home by the crew guard in punch.js before tabs.js could swap it - Dec 8)   // Jobs always opens the Overview (review, Nov 15)
+nav.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{ const n=b.dataset.n; if(n==="more") return moreMenu(); if(n==="inv") return go("inv"); if(n==="orders") return window.pordersGo?window.pordersGo("active"):go("porders"); go(n==="jobs"?((window.ME&&(ME.role==="crew"||ME.role==="parts"))?"crewjobs":"pipeline"):n==="crew"&&isKyleNav()?"sboard":n); });   // Kyle's Crew button = the shop board (Dec 8)   // crew/Robin straight to crewjobs ("build" was sent Home by the crew guard in punch.js before tabs.js could swap it - Dec 8)   // Jobs always opens the Overview (review, Nov 15)
 top.querySelector("#shChat").onclick=()=>openChat();
 /* "+" lives in the top bar on phones (usability pass, Nov 15): a plain labelled list of the same quick actions the
    wheel had - no hold-and-slide gesture needed. The wheel stays on the desktop rail. */
@@ -461,36 +461,43 @@ function sheet(html,onReady){
 function moreMenu(){
   const n=id=>{ const el=document.getElementById(id); const m=el&&el.textContent.match(/\((\d+)/); return m?+m[1]:0; };
   let timeN=0; try{ const tmp=document.createElement("div"); tmp.innerHTML=window.timeTab?window.timeTab():""; timeN=parseInt((tmp.querySelector(".at")||{}).textContent)||0; }catch(e){}
-  const items=[["today","Today & timer","clock"],["todo","To do","list"],["msgs","Messages","chat",(window.msgUnread?window.msgUnread():0)],["time","My time","clock",timeN],["mytime","My time","clock"],["inv","Inventory","box"],["drawings","Drawings","draw"],["ncr","NCRs","warn",n("ncrBtn")],["revs","Revisions","rev",n("revBtn")],["supplies","Need supplies","box"],["count","Count an order","count"],["talks","Talks","rec"],["board","Shop board","list"],["phototask","Photo task","count"],["prices","Prices","count"],["requests","Supply requests","box",(window.reqCount?window.reqCount():0)],["pos","RFQs & POs","list",(window.posOpen?window.posOpen():0)],["porders",window.ME&&ME.role==="parts"?"My orders":"Robin's orders","box",(window.pordersOpen?window.pordersOpen():0)],["staging","Staging kits","box"],["crewview","Colton's view","crew"],["partsview","Robin's view","crew"],["archive","Finished jobs","trophy",(typeof archivedJobs!=="undefined"?archivedJobs.length:0),true],
-    ["theme","Appearance","heart"],["soon","Coming later","bulb"],["newjob","New job","newj"],["ideas","App ideas","bulb"],["undo","Undo","undo"],["signout","Sign out","out"]];
-  const CREWOK=["board","msgs","mytime","supplies","requests","count","inv","ncr","revs","archive","signout"];   // board: crew open the shop board on their phone and tap their job (Kyle, Dec 8)
-  const PARTSOK=["porders","msgs","inv","staging","archive","theme","soon","signout"];   // Robin: no time clock, My time, Count or requests (Kyle, Nov 6)
+  const items=[["today","Today & timer","clock"],["todo","To do","list"],["msgs","Messages","chat",(window.msgUnread?window.msgUnread():0)],["time","My time","clock",timeN],["mytime","My time","clock"],["inv","Inventory","box"],["drawings","Drawings","draw"],["ncr","NCRs","warn",n("ncrBtn")],["revs","Revisions","rev",n("revBtn")],["supplies","Need supplies","box"],["count","Count an order","count"],["talks","Talks","rec"],["board","Shop board","list"],["weekplan","Week plan","crew"],["phototask","Photo task","count"],["prices","Prices","count"],["requests","Supply requests","box",(window.reqCount?window.reqCount():0)],["pos","RFQs & POs","list",(window.posOpen?window.posOpen():0)],["porders",window.ME&&ME.role==="parts"?"My orders":"Robin's orders","box",(window.pordersOpen?window.pordersOpen():0)],["staging","Staging kits","box"],["crewview","Colton's view","crew"],["aaronview","Aaron's view","crew"],["partsview","Robin's view","crew"],["archive","Finished jobs","trophy",(typeof archivedJobs!=="undefined"?archivedJobs.length:0),true],
+    ["rprob","Report a problem","warn"],["ridea","Idea / change for the model","rev"],["theme","Appearance","heart"],["soon","Coming later","bulb"],["newjob","New job","newj"],["ideas","App ideas","bulb"],["undo","Undo","undo"],["signout","Sign out","out"]];
+  /* crew More (Dec 8, Kyle - simplify): the three ways to report something + their supply requests + sign out.
+     The board, Drawings and Time are tabs; counting lives on the task; NCR / revision lists, inventory, messages and finished jobs are Kyle's. */
+  const CREWOK=["rprob","supplies","ridea","requests","signout"];
+  const PARTSOK=["porders","msgs","inv","archive","theme","signout"];   // Staging kits + Coming later hidden until they work (audit, Dec 8)   // Robin: no time clock, My time, Count or requests (Kyle, Nov 6)
   const role=window.ME&&ME.role;
-  const items2=role==="crew"?items.filter(x=>CREWOK.includes(x[0])):role==="parts"?PARTSOK.map(k=>items.find(x=>x[0]===k)).filter(Boolean):items.filter(x=>!["mytime","staging","soon","pos","porders","requests"].includes(x[0]));   // Kyle: those three are tabs inside Purchasing now
+  const items2=role==="crew"?items.filter(x=>CREWOK.includes(x[0])):role==="parts"?PARTSOK.map(k=>items.find(x=>x[0]===k)).filter(Boolean):items.filter(x=>!["mytime","staging","soon","pos","porders","requests","rprob","ridea","board"].includes(x[0]));   // Kyle: the shop board is the Board tab now (Dec 8); the week plan moved here   // Kyle: those three are tabs inside Purchasing now
   /* grouped (redesign stage 6, Kyle Nov 14): everyday work first, then purchasing, then tools & settings.
      The "see the app as" previews and Girly mode sit at the bottom instead of the top. Same items and same roles as before. */
-  const GRP={board:"day",phototask:"day",drawings:"jobs",today:"day",todo:"day",msgs:"day",time:"day",mytime:"day",count:"day",supplies:"day",newjob:"day",talks:"day",ncr:"jobs",revs:"jobs",inv:"jobs",archive:"jobs",
+  const GRP={rprob:"day",ridea:"day",weekplan:"day",board:"day",phototask:"day",drawings:"jobs",today:"day",todo:"day",msgs:"day",time:"day",mytime:"day",count:"day",supplies:"day",newjob:"day",talks:"day",ncr:"jobs",revs:"jobs",inv:"jobs",archive:"jobs",
     pos:"buy",porders:"buy",requests:"buy",prices:"buy",staging:"buy",
     ideas:"set",undo:"set",theme:"set",signout:"set"};
+  if(role==="crew"){ GRP.requests="day"; const rq=items2.find(x=>x[0]==="requests"); if(rq) rq[1]="My supply requests"; }
   if(role==="parts"){ GRP.porders="day"; GRP.staging="day"; GRP.inv="day"; GRP.archive="day"; }
-  const ORD=["board","phototask","today","todo","msgs","time","mytime","count","supplies","newjob","drawings","ncr","revs","inv","staging","talks","archive","pos","porders","requests","prices","ideas","undo","theme","soon","signout"];
-  const PVK=["crewview","partsview"], pvItems=items2.filter(x=>PVK.includes(x[0]));
+  const ORD=["rprob","supplies","ridea","requests","board","weekplan","phototask","today","todo","msgs","time","mytime","count","supplies","newjob","drawings","ncr","revs","inv","staging","talks","archive","pos","porders","requests","prices","ideas","undo","theme","soon","signout"];
+  const PVK=["crewview","aaronview","partsview"], pvItems=items2.filter(x=>PVK.includes(x[0]));
   const rest=items2.filter(x=>!PVK.includes(x[0])).sort((a,b)=>{ const ix=k=>role==="parts"&&k==="porders"?-1:ORD.indexOf(k); return ix(a[0])-ix(b[0]); });
   const GT={day:role==="parts"?"Your work":"Your day",jobs:"Jobs & records",buy:"Purchasing",set:"Tools & settings"};
   const tile=([k,t,i,c,grey])=>`<button type="button" class="mmi${k==="signout"?" out":""}" data-m="${k}">${svg(i,"currentColor",22)}<span class="mmt">${t}</span>${c?`<span class="mmc${["msgs","time"].includes(k)?"":" grey"}">${c}</span>`:""}</button>`;
-  const sec=g=>{ const L=rest.filter(x=>(GRP[x[0]]||"set")===g); if(g==="set"&&pvItems.length) L.splice(L.findIndex(x=>x[0]==="signout")>=0?L.findIndex(x=>x[0]==="signout"):L.length,0,...pvItems.map(([k])=>[k,`See the app as ${k==="partsview"?"Robin":"Colton"}`,"crew"]));
+  const sec=g=>{ const L=rest.filter(x=>(GRP[x[0]]||"set")===g); if(g==="set"&&pvItems.length) L.splice(L.findIndex(x=>x[0]==="signout")>=0?L.findIndex(x=>x[0]==="signout"):L.length,0,...pvItems.map(([k])=>[k,`See the app as ${k==="partsview"?"Robin":k==="aaronview"?"Aaron":"Colton"}`,"crew"]));
     return L.length?`<div class="mmsec"><div class="mmsh">${GT[g]}</div><div class="mmlist">${L.map(tile).join("")}</div></div>`:""; };
   sheet(`<h3>Menu</h3>${sec("day")}${sec("jobs")}${sec("buy")}${sec("set")}`,(el,close)=>{
     el.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{ const k=b.dataset.m; close();
-      if(k==="msgs"){ window.openInbox&&window.openInbox(); }
+      if(k==="rprob"){ window.crewAct&&window.crewAct("ncr"); }
+      else if(k==="ridea"){ window.crewAct&&window.crewAct("rev"); }
+      else if(k==="msgs"){ window.openInbox&&window.openInbox(); }
       else if(k==="mytime"){ window.openMyTime&&window.openMyTime(); }
       else if(k==="supplies"){ window.needSupplies&&window.needSupplies(); }
       else if(k==="count"){ if(window.ME&&ME.preview){ if(typeof todoToast==="function") todoToast("Preview - nothing is saved. Exit the preview to count.",null); return; } window.countPicker&&window.countPicker(); }
       else if(k==="talks"){ window.openRecaps&&window.openRecaps(); }
       else if(k==="board"){ window.gvcBoard&&window.gvcBoard(); }
+      else if(k==="weekplan"){ go("crew"); }
       else if(k==="phototask"){ window.gvcPhotoTask&&window.gvcPhotoTask({}); }
       else if(k==="prices"){ window.openPrices&&window.openPrices(); }
       else if(k==="crewview"){ window.crewPreview&&window.crewPreview(true,"Colton"); }
+      else if(k==="aaronview"){ window.crewPreview&&window.crewPreview(true,"Aaron"); }
       else if(k==="partsview"){ window.crewPreview&&window.crewPreview(true,"Robin"); }
       else if(k==="newjob"){ go(lastJobs()); setTimeout(()=>$("#addJob").click(),60); }
       else if(k==="undo") $("#undoBtn").click();
@@ -706,4 +713,28 @@ function add(){
   B.prepend(bar);
   bar.querySelectorAll("[data-purt]").forEach(b=>b.onclick=()=>go(b.dataset.purt));
 }
+})();
+
+/* ---------- Close from anywhere (Kyle, Dec 8): a job card, Parts & drawings, a bend drawing or a board task had its Close at the
+   bottom - on a phone the pop-up fills the screen, so there was nothing to tap outside of. A ✕ now floats top-right whenever one
+   of those is open; it closes the top one (same as its own Close button). Tapping the dark area around a board task closes it too. */
+(()=>{
+const b=document.createElement("button"); b.type="button"; b.id="gvcX"; b.setAttribute("aria-label","Close"); b.textContent="✕"; b.hidden=true;
+const st=document.createElement("style"); st.textContent=`#gvcX{position:fixed;top:calc(10px + env(safe-area-inset-top));right:10px;z-index:10250;width:48px;height:48px;border-radius:24px;border:1px solid #3a3e45;background:rgba(20,22,26,.92);color:#eef0f3;font:700 20px Arial,sans-serif;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.5)}
+#gvcX[hidden]{display:none}
+body:has(#gvcX:not([hidden])) #dlg{padding-top:58px!important}
+@media (min-width:900px){ body:has(#gvcX:not([hidden])) #dlg{padding-top:20px!important} #gvcX{top:14px;right:16px} }
+.bcf.sbdlg .bcfb{padding-top:58px!important}`;
+document.head.appendChild(st); document.body.appendChild(b);
+const top=()=>{ const L=[...document.querySelectorAll(".bcf.sbdlg")]; return L[L.length-1]||null; };
+const state=()=>{ if(document.getElementById("gFlat")||document.getElementById("gScan")){ b.hidden=true; return; }
+  const sc=document.getElementById("scrim"); b.hidden=!(top()||(sc&&sc.classList.contains("on"))); };
+new MutationObserver(state).observe(document.body,{childList:true,subtree:false,attributes:false});
+const sc=document.getElementById("scrim"); if(sc) new MutationObserver(state).observe(sc,{attributes:true,attributeFilter:["class"]});
+b.onclick=()=>{ const sc0=document.getElementById("scrim");
+  if(document.body.classList.contains("dlgtop")&&sc0&&sc0.classList.contains("on")){ if(typeof closeDlg==="function") closeDlg(); state(); return; }   // a drawing lifted over a board task closes first
+  const t=top(); if(t){ const x=t.querySelector("[data-x]"); if(x) x.click(); else t.remove(); state(); return; }
+  if(typeof closeJob==="function") closeJob(); else if(typeof closeDlg==="function") closeDlg(); state(); };
+// tap the dark area around a board task: close it
+document.addEventListener("click",e=>{ const t=e.target; if(t&&t.classList&&t.classList.contains("bcf")&&t.classList.contains("sbdlg")){ const x=t.querySelector("[data-x]"); if(x) x.click(); else t.remove(); state(); } });
 })();

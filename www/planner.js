@@ -15,6 +15,11 @@ let view=lsGet("gvc_crew_view")||"week", wk=0, weeks=+(lsGet("gvc_wk_n")||1), we
 const css=document.createElement("style");
 css.textContent=`
 #crewBar{display:flex;gap:6px;margin-top:12px}
+.wkv .pdid{margin-top:6px;padding:6px 7px;border-radius:8px;border:1px dashed rgba(58,208,107,.45);background:rgba(58,208,107,.06);font-size:12px;line-height:1.35}
+.wkv .pdid.none{border-color:var(--line);background:none;color:var(--dim);font-style:italic}
+.wkv .pdid .pdh{font-weight:700;color:#7fe3a1;font-size:11px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px}
+.wkv .pdid .pdr{margin-top:3px}.wkv .pdid .pdr span{color:var(--muted)}.wkv .pdid .pdr small{display:block;color:var(--dim)}.wkv .pdid .pdr i{display:block;color:#cfd5dc}
+.wkv .pdid .pdm{margin-top:4px;padding-top:4px;border-top:1px solid rgba(255,255,255,.06);color:var(--muted)}
 #crewBar button.on{border-color:var(--orange);color:#fff}
 .wkv{margin-top:10px;user-select:none;-webkit-user-select:none;position:relative}
 .wkv .pbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0;font-size:13px}
@@ -164,7 +169,9 @@ async function doSave(){
 // model()+compute() get asked for many times per render (to-dos, planner, My time, chat context). Work it out once
 // and reuse it until something changes (any render, plan load/save, or commit clears it).
 let mc=null;
-function MC(){ if(!mc){ const M=spill(model()); mc={M,R:compute(M)}; } return mc; }
+/* Dec 8: the hour-by-hour schedule isn't used any more - nothing is "placed" on a day or a time slot, so no screen
+   (Today, the phone widget, crew rail, timesheet) shows planned times or assumed 2-hour tasks. Tasks still carry their info. */
+function MC(){ if(!mc){ const M=spill(model()); Object.keys(M.S||{}).forEach(p=>{ M.S[p]={}; }); mc={M,R:compute(M)}; } return mc; }
 /* What you SEE is spilled: a person's day holds 8 h; the part of a task that doesn't fit carries over to the start of
    their next work day ("k#1", "k#2"... view-only pieces, base = real task). Overtime = drag things off or shorten.
    Saved plan never contains the pieces - edits always start from model(). Shared (2+ people) and fixed-time tasks
@@ -411,9 +418,74 @@ function dayCell(M,R,p,d,ids,bad){
         return `<div class="pjrow"><button class="pck ${t.done?"on":""}" type="button" data-pck="${esc(k)}" title="${t.done?"Not done":"Done"}">✓</button><div class="pblk psub ${sel===baseK(k)?"sel":""} ${bad.has(k)?"bad":""} ${t.done?"done":""}" style="--c:${t.color}" data-k="${esc(k)}" data-p="${p}" data-d="${d}">${oth.length?"🔗 ":""}${t.needs.length?"🔒 ":""}${esc(t.name)} · ${t.h==null?"~":""}${fh(r?r.w:H(t))}${t.h==null?`<span class="pest" title="No time estimate - counted as 2h for now">estimate needed</span>`:""}${oth.length?`<small>with ${esc(oth.join(", "))}</small>`:""}</div></div>`; }).join("")}</div>`:"");
   }).join("");
 }
+/* What people actually did (Kyle, Dec 8): under each person's plan for today and past days - their punches (task, hours,
+   what they said they did) and the board moves (given a task, finished, put back) from the job logs. Read-only. */
+let DID={}, didRange="", didBusy=false, didAt=0, didErr="";
+const dayOfTs=t=>iso(new Date(t));
+async function loadDid(D){
+  const today=iso(new Date()); const past=D.filter(d=>d<=today); const rng=past.length?past[0]+"|"+past[past.length-1]:"";
+  if(!rng||didBusy||(rng===didRange&&Date.now()-didAt<60e3)) return; didBusy=true;   // refresh at most once a minute (ChatGPT review: it went stale)
+  try{
+    const a=fromIso(past[0]), b=fromIso(past[past.length-1]); b.setDate(b.getDate()+1);
+    const r=await sb.from("gvc_punches").select("who,job_name,task_name,start_at,end_at,note,step,cat").gte("start_at",a.toISOString()).lt("start_at",b.toISOString()).order("start_at");
+    if(r.error) throw new Error(r.error.message);
+    const out={};
+    (r.data||[]).forEach(x=>{ const k=x.who+"|"+dayOfTs(x.start_at); const L=out[k]=out[k]||{work:{},moves:[]};
+      // by job + kind of work (Dec 8); the task names stay visible under it
+      const cl=window.gvcCat&&x.cat?gvcCat.label(x.cat):"", nm=cl||x.task_name||x.step||"Whole job", id=(x.job_name||"")+"|"+nm, w=L.work[id]=L.work[id]||{job:x.job_name||"",name:nm,ms:0,notes:[],tasks:[],open:false};
+      if(cl&&x.task_name&&!w.tasks.includes(x.task_name)) w.tasks.push(x.task_name);
+      w.ms+=window.paidMs?window.paidMs(x.start_at,x.end_at):(+new Date(x.end_at||Date.now())-+new Date(x.start_at)); if(!x.end_at) w.open=true;
+      if(x.note&&!w.notes.includes(x.note)) w.notes.push(x.note); });
+    // board moves from the job logs: "<who> took ...", "<who> finished ...", "... put back"
+    const jl=[...(typeof jobs!=="undefined"?jobs:[]),...(typeof archivedJobs!=="undefined"?archivedJobs:[])];
+    jl.forEach(j=>(j.log||[]).forEach(l=>{ const t=String(l.text||""); if(!l.at||!/\(shop board\)|punched in on/.test(t)) return; const d=dayOfTs(l.at); if(d<past[0]||d>past[past.length-1]) return;
+      const m=t.match(/^(\S+) (took|given|finished|punched in on) "?(.+?)"?( - to check)? \(shop board\)$/)||t.match(/^(\S+) (punched in on) (.+)$/); if(!m) return;
+      const who=m[1], verb=m[2]==="took"||m[2]==="given"?"Given":m[2]==="finished"?"Finished":null; if(!verb) return;
+      const L=out[who+"|"+d]=out[who+"|"+d]||{work:{},moves:[]}; L.moves.push(`${verb}: ${m[3]}`); }));
+    DID=out; didRange=rng; didAt=Date.now(); didErr="";
+  }catch(e){ console.warn("did",e); didErr=String(e&&e.message||e); didRange=rng; didAt=Date.now(); }
+  finally{ didBusy=false; }
+  if(typeof cur!=="undefined"&&cur==="crew") render();
+}
+function didHtml(p,d){ const today=iso(new Date()); if(d>today) return ""; if(didErr) return `<div class="pdid none">Couldn't load what was done</div>`; if(!didAt) return `<div class="pdid none">Loading…</div>`; const L=DID[p+"|"+d]; if(!L) return d<today?`<div class="pdid none">Nothing punched</div>`:"";
+  const W=Object.values(L.work).sort((a,b)=>b.ms-a.ms), tot=W.reduce((s,w)=>s+w.ms,0);
+  return `<div class="pdid"><div class="pdh">${d===today?"Done so far":"Did"} · ${fh(tot/36e5)}</div>${W.map(w=>`<div class="pdr"><b>${esc(w.name)}</b> <span>${fh(w.ms/36e5)}${w.open?" · on it":""}</span>${w.job?`<small>${esc(window.jobNum&&jobNum(w.job)||w.job)}${(w.tasks||[]).length?" · "+esc(w.tasks.join(", ")):""}</small>`:""}${w.notes.map(n=>`<i>"${esc(n)}"</i>`).join("")}</div>`).join("")}
+    ${L.moves.length?`<div class="pdm">${L.moves.map(esc).join("<br>")}</div>`:""}</div>`; }
+/* Week = the shop board (who is on what right now) + what each person actually did each day (Kyle, Dec 8).
+   Assigning happens on the shop board only, so it isn't kept in two places. The old hour-by-hour schedule
+   (renderSched below) is no longer shown; days off still live here. */
+function boardNow(p){ const out=[]; (typeof jobs!=="undefined"?jobs:[]).forEach(j=>(j.assemblies||[]).forEach(t=>{
+  if(!t.board||t.status==="done") return; const W=String(t.who||"").split(/\s*,\s*/).filter(Boolean); if(!W.includes(p)) return;
+  out.push({j,t,with:W.filter(w=>w!==p)}); })); return out; }
 function renderWeek(){
   const B=$("#board"); B.className="wkv"; B.style.gridTemplateColumns="";
+  if(!planLoaded){ B.innerHTML=`<div class="lbl" style="padding:20px">Loading…</div>`; return; }
+  const D=weekDays(), today=iso(new Date()); loadDid(D);
+  const ws=fromIso(D[0]), we=fromIso(D[D.length-1]);
+  const rng=`${ws.toLocaleDateString("en-CA",{month:"short",day:"numeric"})} – ${we.toLocaleDateString("en-CA",{month:"short",day:"numeric"})}`;
+  const stl=t=>t.status==="qc"?" · to check":t.status==="prog"?" · on it":"";
+  const jn=j=>(window.jobNum&&jobNum(j.name))||j.name;
+  let h=`<div class="pbar ptop"><button class="btn sm" data-wk="-1" aria-label="Previous week">‹</button><button class="btn sm" data-wk="0">This week</button><button class="btn sm" data-wk="1" aria-label="Next week">›</button>
+     <span class="prng" style="font-weight:600;margin:0 6px">${rng}</span><button class="btn sm ${weekend?"primary":""}" id="pWe">Sat/Sun</button>
+     <span style="flex:1"></span><button class="btn sm" id="pBoard">Open the shop board</button></div>
+   <div class="lbl" style="margin:2px 0 8px">Who's on what comes from the shop board. Each day shows what people punched in on, their notes, and what they were given or finished.</div>
+   <div class="pwrap"><table class="pg" style="--ncrew:${CREW.length}"><thead><tr><th class="day"></th>${CREW.map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>`;
+  if(wk===0) h+=`<tr><th class="day today">On the<br>board now</th>${CREW.map(p=>{ const L=boardNow(p);
+    return `<td>${L.length?L.map(x=>`<div class="pdr" style="margin:3px 0"><b>${esc(x.t.name)}</b><small style="display:block;color:var(--muted)">${esc(jn(x.j))}${window.gvcCat?" · "+esc(gvcCat.label(gvcCat.of(x.t,x.j))):""}${stl(x.t)}${x.with.length?" · with "+esc(x.with.join(", ")):""}</small></div>`).join(""):`<span class="lbl">Nothing on the board</span>`}</td>`; }).join("")}</tr>`;
+  D.forEach(d=>{ h+=`<tr><th class="day ${d===today?"today":""}">${dlabel(d).replace(", ","<br>")}${d===today?"<br>today":""}</th>`+CREW.map(p=>{
+    if(isOff(p,d)) return `<td class="off"><div class="ld"><span>Day off</span><button data-off="${p}|${d}" title="Working this day">undo</button></div></td>`;
+    return `<td><div class="ld"><span></span><button data-off="${p}|${d}" title="Mark ${p} off ${dlabel(d)}">off</button></div>${didHtml(p,d)||(d>today?`<span class="lbl">–</span>`:"")}</td>`; }).join("")+`</tr>`; });
+  h+=`</tbody></table></div>`;
+  B.innerHTML=h;
+  B.querySelectorAll("[data-wk]").forEach(b=>b.onclick=()=>{ const v=+b.dataset.wk; wk=v===0?0:wk+v; render(); });
+  $("#pWe").onclick=()=>{ weekend=!weekend; lsSet("gvc_wk_we",weekend?"1":"0"); render(); };
+  $("#pBoard").onclick=()=>{ cur="sboard"; try{history.replaceState(null,"","#sboard")}catch(e){} render(); window.scrollTo({top:0}); };
+  B.querySelectorAll("[data-off]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); const [p,d]=b.dataset.off.split("|"); toggleOff(p,d); });
+}
+function renderSched(){
+  const B=$("#board"); B.className="wkv"; B.style.gridTemplateColumns="";
   if(!planLoaded){ B.innerHTML=`<div class="lbl" style="padding:20px">Loading the plan…</div>`; return; }
+  loadDid(weekDays());
   const {M,R}=MC(), C=conflicts(M,R), D=weekDays(), today=iso(new Date());
   lastM=M; const bad=new Set(C.map(c=>c.id));
   const SS=schedState(M), pool=SS.pool, leftN=pool.filter(t=>t.left).length;
@@ -444,7 +516,7 @@ function renderWeek(){
     const ids=M.S[p][d]||[]; const used=ids.reduce((a,k)=>a+(R[p][k]?R[p][k].w:0),0);
     // UX audit 20: hours from tasks with no estimate are assumed (2h each) - say so instead of a firm total
     const guess=ids.filter(k=>{ const t=M.T[k]; return t&&t.h==null&&!t.cont; }).length;
-    return `<td data-p="${p}" data-d="${d}"><div class="ld ${used>8.01?"over":""}"><span>${used?(guess?"~":"")+fh(used)+" / 8h"+(guess?` <span class="pest" title="${guess} task${guess>1?"s have":" has"} no estimate - counted as 2h each">${guess} assumed</span>`:""):"Open"}</span><button data-off="${p}|${d}" title="Mark ${p} off ${dlabel(d)}">off</button></div>${dayCell(M,R,p,d,ids,bad)}</td>`; }).join("")+`</tr>`; });
+    return `<td data-p="${p}" data-d="${d}"><div class="ld ${used>8.01?"over":""}"><span>${used?(guess?"~":"")+fh(used)+" / 8h"+(guess?` <span class="pest" title="${guess} task${guess>1?"s have":" has"} no estimate - counted as 2h each">${guess} assumed</span>`:""):"Open"}</span><button data-off="${p}|${d}" title="Mark ${p} off ${dlabel(d)}">off</button></div>${dayCell(M,R,p,d,ids,bad)}${didHtml(p,d)}</td>`; }).join("")+`</tr>`; });
   h+=`</tbody></table></div><div class="ppanel" id="pPanel"></div></div>`;
   B.innerHTML=h;
   panel(M);
@@ -531,10 +603,14 @@ const bar=document.createElement("div"); bar.id="crewBar"; bar.style.display="no
 bar.innerHTML=`<button class="btn sm" data-cv="week">Week plan</button><button class="btn sm" data-cv="lanes">Lanes</button>`;
 const board=document.getElementById("board"); board.parentNode.insertBefore(bar,board);
 bar.querySelectorAll("[data-cv]").forEach(b=>b.onclick=()=>{ view=b.dataset.cv; lsSet("gvc_crew_view",view); render(); });
-GVC.on("renderCrew",()=>{ if(view==="week"){ renderWeek(); return true; } return false; });
+/* Dec 8: the old schedule is gone from view - no Lanes (it repeated the board), no auto-placing tasks into hours, no
+   "schedule clash" to-dos. The Week page is the board + what people did (renderWeek). */
+view="week";
+GVC.on("renderCrew",()=>{ renderWeek(); return true; });
 GVC.on("render:before",()=>{ mc=null; });
-GVC.on("render:after",()=>{ try{ syncAssign(); }catch(e){ console.warn("auto-place",e); } bar.style.display=cur==="crew"?"":"none"; bar.querySelectorAll("[data-cv]").forEach(b=>b.classList.toggle("on",b.dataset.cv===view)); },{core:true});
-GVC.on("autoTodos",out=>{ if(!planLoaded) return out;
+GVC.on("render:after",()=>{ bar.style.display="none"; bar.querySelectorAll("[data-cv]").forEach(b=>b.classList.toggle("on",b.dataset.cv===view)); },{core:true});
+GVC.on("autoTodos",out=>{ return out;   // no schedule-clash to-dos (Dec 8)
+  if(!planLoaded) return out;
   try{ const {M,R}=MC(),today=iso(new Date()),lim=iso(new Date(Date.now()+2*86400000));
     const hidden=new Set(todos.filter(t=>t.source==="auto").map(t=>t.text));
     conflicts(M,R).forEach(c=>{ const t=M.T[c.id],p=M.T[c.pid]; const d=dayOf(M,t.who[0],c.id); if(!d||d<today||d>lim) return;
@@ -552,6 +628,7 @@ window.planLines=function(){ if(!planLoaded) return [];
     return out; }catch(e){ return []; } };
 /* "Colton · done Mon end of day" for a job card: people on its open tasks and when the last scheduled one finishes. */
 window.jobEta=function(jid){
+  return null;   // the hour-by-hour schedule is no longer kept (Dec 8) - no finish time made from it
   if(!planLoaded) return null;
   try{
     const {M,R}=MC(); const today=iso(new Date()), tn=dnum(today);
@@ -575,4 +652,8 @@ window.jobEta=function(jid){
 };
 window.gvcPlan={get:()=>plan,loaded:()=>planLoaded,save:savePlan,model,compute,mc:MC,dirty:()=>{mc=null;},isOff,iso,dlabel,fromIso,monday,clock,fh,H};
 if(db) loadPlan();
+/* the Did record follows punches as they happen (another phone punching in/out) */
+{ let started=false; setInterval(()=>{ if(started||typeof sb==="undefined"||!sb||!window.ME) return; started=true;
+  try{ sb.channel("gvc_did_"+Math.random().toString(36).slice(2,8)).on("postgres_changes",{event:"*",schema:"public",table:"gvc_punches"},()=>{ didAt=0; if(typeof cur!=="undefined"&&cur==="crew") loadDid(weekDays()); }).subscribe(); }catch(e){} },2000); }
 })();
+

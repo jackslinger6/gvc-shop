@@ -91,10 +91,10 @@ function inner(a){
     <div class="gbtools">${window.gvcScan&&canA(a)?`<button type="button" class="gbscan" data-scan="1">📷 Scan a part</button>`:""}<span class="gbm">${canA(a)?"Tap a box for each piece you bend. Tap the picture for the flat pattern.":"Look only - this task is assigned to "+E(a.who||"someone else")+"."}</span></div>
     ${L.map((p,i)=>row(p,i,a)).join("")}`;
 }
-function boxes(jid,tid){ return [...document.querySelectorAll(`.gbl[data-gj="${CSS.escape(jid)}"][data-gt="${CSS.escape(tid)}"]`)]; }
+function boxes(jid,tid){ return [...document.querySelectorAll(`.gbl:not(.gcb)[data-gj="${CSS.escape(jid)}"][data-gt="${CSS.escape(tid)}"]`)]; }
 function redraw(jid,tid,a){ boxes(jid,tid).forEach(b=>{ b.__a=a; b.innerHTML=inner(a); }); }
 async function hydrate(){
-  const els=[...document.querySelectorAll(".gbl:not([data-h])")]; if(!els.length) return;
+  const els=[...document.querySelectorAll(".gbl:not([data-h]):not(.gcb)")]; if(!els.length) return;
   for(const el of els){
     el.setAttribute("data-h","1");
     const jid=el.dataset.gj, tid=el.dataset.gt, a=findTask(jid,tid)||el.__a; if(!a) continue; el.__a=a;
@@ -106,8 +106,8 @@ let hT=null, busy=false;
 const soon=()=>{ clearTimeout(hT); hT=setTimeout(run,30); };
 async function run(){ if(busy){ soon(); return; } busy=true; try{ await hydrate(); }catch(e){ console.warn("bend list",e); } finally{ busy=false; }
   // anything still showing "Loading" (drawn while a load was running) gets another go
-  const stale=[...document.querySelectorAll(".gbl[data-h]")].filter(el=>el.isConnected&&!el.querySelector(".gbh")); if(stale.length){ stale.forEach(el=>el.removeAttribute("data-h")); setTimeout(run,400); } }
-new MutationObserver(()=>{ if(document.querySelector(".gbl:not([data-h])")) soon(); }).observe(document.body,{childList:true,subtree:true});
+  const stale=[...document.querySelectorAll(".gbl[data-h]:not(.gcb)")].filter(el=>el.isConnected&&!el.querySelector(".gbh")); if(stale.length){ stale.forEach(el=>el.removeAttribute("data-h")); setTimeout(run,400); } }
+new MutationObserver(()=>{ if(document.querySelector(".gbl:not([data-h]):not(.gcb)")) soon(); }).observe(document.body,{childList:true,subtree:true});
 
 async function setBent(jid,tid,a,p,n){
   const r=ROWS[key(p.job_no,p.part_no)]; if(!r) return;
@@ -141,11 +141,11 @@ document.addEventListener("click",async e=>{
     await setBent(jid,tid,a,p,g>=k+1?k:k+1); return; }
   if(t.dataset.pm){ const [i,d]=t.dataset.pm.split("|").map(Number); const p=a.parts[i], r=ROWS[key(p.job_no,p.part_no)]; await setBent(jid,tid,a,p,bent(r)+d); return; }
   const i=+(t.dataset.fv??t.dataset.pdf); const p=a.parts[i], r=ROWS[key(p.job_no,p.part_no)]; if(!r) return;
-  const openPdf=()=>{ if(!r.pdf_path) return; if(typeof viewDrawing==="function") viewDrawing(URLS[r.thumb_path]||"data:image/gif;base64,R0lGODlhAQABAAAAACw=","Bend drawing - "+r.part_no,false,URLS[r.pdf_path]); else window.open(URLS[r.pdf_path],"_blank"); };
+  const openPdf=()=>{ if(!r.pdf_path) return; if(typeof viewDrawing==="function"){ document.body.classList.add("dlgtop"); viewDrawing(URLS[r.thumb_path]||"data:image/gif;base64,R0lGODlhAQABAAAAACw=","Bend drawing - "+r.part_no,false,URLS[r.pdf_path]); } else window.open(URLS[r.pdf_path],"_blank"); };
   if(t.dataset.pdf!=null){ openPdf(); return; }
   const F=await flat(r);
   if(!F||!window.gvcFlat){ openPdf(); return; }
-  window.gvcFlat.view({title:(p.b?p.b+" · ":"")+r.part_no,sub:[r.name&&r.name!==r.part_no?r.name:"",p.note||""].filter(Boolean).join(" · "),mat:r.material,svg:F.x.svg,W:F.x.W,H:F.x.H,z:9500,
+  window.gvcFlat.view({title:(p.b?p.b+" · ":"")+r.part_no,sub:[r.name&&r.name!==r.part_no?r.name:"",p.note||""].filter(Boolean).join(" · "),mat:r.material,svg:F.x.svg,W:F.x.W,H:F.x.H,z:10120,
     count:canA(a)?{qty:r.qty||0,got:()=>bent(r),set:n=>{ setBent(jid,tid,a,p,n); }}:null,
     actions:r.pdf_path?[{label:"Bend drawing",cls:"re",why:"draw"}]:null,
     onClose:why=>{ if(why==="draw") openPdf(); redraw(jid,tid,a); }});
@@ -160,7 +160,163 @@ document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closes
   document.querySelectorAll(".shov,.bcf.sbdlg").forEach(x=>x.remove());
   const bv=document.querySelector(".sbv"); if(bv&&bv.__back) bv.__back(); else if(bv) bv.remove();
   if(typeof openCount==="function") openCount(jid,sid); else toast("Counting isn't loaded - restart the app."); },true);
-window.gvcBendList={ html:(jid,a)=>listHtml(jid,a), extras:(jid,a)=>{ const c=countBtns(a), l=listHtml(jid,a); return c||l?`<div class="gbx2">${c}${l}</div>`:""; },
+/* ---------- Count & bend in one list (Kyle, Dec 8) ----------
+   Aaron had to count the Grandview parts on one screen (the order's count sheet) and bend on another (this task's bend list);
+   switching between them was a pain and nothing got counted. A task with both a.count and a.parts now shows ONE list of
+   everything on the order: the parts to bend first (B1, B2…) with a COUNT row and a BENT row of boxes, then the flat parts
+   with just COUNT. Counts save to the same gvc_counts row Kyle's count sheet uses (confirmed by whoever ticked), bends to
+   gvc_job_parts.bent_qty like before. Kyle still marks the order received from his count sheet. */
+const CS={};        // "job_id|sup_id" -> {row, items}
+const ck=(j,s)=>j+"|"+s;
+const jobsArr=()=>(typeof jobs!=="undefined"&&Array.isArray(jobs))?jobs:[];
+const jobNoOf=jid=>{ const j=jobsArr().find(x=>x.id===jid); return j&&window.jobNum?window.jobNum(j.name):""; };
+let cbF={};          // per task: "" all | "bend" | "flat"
+async function loadCounts(a){
+  for(const c of a.count||[]){ const r=await sb.from("gvc_counts").select("*").eq("job_id",c.job_id).eq("sup_id",c.sup_id).maybeSingle(); CS[ck(c.job_id,c.sup_id)]={row:r.data||null,items:(r.data&&r.data.items)||[]}; } }
+/* one row per piece of the order; the bend list's parts first */
+function cbRows(a){
+  const out=[], seen=new Set();
+  const sets=(a.count||[]).map(c=>({c,S:CS[ck(c.job_id,c.sup_id)],jn:jobNoOf(c.job_id)}));
+  const findIt=(jn,pn)=>{ for(const x of sets){ if(x.jn===jn&&x.S){ const it=x.S.items.find(i=>i.part_no===pn&&!i.skip); if(it) return {set:x,it}; } } return null; };
+  (a.parts||[]).forEach((p,i)=>{ const f=findIt(p.job_no,p.part_no); out.push({p,i,bend:true,set:f&&f.set,it:f&&f.it}); if(f) seen.add(f.set.c.sup_id+"|"+f.it.k); });
+  sets.forEach(x=>{ if(!x.S) return; x.S.items.forEach(it=>{ if(it.skip||seen.has(x.c.sup_id+"|"+it.k)) return; out.push({p:{job_no:x.jn,part_no:it.part_no||it.name},bend:false,set:x,it}); }); });
+  return out;
+}
+const cgot=it=>Math.min(it&&it.got||0,it&&it.qty||0);
+// what to show as counted: what was counted, or what's bent if that's more (a bent piece is here)
+const cshow=R=>{ const r=ROWS[key(R.p.job_no,R.p.part_no)]; return Math.min(Math.max(cgot(R.it),R.bend&&r?bent(r):0),R.it?R.it.qty||0:0); };
+function cbRow(R,k,a){
+  const r=ROWS[key(R.p.job_no,R.p.part_no)], it=R.it, q=it?it.qty||0:(r&&r.qty)||0, c=it?cshow(R):0, g=bent(r), F=r&&r.dxf_path&&FL[r.dxf_path];
+  const cDone=it&&q>0&&c>=q, bDone=!R.bend||(q>0&&g>=(r&&r.qty||q));
+  const al=/alum|5052|6061/i.test((r&&r.material)||(it&&it.mat)||"");
+  const pic=F?F.x.thumb:(r&&r.thumb_path&&URLS[r.thumb_path]?`<img src="${E(URLS[r.thumb_path])}" alt="">`:"…");
+  const boxes=(kind,n,max)=>max<=24?Array.from({length:max},(_,b)=>`<button type="button" class="pc ${kind} ${b<n?"on":""}" data-cb="${kind}|${k}|${b}" ${canA(a)?"":"disabled"} aria-label="${kind==="c"?"Counted":"Bent"} piece ${b+1}">✓</button>`).join("")
+    :(canA(a)?`<button type="button" class="dw" data-cm="${kind}|${k}|-1">−</button><b class="gcbn">${n} / ${max}</b><button type="button" class="dw" data-cm="${kind}|${k}|1">+ 1</button>`:`<b class="gcbn">${n} / ${max}</b>`);
+  return `<div class="gbi gcbi ${cDone&&bDone?"full":c||g?"part":""}">
+    <button type="button" class="gbt" data-cfv="${k}" aria-label="Flat pattern ${E(R.p.part_no)}">${pic}</button>
+    <div><div class="gbn"><span>${R.p.b?`<span class="gbb">${E(R.p.b)}</span>`:""}${E(R.p.part_no)}</span><span class="q">× ${q}</span></div>
+      <div class="gbm"><span class="gbmat ${al?"al":""}">${E((r&&r.material)||(it&&it.mat)||"")}</span>${E((r&&r.name&&r.name!==r.part_no?r.name:"")||(it&&it.name)||"")}${R.bend&&r&&r.bends?` · ${r.bends} bend${r.bends>1?"s":""}`:R.bend||!(a.parts||[]).length?"":" · flat"}</div>
+      ${R.p.note?`<div class="gbno">${E(R.p.note)}</div>`:""}
+      ${it?`<div class="gcbl"><span class="gcbk ${cDone?"ok":""}">COUNT ${c}/${q}</span><span class="gbx">${boxes("c",c,q)}</span></div>`:`<div class="gbno">Not on the order's count sheet</div>`}
+      ${R.bend&&r?`<div class="gcbl"><span class="gcbk b ${g>=(r.qty||0)&&r.qty?"ok":""}">BENT ${g}/${r.qty||0}</span><span class="gbx">${boxes("b",g,r.qty||0)}${r.pdf_path?`<button type="button" class="dw" data-cpdf="${k}">Bend drawing</button>`:""}</span></div>`:""}
+    </div></div>`;
+}
+function cbInner(jid,a){
+  const L=cbRows(a), f=cbF[a.id]||"";
+  const cnt=L.filter(R=>R.it), pcs=cnt.reduce((s,R)=>s+(R.it.qty||0),0), got=cnt.reduce((s,R)=>s+cshow(R),0);
+  const bl=L.filter(R=>R.bend).map(R=>ROWS[key(R.p.job_no,R.p.part_no)]).filter(Boolean), bp=bl.reduce((s,r)=>s+(r.qty||0),0), bg=bl.reduce((s,r)=>s+bent(r),0);
+  const vis=L.map((R,k)=>({R,k})).filter(({R})=>!f||(f==="bend"?R.bend:!R.bend));
+  const allC=pcs>0&&got>=pcs;
+  const sv=SAVE[a.id]||{};
+  const status=bp&&bg>=bp&&!allC?`Bending done · ${pcs-got} pcs left to count`:allC&&(!bp||bg>=bp)?"":pcs-got?`${pcs-got} pcs left to count${bp&&bg<bp?` · ${bp-bg} left to bend`:""}`:bp&&bg<bp?`${bp-bg} pcs left to bend`:"";
+  return `${status?`<div class="gcbst">${status}</div>`:""}<div class="gcbsv ${sv.s||""}">${sv.s==="saving"?"Saving…":sv.s==="saved"?"✓ Saved":sv.s==="failed"?"⚠ Couldn't save"+(sv.m?" - "+E(sv.m):""):""}</div>
+    <div class="gcbhd"><div><span>Counted</span><b class="${allC?"ok":""}">${got} of ${pcs} pcs</b><div class="gbbar"><i style="width:${pcs?Math.round(got/pcs*100):0}%;background:#f5b041"></i></div></div>
+      ${bp?`<div><span>Bent</span><b class="${bg>=bp?"ok":""}">${bg} of ${bp} pcs</b><div class="gbbar"><i style="width:${Math.round(bg/bp*100)}%"></i></div></div>`:""}</div>
+    ${(a.parts||[]).length?`<div class="gcbf">${[["","Everything",L.length],["bend","To bend",L.filter(R=>R.bend).length],["flat","Count only",L.filter(R=>!R.bend).length]].map(([v,t,n])=>`<button type="button" class="${f===v?"on":""}" data-cbf="${v}">${t} <small>${n}</small></button>`).join("")}</div>`:""}
+    <div class="gbtools">${window.gvcScan&&canA(a)?`<button type="button" class="gbscan" data-cscan="1">📷 Scan to count</button>`:""}${canA(a)?"":`<span class="gbm">Look only - this task is assigned to ${E(a.who||"someone else")}.</span>`}</div>
+    ${allC?`<div class="gcbok">✓ Everything on the order is counted - Kyle marks it received.</div>`:""}
+    ${vis.map(({R,k})=>cbRow(R,k,a)).join("")}`;
+}
+function cbBoxes(jid,tid){ return [...document.querySelectorAll(`.gcb[data-gj="${CSS.escape(jid)}"][data-gt="${CSS.escape(tid)}"]`)]; }
+function cbRedraw(jid,tid,a){ cbBoxes(jid,tid).forEach(b=>{ b.__a=a; b.innerHTML=cbInner(jid,a); }); }
+async function cbHydrate(){
+  for(const el of [...document.querySelectorAll(".gcb:not([data-h])")]){
+    el.setAttribute("data-h","1");
+    const jid=el.dataset.gj, tid=el.dataset.gt, a=findTask(jid,tid)||el.__a; if(!a) continue; el.__a=a;
+    try{ await loadCounts(a);
+      if(!(a.parts||[]).length&&!(a.count||[]).some(c=>{ const S=CS[ck(c.job_id,c.sup_id)]; return S&&S.items.length; })){ el.innerHTML=countBtns(a)||`<div class="gbno">Nothing to count against yet - ask Kyle.</div>`; continue; }
+      const L=cbRows(a); await load(L.map(R=>R.p).filter(p=>p.job_no&&p.part_no)); cbRedraw(jid,tid,a);
+      for(const R of L){ const r=ROWS[key(R.p.job_no,R.p.part_no)]; if(r&&r.dxf_path&&!FL[r.dxf_path]){ await flat(r); } } cbRedraw(jid,tid,a);
+    }catch(e){ console.warn("count & bend",e); el.innerHTML=`<div class="gbno">Couldn't load the parts - close and open the task again.</div>`; }
+  }
+}
+let cbT=null; new MutationObserver(()=>{ if(document.querySelector(".gcb:not([data-h])")){ clearTimeout(cbT); cbT=setTimeout(cbHydrate,30); } }).observe(document.body,{childList:true,subtree:true});
+/* save one count: same row + version check as the count sheet; if someone else saved first, take theirs and put this part's count on top */
+/* save state shown in the list header: Saving… / Saved / Couldn't save (ChatGPT review, Dec 8) */
+const SAVE={};   // task id -> {s:"saving"|"saved"|"failed", m}
+function saveSt(a,st,m){ SAVE[a.id]={s:st,m:m||""}; document.querySelectorAll(`.gcb[data-gt="${CSS.escape(a.id)}"] .gcbsv`).forEach(el=>{ el.className="gcbsv "+st; el.textContent=st==="saving"?"Saving…":st==="saved"?"✓ Saved":"⚠ Couldn't save"+(m?" - "+m:""); }); }
+/* save one count: same row + version check as the count sheet. If someone else saved first and changed THIS part,
+   their count stays and you're told - your number is never written over theirs (ChatGPT review, Dec 8).
+   If they changed other parts, yours is put on top of their copy and saved. */
+async function setCount(jid,tid,a,R,n){
+  { const r=ROWS[key(R.p.job_no,R.p.part_no)]; if(R.bend&&r&&n<bent(r)){ toast(`${bent(r)} already bent - the count can't go below that.`); n=bent(r); } }
+  if(preview()){ toast("Preview - nothing is saved."); return; }
+  if(!canA(a)){ toast("Only "+(a.who||"the person on it")+" or Kyle can change this one."); return; }
+  const S=R.set.S, it=R.it, q=it.qty||0; n=Math.max(0,Math.min(q,n));
+  const conf={n,by:me(),at:new Date().toISOString(),from:"task"}; const was={got:it.got||0,conf:it.conf};
+  it.got=n; it.conf=conf; cbRedraw(jid,tid,a); saveSt(a,"saving");
+  for(let t=0;t<4;t++){
+    const now=new Date().toISOString();
+    const u=S.row&&S.row.updated_at?await sb.from("gvc_counts").update({items:S.items,updated_at:now}).eq("job_id",R.set.c.job_id).eq("sup_id",R.set.c.sup_id).eq("updated_at",S.row.updated_at).select().maybeSingle()
+      :await sb.from("gvc_counts").insert({job_id:R.set.c.job_id,sup_id:R.set.c.sup_id,items:S.items,updated_at:now}).select().maybeSingle();
+    if(!u.error&&u.data){ S.row=u.data; saveSt(a,"saved"); return; }
+    if(u.error&&!/duplicate key/i.test(u.error.message||"")){ it.got=was.got; it.conf=was.conf; cbRedraw(jid,tid,a); saveSt(a,"failed",u.error.message); return; }
+    const cur=await sb.from("gvc_counts").select("*").eq("job_id",R.set.c.job_id).eq("sup_id",R.set.c.sup_id).maybeSingle();
+    if(cur.error){ it.got=was.got; it.conf=was.conf; cbRedraw(jid,tid,a); saveSt(a,"failed",cur.error.message); return; }
+    S.row=cur.data; S.items=(cur.data&&cur.data.items)||S.items;
+    const theirs=S.items.find(i=>i.k===it.k);
+    if(theirs&&(theirs.got||0)!==was.got){   // someone else counted this same part meanwhile: keep theirs, tell this person
+      R.it=theirs; cbRedraw(jid,tid,a); saveSt(a,"failed","someone else counted it");
+      toast(`${(theirs.conf&&theirs.conf.by)||"Someone else"} just counted ${R.p.part_no}: ${theirs.got||0} of ${theirs.qty||0}. Yours wasn't saved - tap again if it's different.`); return; }
+    if(theirs){ theirs.got=n; theirs.conf=conf; R.it=theirs; }
+  }
+  saveSt(a,"failed","the count kept changing - try again");
+}
+document.addEventListener("click",async e=>{
+  const t=e.target.closest&&e.target.closest(".gcb [data-cb],.gcb [data-cm],.gcb [data-cbf],.gcb [data-cfv],.gcb [data-cpdf],.gcb [data-cscan]"); if(!t||t.disabled) return;
+  const box=t.closest(".gcb"); const jid=box.dataset.gj, tid=box.dataset.gt, a=findTask(jid,tid)||box.__a; if(!a) return;
+  e.preventDefault(); e.stopPropagation();
+  const L=cbRows(a);
+  if(t.dataset.cbf!=null){ cbF[a.id]=t.dataset.cbf; cbRedraw(jid,tid,a); return; }
+  const setB=async(R,n)=>{ if(R.p.b==null&&!R.bend) return; await setBent(jid,tid,a,R.p,n);
+    // a bent piece is obviously here - count it too (Kyle, Dec 8)
+    const r=ROWS[key(R.p.job_no,R.p.part_no)]; if(R.it&&r&&bent(r)>cgot(R.it)) await setCount(jid,tid,a,R,bent(r));
+    cbRedraw(jid,tid,a); };
+  if(t.dataset.cb){ const [kind,k,b]=t.dataset.cb.split("|"); const R=L[+k]; if(!R) return; const bi=+b;
+    if(kind==="c"){ const c=cshow(R); await setCount(jid,tid,a,R,c>=bi+1?bi:bi+1); }
+    else { const r=ROWS[key(R.p.job_no,R.p.part_no)]; const g=bent(r); await setB(R,g>=bi+1?bi:bi+1); }
+    return; }
+  if(t.dataset.cm){ const [kind,k,d]=t.dataset.cm.split("|"); const R=L[+k]; if(!R) return;
+    if(kind==="c") await setCount(jid,tid,a,R,cshow(R)+(+d)); else await setB(R,bent(ROWS[key(R.p.job_no,R.p.part_no)])+(+d)); return; }
+  if(t.dataset.cscan){
+    const C=L.map((R,k)=>({R,k})).filter(x=>x.R.it);
+    window.gvcScan({title:"Scan a part to count it",
+      items:C.map(({R,k})=>({id:String(k),keys:[R.p.part_no],label:R.p.part_no})),
+      info:id=>{ const R=L[+id], r=ROWS[key(R.p.job_no,R.p.part_no)], F=r&&r.dxf_path&&FL[r.dxf_path];
+        return {label:(R.p.b?R.p.b+" · ":"")+R.p.part_no,sub:[(r&&r.name)||R.it.name,(r&&r.material)||R.it.mat,R.bend?"bend this one":"",R.p.note].filter(Boolean).join(" · "),got:cgot(R.it),qty:R.it.qty||0,img:F?"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(F.x.thumb):((r&&URLS[r.thumb_path])||"")}; },
+      act:(id,op)=>{ const R=L[+id]; setCount(jid,tid,a,R,op==="all"?(R.it.qty||0):cgot(R.it)+(op==="-1"?-1:1)); },
+      onClose:()=>cbRedraw(jid,tid,a)});
+    return; }
+  const R=L[+(t.dataset.cfv??t.dataset.cpdf)]; if(!R) return; const r=ROWS[key(R.p.job_no,R.p.part_no)];
+  const openPdf=()=>{ if(!r||!r.pdf_path) return; if(typeof viewDrawing==="function"){ document.body.classList.add("dlgtop"); viewDrawing(URLS[r.thumb_path]||"data:image/gif;base64,R0lGODlhAQABAAAAACw=","Bend drawing - "+r.part_no,false,URLS[r.pdf_path]); } else window.open(URLS[r.pdf_path],"_blank"); };
+  if(t.dataset.cpdf!=null){ openPdf(); return; }
+  const F=r&&await flat(r); if(!F||!window.gvcFlat){ openPdf(); return; }
+  // the big flat view counts the part (bend parts: the bend boxes stay on the list)
+  window.gvcFlat.view({title:(R.p.b?R.p.b+" · ":"")+r.part_no,sub:[r.name&&r.name!==r.part_no?r.name:"",R.bend?"bend this one":"flat",R.p.note||""].filter(Boolean).join(" · "),mat:r.material,svg:F.x.svg,W:F.x.W,H:F.x.H,z:10120,
+    count:R.it&&canA(a)?{qty:R.it.qty||0,got:()=>cgot(R.it),set:n=>{ setCount(jid,tid,a,R,n); }}:null,
+    actions:r.pdf_path?[{label:"Bend drawing",cls:"re",why:"draw"}]:null,
+    onClose:why=>{ if(why==="draw") openPdf(); cbRedraw(jid,tid,a); }});
+},true);
+const cbCss=document.createElement("style"); cbCss.textContent=`
+.gcb{margin-top:12px}.gcb .gcbhd{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.gcb .gcbhd span{display:block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#9aa0a8)}.gcb .gcbhd b{font-size:16px}.gcb .gcbhd b.ok{color:#3ad06b}
+.gcb .gcbf{display:flex;gap:6px;margin:10px 0 2px;flex-wrap:wrap}.gcb .gcbf button{min-height:40px;border-radius:999px;border:1px solid #3a3e45;background:transparent;color:inherit;font:600 14px Arial,sans-serif;padding:0 14px;cursor:pointer}
+.gcb .gcbf button.on{background:#eef0f3;color:#0b0d10;border-color:#eef0f3}.gcb .gcbf small{opacity:.7}
+.gcb .gcbl{display:flex;align-items:center;gap:8px;margin-top:7px;flex-wrap:wrap}.gcb .gcbl .gbx{margin-top:0;flex:1}
+.gcb .gcbk{flex:0 0 86px;font:800 12px Arial,sans-serif;letter-spacing:.04em;color:#f5b041}.gcb .gcbk.b{color:#9fd3ff}.gcb .gcbk.ok{color:#3ad06b}
+.gcb .gbx button.pc.c.on{background:#f5b041;border-color:#f5b041;color:#1a1204}
+.gcb .gcbn{font:700 15px Arial,sans-serif;min-width:54px;text-align:center}
+.gcb .gcbok{margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid rgba(58,208,107,.5);background:rgba(58,208,107,.1);color:#7ff0a8;font-weight:700}
+.gcb .gcbst{font:700 15px Arial,sans-serif;color:#ffd28a;margin-bottom:6px}
+.gcb .gcbsv{font:600 12.5px Arial,sans-serif;min-height:16px;color:var(--muted,#9aa0a8)}.gcb .gcbsv.saved{color:#3ad06b}.gcb .gcbsv.failed{color:#ff6b5e}
+@media (max-width:520px){ .gcb .gcbk{flex-basis:100%} }`; document.head.appendChild(cbCss);
+const cbHtml=(jid,a)=>`<div class="gbl gcb" data-gj="${E(jid)}" data-gt="${E(a.id)}" data-h-skip="1"><div class="gbm">Loading the parts…</div></div>`;
+window.gvcBendList={ html:(jid,a)=>listHtml(jid,a), extras:(jid,a)=>{ if(Array.isArray(a&&a.count)&&a.count.length) return cbHtml(jid,a);   // count (+ bend): one list in the task   // count + bend: one list (Dec 8)
+    const c=countBtns(a), l=listHtml(jid,a); return c||l?`<div class="gbx2">${c}${l}</div>`:""; },
   mine, has:a=>!!(a&&((Array.isArray(a.parts)&&a.parts.length)||(Array.isArray(a.count)&&a.count.length))),
-  refresh:()=>{ Object.keys(ROWS).forEach(k=>delete ROWS[k]); document.querySelectorAll(".gbl[data-h]").forEach(el=>el.removeAttribute("data-h")); soon(); } };
+  refresh:()=>{ Object.keys(ROWS).forEach(k=>delete ROWS[k]); document.querySelectorAll(".gbl[data-h]").forEach(el=>el.removeAttribute("data-h")); soon(); cbHydrate(); } };
 })();
+
+/* a bend drawing opened from a board task (Kyle, Dec 8): it opened behind the task. Lift the drawing pop-up over the task while it's open. */
+(()=>{ const st=document.createElement("style"); st.textContent=`body.dlgtop #scrim{z-index:10150!important}`; document.head.appendChild(st);
+  const sc=document.getElementById("scrim"); if(sc) new MutationObserver(()=>{ if(!sc.classList.contains("on")) document.body.classList.remove("dlgtop"); }).observe(sc,{attributes:true,attributeFilter:["class"]}); })();

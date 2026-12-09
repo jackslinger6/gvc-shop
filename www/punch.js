@@ -217,14 +217,15 @@ function fixStartSheet(){
   ov.querySelector("#fsGo").onclick=async()=>{ if(await moveStart(sel.value)){ close(); await load(); toast("Start time fixed: "+clk12(sel.value)); } };
 }
 window.punchFixStart=fixStartSheet;
+/* returns true only when the clock really stopped (Dec 8 audit: Stop said "Stopped" even when it failed) */
 async function punchOut(skipSplit){
-  if(preview()){ toast(PV); return; }
+  if(preview()){ toast(PV); return false; }
   const was=open;
   if(!skipSplit&&was&&was.job_id&&!was.task_id&&!was.step){ const j=jobs.find(x=>x.id===was.job_id); if(j&&(j.assemblies||[]).length) return splitSheet(was,j); } const r=await sb.rpc("gvc_punch_out",{p_who:me()});
-  if(r.error){ toast("Couldn't punch out: "+r.error.message); return; }
+  if(r.error){ toast("Couldn't punch out: "+r.error.message+" - you're still on the clock"); return false; }
   if(was) delete jobPunches[was.job_id];
   open=null; paint(); if(was) toast(`Punched out - ${hrs(paidMs(was.start_at))} on ${was.task_name}`);
-  render();
+  render(); return true;
 }
 
 /* "What did you do?" - after a whole-job punch, put hours on each task (quarter hours). The punch gets cut into one
@@ -260,10 +261,12 @@ function splitSheet(was,j){
     if(pe-c>60e3) seg.push({a:null,s:c,e:pe}); else if(seg.length) seg[seg.length-1].e=pe;
     if(!seg.length) return;
     const row=x=>({task_id:x.a?x.a.id:null,task_name:x.a?x.a.name:null,start_at:x.s.toISOString(),end_at:x.e.toISOString(),edited_at:new Date().toISOString()});
+    /* Dec 8 (audit): add the extra pieces first, then shorten the original - if a step fails, no time is lost */
+    let added=[];
+    if(seg.length>1){ const ins=await sb.from("gvc_punches").insert(seg.slice(1).map(x=>({who:P.who,job_id:P.job_id,job_name:P.job_name,...row(x),note:"split from a whole-job punch"}))).select("id");
+      if(ins.error){ toast("Couldn't split the time (nothing changed): "+ins.error.message); return; } added=(ins.data||[]).map(x=>x.id); }
     const u=await sb.from("gvc_punches").update(row(seg[0])).eq("id",P.id);
-    if(u.error){ toast("Couldn't split the time: "+u.error.message); return; }
-    if(seg.length>1){ const ins=await sb.from("gvc_punches").insert(seg.slice(1).map(x=>({who:P.who,job_id:P.job_id,job_name:P.job_name,...row(x),note:"split from a whole-job punch"})));
-      if(ins.error) toast("Couldn't save all of the split: "+ins.error.message); }
+    if(u.error){ if(added.length) await sb.from("gvc_punches").delete().in("id",added); toast("Couldn't split the time (nothing changed): "+u.error.message); return; }
     for(const aid of fin) await setTask(j.id,aid,finishTask,`${(T.find(t=>t.id===aid)||{}).name||"Task"}: ${isCrew()?"done - for Kyle to check":"Done"} (${me()})`);
     delete jobPunches[j.id]; render();
     toast(`Saved ${parts.map(x=>`${x.h}h ${x.a.name}`).join(", ")||"time on "+j.name}${fin.length?` · ${fin.length} finished`:""}`);
@@ -283,7 +286,7 @@ async function doneTask(jid,aid){
 }
 window.punchIn=punchIn; window.punchOut=punchOut;
 // for the Today screen (today.js)
-window.gvcPunch={open:()=>open, doneTask:(j,a)=>doneTask(j,a), punchIn:(j,a)=>punchIn(j,a), punchOut:()=>punchOut(), punchJob:(j)=>punchJob(j),
+window.gvcPunch={open:()=>open, doneTask:(j,a)=>doneTask(j,a), punchIn:(j,a)=>punchIn(j,a), punchOut:s=>punchOut(s), punchJob:(j)=>punchJob(j),
   pickTask:()=>pickTask(), addMyWork:()=>addMyWork(), fixStart:()=>fixStartSheet(), myTasks:()=>myTasks(), hm, paidMs:(a,b)=>paidMs(a,b), me, isCrew:()=>isCrew()};
 
 /* ---- MY DAY: my tasks from the week plan (today, + next 2 work days for crew), plus tasks I'm on that aren't scheduled ---- */
@@ -414,6 +417,7 @@ function addMyWork(){
   const ov=document.createElement("div"); ov.className="shov"; ov.innerHTML=`<div class="shsheet" role="dialog" aria-modal="true"><h3>I'm doing something else</h3>
     <label>What are you doing<input id="mwWhat" placeholder="e.g. Grinding welds on the headache rack"></label>
     <label>Which job<select id="mwJob"><option value="">A new job (no job number yet)</option>${act.map(j=>`<option value="${esc(j.id)}">${esc(j.name)}</option>`).join("")}</select></label>
+    ${window.GVC_CATS?`<label>Kind of work<select id="mwCat">${GVC_CATS.filter(c=>c.k!=="office"||!isCrew()).map(c=>`<option value="${c.k}"${c.k==="fab"?" selected":""}>${esc(c.t)}</option>`).join("")}</select></label>`:""}
     <label>Who asked for it (optional)<input id="mwFrom" placeholder="e.g. Randy"></label>
     <label style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="mwPunch" checked style="width:20px;height:20px"> Punch in on it now</label>
     <div class="tnote" id="mwMsg" style="margin:8px 0"></div>
@@ -422,17 +426,21 @@ function addMyWork(){
   const close=()=>{ ov.classList.remove("on"); setTimeout(()=>ov.remove(),260); };
   ov.onclick=e=>{ if(e.target===ov) close(); }; ov.querySelector("#mwX").onclick=close;
   ov.querySelector("#mwGo").onclick=async()=>{
-    const what=ov.querySelector("#mwWhat").value.trim(), jid=ov.querySelector("#mwJob").value, from=ov.querySelector("#mwFrom").value.trim();
+    const what=ov.querySelector("#mwWhat").value.trim(), jid=ov.querySelector("#mwJob").value, from=ov.querySelector("#mwFrom").value.trim(), cat=(ov.querySelector("#mwCat")||{}).value||"fab";
     if(!what){ ov.querySelector("#mwMsg").textContent="Say what you're doing."; return; }
     const now=new Date().toISOString(); const aid=uid(); let id=jid, name="";
     try{
-      if(jid){ const j=structuredClone(jobs.find(x=>x.id===jid)); delete j.id; name=j.name;
-        j.assemblies=[...(j.assemblies||[]),{id:aid,name:what,meta:`added by ${me()}`,status:"ready",who:me(),final:false}];
+      /* Dec 8 (work categories): already have this job + kind of work on your board? punch into that, with what you said as the note */
+      const j0=jid&&jobs.find(x=>x.id===jid), C=window.gvcCat;
+      const have=j0&&C&&(j0.assemblies||[]).find(a=>a.status!=="done"&&C.of(a,j0)===cat&&String(a.who||"").split(",").map(x=>x.trim()).includes(me()));
+      if(have){ close(); if(ov.querySelector("#mwPunch").checked){ await punchIn(jid,have.id); await load(); if(open&&open.id) await sb.from("gvc_punches").update({note:what}).eq("id",open.id); } else toast("You already have "+have.name); return; }
+      if(jid){ const j=structuredClone(j0); delete j.id; name=j.name;
+        j.assemblies=[...(j.assemblies||[]),{id:aid,cat,name:what,meta:"",by:me(),status:"ready",who:me(),final:false,board:true}];
         j.log=[...(j.log||[]),{at:now,text:`${me()} added a task: ${what}${from?" (asked by "+from+")":""}`}];
         await saveJob(jid,j); }
       else { id=uid(); name=what;
         await saveJob(id,{name:what,folder:"",summary:`${me()} on it${from?" · from "+from:""} · no job # yet`,stage:"fab",from:from||me(),suppliers:[],order:Date.now(),
-          assemblies:[{id:aid,name:what,meta:`added by ${me()}`,status:"ready",who:me(),final:false}],log:[{at:now,text:`Started by ${me()}${from?" - asked by "+from:""} - no job number yet`}]});
+          assemblies:[{id:aid,cat,name:what,meta:"",by:me(),status:"ready",who:me(),final:false,board:true}],log:[{at:now,text:`Started by ${me()}${from?" - asked by "+from:""} - no job number yet`}]});
         if(!jobs.some(x=>x.id===id)) await loadJobs(); }
       if(isCrew()) await sb.from("gvc_todos").insert({text:`${me()} added: ${what}${jid?" on "+name:" (new job, no number)"}${from?" - asked by "+from:""}`,job_id:id,source:"crew",from_name:me()});
       close();
@@ -559,7 +567,7 @@ window.crewAct=k=>{
   if(k==="inv"){ shellGo("inv"); return true; }
   if(k==="msgs"){ if(window.openInbox) window.openInbox(); return true; }
   if(k==="requests"){ shellGo("requests"); return true; }
-  if(k==="ncr"){ pickJob("PROBLEM ON WHICH JOB?",id=>{ openJob(id); setTimeout(()=>{ const b=$("#ncrAdd"); if(b) b.click(); },150); }); return true; }
+  if(k==="ncr"){ pickJob("PROBLEM ON WHICH JOB?",id=>{ openJob(id,"ncr"); setTimeout(()=>{ const b=$("#ncrAdd"); if(b) b.click(); },150); }); return true; }
   if(k==="rev"){ pickJob("REVISION FOR WHICH JOB?",id=>{ if(window.newRevision) window.newRevision({job:id}); }); return true; }
   return false;
 };

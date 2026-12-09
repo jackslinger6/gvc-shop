@@ -64,6 +64,8 @@ css.textContent=`
 .pboard .pbk .pstat,.pur .pcard .pstat{font-weight:700;font-size:14.5px;color:var(--text)}
 .pur .pcard .pm{display:flex;flex-direction:column;gap:3px;min-width:0}
 .pur .pcard .pref2{font-size:12.5px;color:var(--muted)}
+.pur .pono,.pboard .pono{font:800 12.5px var(--font-ui,Inter,sans-serif);font-variant-numeric:tabular-nums;color:var(--accent,#ff8a2a);margin-right:2px;align-self:center}.pur .pono.none,.pboard .pono.none{color:#ff6b5e}
+.pur .pjobs{display:flex;gap:5px;flex-wrap:wrap}.pur .pjobs i{font-style:normal;font:700 12px var(--font-ui,Inter,sans-serif);border:1px solid var(--line);border-radius:6px;padding:1px 7px}
 .pboard .pnone{color:var(--muted);font-size:13px;padding:6px 4px}
 .pboard .pbempty{min-height:0;opacity:.6}
 @media (max-width:700px){ .pboard{grid-template-columns:1fr;overflow:visible} .pboard .pbempty{display:none} }
@@ -82,6 +84,9 @@ const PORD={rfq:["quotes","Asked for quotes",0],compare:["quotes","Comparing quo
   ready:["recv","Ready to pick up",1],delivered:["recv","Delivered - count it",1],received:["done","Received",0],cancelled:["done","Cancelled",0]};
 const REQS={review:["req","Waiting for Kyle",1],approved:["req","Approved - to order",1],ordered:["order","Ordered",0],received:["done","Received",0],rejected:["done","Not approved",0],cancelled:["done","Cancelled",0]};
 const RANK={recv:0,quotes:1,order:2,req:3,done:4};
+/* the action, in words (Kyle, Dec 8: "it says needs action - what do you want?") */
+const DO={replied:"Read their reply",quote:"Pick a quote & order",ready:"Pick it up",arrived:"Count it",
+  compare:"Pick a quote",delivered:"Count it",review:"Approve or reject",approvedReq:"Order it"};
 const COL={quotes:"#22c3e6",order:"#9b4dff",recv:"#f5b041",req:"#9b7bff",done:"#3ad06b"};
 
 // supplier references, without repeats ("Quote 60542492" and "60542492" are the same reference)
@@ -104,26 +109,27 @@ function build(){
     if(st[0]==="done") return;   // received - nothing left to buy or receive
     const js=(r.jobs||[]).map(jobOf).filter(Boolean);
     rows.push({kind:"job",kl:"Job order",no:r.no,title:r.title||"",vendor:r.vendor||(r.vendors||[]).join(", ")||(L[0]&&L[0].x.name)||"",
-      jobs:js, refs:refs([r.vendor_ref,...L.map(({x})=>x.quoteNo)]), b:st[0], lab:needPo&&isAdmin()?"Needs a PO number":st[1], need:!!st[2]||(needPo&&isAdmin()),
+      jobs:js, refs:refs([r.vendor_ref,...L.map(({x})=>x.quoteNo)]), b:st[0], lab:needPo&&isAdmin()?"Confirmed - no PO yet":st[1], need:!!st[2]||(needPo&&isAdmin()),
+      act:needPo&&isAdmin()?"Make the PO":(()=>{ const k=L.map(({x})=>x.status).find(k=>DO[k]); return k?DO[k]:r.status==="ready"?DO.ready:""; })(),
       open:()=>window.openOrder?openOrder(r.no):window.openPo&&openPo(r.no), lines:L.length, lineRefs:L.map(({j,x})=>[j.id,x.id]), lineSt:L.map(({x})=>x.status)});
   });
   // 2) job supplier lines with no RFQ/PO document
   jobsAll().filter(j=>!j.archived).forEach(j=>(j.suppliers||[]).forEach(x=>{
     if(!ACT(x)||used.has(j.id+"|"+x.id)) return; const no=x.po||x.rfq; if(no&&P.list.some(r=>r.no===no)) return;
     const st=LINE[x.status]||LINE.sent; if(st[0]==="done") return;
-    rows.push({kind:"line",kl:"Job order line",no:no||"",title:x.scope||"",vendor:x.name||"",jobs:[j],refs:x.quoteNo?[x.quoteNo]:[],b:st[0],lab:st[1],need:!!st[2],
+    rows.push({kind:"line",kl:"Job order line",no:no||"",title:x.scope||"",vendor:x.name||"",jobs:[j],refs:x.quoteNo?[x.quoteNo]:[],b:st[0],lab:st[1],need:!!st[2],act:DO[x.status]||"",
       open:()=>window.openOrderLine?openOrderLine(j.id,x.id):openJob(j.id,"orders"), lineRefs:[[j.id,x.id]], lineSt:[x.status]});
   }));
   // 3) Robin's stock orders (practice ones kept apart)
   const O=window.pordersAll?window.pordersAll():{list:[],isPractice:()=>false};
   const prac=[];
   O.list.forEach(o=>{ const st=PORD[o.status]||PORD.rfq; const m=String(o.title||"").match(/^\s*(RFQ-\d+)\s*[·\-:]\s*(.*)$/i);
-    const row={kind:"stock",kl:"Stock order",no:o.po||(m?m[1]:""),title:m?m[2]:(o.title||""),vendor:o.vendor||"",jobs:[],refs:[],b:st[0],lab:st[1],need:!!st[2],open:()=>window.pordersOpenId&&pordersOpenId(o.id),practice:O.isPractice(o)};
+    const row={kind:"stock",kl:"Stock order",no:o.po||(m?m[1]:""),title:m?m[2]:(o.title||""),vendor:o.vendor||"",jobs:[],refs:[],b:st[0],lab:st[1],need:!!st[2],act:DO[o.status]||"",open:()=>window.pordersOpenId&&pordersOpenId(o.id),practice:O.isPractice(o)};
     if(row.practice) prac.push(row); else if(st[0]!=="done") rows.push(row); });
   // 4) supply requests (not purchases until ordered)
   (window.reqList?reqList():[]).forEach(r=>{ const st=REQS[r.status]||REQS.review; if(st[0]==="done") return;
     const j=r.job_id&&jobOf(r.job_id);
-    rows.push({kind:"req",kl:"Supply request",no:"",title:`${r.what}${r.qty?" × "+r.qty:""}`,vendor:r.vendor||"",jobs:j?[j]:[],refs:[],b:st[0],lab:st[1],need:!!st[2]&&(r.status!=="review"||isAdmin()),
+    rows.push({kind:"req",kl:"Supply request",no:"",title:`${r.what}${r.qty?" × "+r.qty:""}`,vendor:r.vendor||"",jobs:j?[j]:[],refs:[],b:st[0],lab:st[1],need:!!st[2]&&(r.status!=="review"||isAdmin()),act:r.status==="review"?DO.review:r.status==="approved"?DO.approvedReq:"",
       sub:`Asked by ${r.who||"?"}${j?"":" · general supplies"}`,open:()=>window.reqGo&&reqGo(r.status==="review"?"review":r.status)}); });
   return {rows,prac,loaded:P.loaded};
 }
@@ -133,24 +139,39 @@ const hay=r=>[r.no,r.title,r.vendor,r.kl,r.lab,...r.refs,...r.jobs.map(j=>j.name
    The long package description is only shown when there's no job to say what it is (stock orders, requests). */
 const jobsLine=r=>r.jobs.length?r.jobs.map(j=>esc(window.jobShort?jobShort(j):(jnum(j)||j.name))).join(" + "):esc(r.kind==="stock"?"Stock order":r.kind==="req"?(r.title||"Supply request"):(r.title||r.kl));
 const refLine=r=>[r.no,r.vendor].filter(Boolean).map(esc).join(" · ")||esc(r.kl);
+/* Dec 8 (Kyle): sorted by PO - the PO number and vendor lead, the jobs on it are underneath, and the badge says what to do */
+/* where it is, first (Kyle, Dec 8): "Ready to pick up at Russel Metals", then the PO + jobs, then what it is */
+const whereLine=r=>{ const v=r.vendor||"", l=r.lab||"";
+  if(!v||r.kind==="req") return l;
+  if(/pick up/i.test(l)) return `Ready to pick up at ${v}`;
+  if(/count it|Delivered/i.test(l)) return `Here from ${v} - count it`;
+  if(/Being made|production|On its way/i.test(l)) return `Being made at ${v}`;
+  if(/no PO/i.test(l)) return `Confirmed by ${v} - no PO yet`;
+  if(/Ordered|On order/i.test(l)) return `Ordered from ${v}`;
+  if(/Waiting for quote|Asked for quotes/i.test(l)) return `Waiting on ${v}'s quote`;
+  if(/Quote in|Comparing/i.test(l)) return `Quote in from ${v}`;
+  if(/replied/i.test(l)) return `${v} replied`;
+  return `${l} · ${v}`; };
+const actBadge=r=>r.need?`<span class="pna">${esc(r.act||"Needs action")}</span>`:"";
 function rowHtml(r,i){
   const c=COL[r.b]||"#8e96a3";
+  const head=r.kind==="req"?esc(r.title||"Supply request"):esc(whereLine(r));
+  const js=r.jobs.map(j=>`<i>${esc(jnum(j)||j.name)}</i>`).join("");
   return `<button type="button" class="prow pcard${r.jobs.length?" jgrad":""}" data-pr="${i}" style="--c:${c};${window.jobGrad?jobGrad(r.jobs.map(j=>j.id)):""}"><span class="pc"></span>
-    <span class="pm"><span class="pj">${jobsLine(r)}</span>
-      ${r.jobs.length&&r.title?`<span class="pwhat">${esc(window.shortWhat(r.title))}</span>`:""}
-      <span class="pstat">${esc(r.lab)}</span>
-      <span class="pref2">${refLine(r)}${!r.jobs.length&&r.kind!=="req"&&r.title?` · ${esc(r.title.length>70?r.title.slice(0,68)+"…":r.title)}`:""}</span></span>
-    <span class="pr">${r.need?`<span class="pna">Needs action</span>`:""}</span></button>`;
+    <span class="pm"><span class="pj">${head}</span>
+      <span class="pjobs">${r.kind==="req"?`<span class="pstat">${esc(r.lab)}</span>`:r.no?`<span class="pono">${esc(r.no)}</span>`:`<span class="pono none">No PO</span>`}${js}</span>
+      ${r.title&&r.kind!=="req"?`<span class="pwhat">${esc(window.shortWhat(r.title))}</span>`:""}
+      ${r.refs.length?`<span class="pref2">Supplier ref ${r.refs.map(esc).join(" · ")}</span>`:r.kind==="req"&&r.sub?`<span class="pref2">${esc(r.sub)}</span>`:""}</span>
+    <span class="pr">${actBadge(r)}</span></button>`;
 }
 let ROWS=[], BROWS=[];
 function boardHtml(rows){ BROWS=rows;
   return `<div class="pboard">${BCOLS.map(([k,t,c])=>{ const L=rows.map((r,i)=>({r,i})).filter(({r})=>stgOf(r)===k);
     return `<section class="pbc${L.length?"":" pbempty"}" style="--c:${c}"><div class="pbh">${t}<span>${L.length}</span></div>${L.map(({r,i})=>`<button type="button" class="pbk${r.jobs.length?" jgrad":""}" data-pbk="${i}" style="${window.jobGrad?jobGrad(r.jobs.map(j=>j.id)):""}">
-      <span class="pj">${jobsLine(r)}</span>
-      ${r.jobs.length&&r.title?`<span class="pwhat">${esc(window.shortWhat(r.title,56))}</span>`:""}
-      <span class="pstat">${esc(r.lab)}</span>
-      <small>${refLine(r)}</small>
-      ${r.need?`<span class="na">Needs action</span>`:""}</button>`).join("")}</section>`; }).join("")}</div>`; }   // refs are on the order itself (Nov 28 review)
+      <span class="pj">${r.kind==="req"?esc(r.title||"Supply request"):esc(whereLine(r))}</span>
+      <span class="jj">${r.no?`<span class="pono">${esc(r.no)}</span>`:r.kind==="req"?"":`<span class="pono none">No PO</span>`}${r.jobs.map(j=>`<i>${esc(jnum(j)||j.name)}</i>`).join("")}</span>
+      ${r.title&&r.kind!=="req"?`<span class="pwhat">${esc(window.shortWhat(r.title,56))}</span>`:""}
+      ${r.need?`<span class="na">${esc(r.act||"Needs action")}</span>`:""}</button>`).join("")}</section>`; }).join("")}</div>`; }   // refs are on the order itself (Nov 28 review)
 function render(){
   const B=$("#board"); B.className="home"; B.style.gridTemplateColumns="";
   const {rows,prac,loaded}=build();
