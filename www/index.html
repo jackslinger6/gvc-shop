@@ -1883,19 +1883,17 @@ function autoTodosCore(){
     if(j.stage==="drawings") add(`Check drawings: ${j.name}`,"var(--blue)",{job:j.id});
     if(j.stage==="dxfs") add(`Make DXFs: ${j.name}`,"var(--cyan)",{job:j.id});
     if(j.stage==="prep") add(`Send the order: ${j.name}`,"var(--red)",{job:j.id});
-    if(j.stage==="quote"){
-      a.filter(x=>x.status==="quote").forEach(x=>add(`Review ${first(x.name)}'s quote${x.quoteNo?" #"+x.quoteNo:""} - ${j.name}`,"var(--orange)",{job:j.id,sup:x.id}));
-      a.filter(x=>x.status==="sent"&&days(askedAt(x))>=2).forEach(x=>add(`Follow up with ${first(x.name)} - ${j.name} (no reply ${days(askedAt(x))}d)`,"var(--red)",{job:j.id,sup:x.id}));
-    }
-    if(j.stage==="pickup") add(`Pick up ${j.name}${a[0]?" at "+first(a[0].name):""}`,"var(--cyan)",{job:j.id,sup:a[0]?a[0].id:null});
-    if(j.stage==="arrived"){ const cs=a.find(x=>x.status==="arrived")||a.find(x=>x.status!=="received")||a[0]; add(`Count & check${cs&&(cs.po||cs.rfq)?" "+(cs.po||cs.rfq):""}: ${j.name}`,"var(--amber)",{job:j.id,count:cs?cs.id:null,sup:cs?cs.id:null,subline:cs?[cs.name,cs.scope,cs.quoteNo?"Supplier ref "+cs.quoteNo:""].filter(Boolean).join(" · "):""}); }
+    /* Dec 8 review: order reminders come from the order lines themselves (one home), not the job's stored Orders stage,
+       which can lag behind (1087/1088 sat at "In production" while their PO was ready to pick up). See offOrders below. */
     if(j.stage==="bending"||alsoIn(j).includes("bending")) add(`Bend parts: ${j.name}`,"var(--pink)",{job:j.id});
     }
-    offOrders(j).forEach(x=>{
+    // an open board task already counting this order (Count task / count + bend) - the board is where that work lives
+    const counting=x=>(j.assemblies||[]).some(t=>t.status!=="done"&&Array.isArray(t.count)&&t.count.some(c=>c.sup_id===x.id));
+    (ONGOING(j)||offStage(j)?offOrders(j):a).forEach(x=>{
       if(x.status==="quote") add(`Review ${first(x.name)}'s quote${x.quoteNo?" #"+x.quoteNo:""} - ${j.name}`,"var(--orange)",{job:j.id,sup:x.id});
       else if(x.status==="sent"&&days(askedAt(x))>=2) add(`Follow up with ${first(x.name)} - ${j.name} (no reply ${days(askedAt(x))}d)`,"var(--red)",{job:j.id,sup:x.id});
       else if(x.status==="ready") add(`Pick up at ${first(x.name)} - ${j.name}`,"var(--cyan)",{job:j.id,sup:x.id});
-      else if(x.status==="arrived") add(`Count & check ${first(x.name)} ${x.po||x.rfq||"order"} - ${j.name}`,"var(--amber)",{job:j.id,count:x.id,sup:x.id,subline:[x.scope,x.quoteNo?"Supplier ref "+x.quoteNo:"",x.sent?"ordered "+new Date(x.sent).toLocaleDateString("en-CA",{month:"short",day:"numeric"}):""].filter(Boolean).join(" · ")});
+      else if(x.status==="arrived"&&!counting(x)) add(`Count & check ${first(x.name)} ${x.po||x.rfq||"order"} - ${j.name}`,"var(--amber)",{job:j.id,count:x.id,sup:x.id,subline:[x.scope,x.quoteNo?"Supplier ref "+x.quoteNo:"",x.sent?"ordered "+new Date(x.sent).toLocaleDateString("en-CA",{month:"short",day:"numeric"}):""].filter(Boolean).join(" · ")});
     });
   });
   const items=crewItems().filter(x=>x.a.status!=="done");
