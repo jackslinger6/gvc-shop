@@ -87,7 +87,38 @@ body.light .ptf .rw button,body.light .ptf .who button{color:#14161a;border-colo
 .sbdlg .dasm{margin:10px 0;padding:8px 10px;border:1px solid #30353d;border-radius:10px;font-size:14px;line-height:1.7}.sbdlg .dasm .lbl{margin:0 0 2px}.sbdlg .dasm .cur{font-weight:700}.sbdlg .dasm .dn{opacity:.55}.sbdlg .dasm i{color:#9aa0a8;font-style:normal;font-size:12.5px}
 #toast.toast{z-index:10300}   /* toasts + Undo show over the board and its pop-ups (they sat under it) */
 .sbdlg .bcfa button.del{color:#ff6b5e;border-color:rgba(255,107,94,.45)}
-body.light .sbdlg .pp button{color:#14161a;background:#f2f3f5;border-color:#cfd3d8}`;
+body.light .sbdlg .pp button{color:#14161a;background:#f2f3f5;border-color:#cfd3d8}
+/* crew Home = the board (Dec 8): it sits under the bottom bar / beside the side rail, under the app's own pop-ups */
+.sbv.sbhome{z-index:5}
+body.crew:not(.parts) #chatFab{display:none!important}   /* crew: no Ask Claude (Dec 8 simplify) */
+body.crew:not(.parts) .pclk{display:none!important}
+body.crew:not(.parts) .shtop .ib{display:none!important}   /* crew: no + wheel, talk or chat in the top bar - Report sits in More */   /* crew: the clock is on the board's own strip and on the task - the floating bar sat over the board and drawings */
+@media (max-width:899px){ .sbv.sbhome{bottom:calc(72px + env(safe-area-inset-bottom))} }
+@media (min-width:900px){ .sbv.sbhome{left:96px} }
+.sbv.sbhome .sbh h1{font-size:19px}.sbv.sbhome .sbh .dt{font-size:15px}.sbv.sbhome .sbh .ck{font-size:15px}
+.sbv .sbcrew{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:14px;min-height:0}
+.sbv .sbcrew .clk{display:flex;align-items:center;gap:12px;border:1px solid #2a2e35;border-radius:14px;padding:12px 14px;background:#13161a}
+.sbv .sbcrew .clk.on{border-color:rgba(58,208,107,.6);background:linear-gradient(180deg,rgba(58,208,107,.13),rgba(58,208,107,.03))}
+.sbv .sbcrew .clk .ct{flex:1;min-width:0}.sbv .sbcrew .clk .cl{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#9aa0a8}
+.sbv .sbcrew .clk.on .cl{color:#7fe3a1}.sbv .sbcrew .clk .cn{font-size:16px;font-weight:700;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sbv .sbcrew .clk .tm{font-size:26px;font-weight:700;color:#7ff0a8;font-variant-numeric:tabular-nums}
+.sbv .sbcrew .clk button{min-height:46px;border-radius:12px;border:1px solid #3a3e45;background:rgba(255,255,255,.06);color:inherit;font:700 15px Arial,sans-serif;padding:0 14px;cursor:pointer}
+.sbv .sbcrew h2{margin:0 0 8px;font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:#c9ced6;display:flex;justify-content:space-between;align-items:baseline}
+.sbv .sbcrew h2 span{font-size:13px;color:#9aa0a8;letter-spacing:0;text-transform:none;font-weight:400}
+.sbv .sbcrew .mine{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.sbv .sbcrew .mine .sbc{cursor:pointer;padding:12px 12px 12px 14px}.sbv .sbcrew .mine .sbc .sn{font-size:19px}
+.sbv .sbcrew .sbc.onclk{border-color:#3ad06b;box-shadow:0 0 0 1px #3ad06b inset}
+.sbv .sbcrew .none{border:1px dashed #3a3e45;border-radius:14px;padding:18px;color:#9aa0a8;font-size:15px;text-align:center}
+.sbv .sbcrew .else{width:100%;min-height:50px;border-radius:12px;border:1px solid #3a3e45;background:transparent;color:#cfd3d8;font:600 15px Arial,sans-serif;cursor:pointer;margin-top:10px}
+.sbv .sbcrew .rest .sbg{padding:0;overflow-x:auto;grid-auto-columns:minmax(200px,1fr)}.sbv .sbcrew .rest .col{max-height:420px}
+.sbv .sbcrew .rest .sbc{cursor:pointer;opacity:.9}
+/* the task, for the person on it: timer + drawings first */
+.sbdlg .crt{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:12px}
+.sbdlg .crt button{min-height:58px;border-radius:14px;border:1px solid #3a3e45;background:rgba(255,255,255,.06);color:#eef0f3;font:700 17px Arial,sans-serif;cursor:pointer;padding:6px 12px}
+.sbdlg .crt button small{display:block;font:400 12.5px Arial,sans-serif;color:#9aa0a8;margin-top:2px}
+.sbdlg .crt .start{background:linear-gradient(180deg,#5be38a,#2fae5b);border-color:#2fae5b;color:#0b1a10}.sbdlg .crt .start small{color:#174a2a}
+.sbdlg .crt .stop{border-color:rgba(58,208,107,.6);color:#7ff0a8}
+.sbdlg .crt .tm{font-variant-numeric:tabular-nums}`;
 document.head.appendChild(css);
 
 const E=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -295,7 +326,8 @@ function confirmIn(title,text,yes,no){ return new Promise(res=>{ const s=documen
 
 /* ---------- 2. the board ---------- */
 let BOARD=null;
-window.gvcBoard=async function(){
+window.gvcBoard=async function(opt){
+  const home=!!(opt&&opt.home);
   if(BOARD){ const cb=window.gvcBoardClosed; window.gvcBoardClosed=null; BOARD.close(); window.gvcBoardClosed=cb; }   // reopening isn't "closed"
   const kiosk=()=>isKiosk();
   const src=()=>JOBS;
@@ -305,18 +337,22 @@ window.gvcBoard=async function(){
      no taking or handing tasks; on their own task: steps, bend list, count, and Done. Kyle assigns. */
   const crewM=()=>!!(window.ME&&ME.role==="crew");
   const mineA=a=>wl(a).includes(window.ME&&ME.name);
-  const ov=document.createElement("div"); ov.className="sbv"; ov.setAttribute("role","dialog"); ov.setAttribute("aria-label","Shop board");
+  const ov=document.createElement("div"); ov.className="sbv"+(home?" sbhome":""); ov.setAttribute("role",home?"region":"dialog"); ov.setAttribute("aria-label","Shop board");
   ov.innerHTML=`<div class="sbmain"><div class="sbh"><h1>SHOP BOARD</h1><span class="dt">Loading…</span></div></div>`; document.body.appendChild(ov);
   const main=ov.querySelector(".sbmain");
-  const FX=()=>window.gvcBoardFx||null;   // board-fx.js: motion, ticker, TV rotation (Dec 3)
+  const FX=()=>home?null:(window.gvcBoardFx||null);   // board-fx.js: motion, ticker, TV rotation (Dec 3) - not on the crew's phone Home
+  const PU=()=>window.gvcPunch||null;
+  const onClock=()=>{ try{ return PU()&&PU().open(); }catch(e){ return null; } };
+  const clockTxt=o=>{ try{ return PU().hm(PU().paidMs(o.start_at)); }catch(e){ return ""; } };
   let jf=null;   // job filter: null = all
   let ch=null, poll=null, tick=null, rT=0;
   const close=()=>{ if(isKiosk()) return; ov.remove(); BOARD=null; if(ch) try{ sb.removeChannel(ch); }catch(e){} clearInterval(poll); clearInterval(tick); try{ FX()&&FX().stop(); }catch(e){} const cb=window.gvcBoardClosed; window.gvcBoardClosed=null; if(cb) cb(); };
-  ov.__back=()=>{ close(); return true; };
+  ov.__back=()=>{ if(home) return false; close(); return true; };
   const reload=async()=>{ try{ await loadJobs(); }catch(e){ return; } await draw(); };
   const soon=()=>{ clearTimeout(rT); rT=setTimeout(reload,400); };
   const offToday=p=>{ const o=PLAN&&PLAN.off&&PLAN.off[p]; return !!(o&&o.includes&&o.includes(today())); };
-  const clock=()=>{ const c=ov.querySelector(".ck"); if(c) c.textContent=new Date().toLocaleTimeString("en-CA",{hour:"numeric",minute:"2-digit"}); };
+  const clock=()=>{ const c=ov.querySelector(".ck"); if(c) c.textContent=new Date().toLocaleTimeString("en-CA",{hour:"numeric",minute:"2-digit"});
+    const t=ov.querySelector("#sbTm"), o=onClock(); if(t&&o) t.textContent=clockTxt(o); };
 
   function cards(){ const js=src().filter(onBoard).filter(j=>!jf||j.id===jf); const out=[];
     js.forEach(j=>(j.assemblies||[]).forEach(a=>{ if(a.status==="done") return; out.push({j,a}); })); return out; }
@@ -326,13 +362,36 @@ window.gvcBoard=async function(){
   const canTick=()=>!["viewer","parts"].includes(window.ME&&ME.role);
   const card=({j,a})=>{ const ph=(a.photos||[]), u=ph[0]&&purl[ph[0]], g=a.group&&(j.groups||[]).find(x=>x.id===a.group);
     const st=a.status==="bend"?`<span class="sbt bend">Waiting on bending</span>`:a.status==="prog"?`<span class="sbt prog">On it</span>`:a.status==="qc"?`<span class="sbt qc">To check${a.finishedBy?" · "+E(a.finishedBy):""}</span>`:"";
-    const L0=steps(a), dn0=L0.filter(x=>ticked(a,x)).length;
+    const cb=Array.isArray(a.count)&&a.count.length&&Array.isArray(a.parts)&&a.parts.length;   // count & bend task: its own list, not the B# lines
+    const L0=cb?[]:steps(a), dn0=L0.filter(x=>ticked(a,x)).length;
     return `<div class="sbc" style="--jc:${colorOf(j.id)}${L0.length>1?`;--pg:${(dn0/L0.length*100).toFixed(1)}%`:""}" data-j="${E(j.id)}" data-t="${E(a.id)}" data-st="${E(a.status||"ready")}"${a.status==="prog"&&a.takenAt?` data-since="${E(a.takenAt)}"`:""} tabindex="0" role="button" aria-label="${E(a.name)} - ${E(j.name)}">
       <div class="sj">${E(jnum(j.name)||j.name)}${g?" · "+E(g.name):""}</div><div class="sn">${E(a.name)}</div>${u?`<img src="${E(u)}" alt="">`:""}
-      <div class="sm">${ph.length>1?`<span>${ph.length} photos</span>`:""}${(()=>{ const L=steps(a); if(L.length<2) return a.meta?`<span>Tap for details</span>`:""; const dn=L.filter(x=>ticked(a,x)).length;
+      <div class="sm">${ph.length>1?`<span>${ph.length} photos</span>`:""}${(()=>{ if(cb) return `<span class="sps">📦 Count &amp; bend - ${a.parts.length} to bend</span>`; const L=steps(a); if(L.length<2) return a.meta?`<span>Tap for details</span>`:""; const dn=L.filter(x=>ticked(a,x)).length;
         return `<span class="sps${dn===L.length?" all":""}">☑ ${dn} of ${L.length}</span>`; })()}${st}<span class="sbtm"></span></div>${L0.length>1?`<div class="sbpg"><i></i></div>`:""}</div>`; };
+  /* the crew's Home: the clock, YOUR TASKS big, then everyone else's (look only) */
+  async function drawCrew(C){
+    const P=people().filter(p=>p!==me()); const o=onClock();
+    const mineL=C.filter(x=>wl(x.a).includes(me())).sort((x,y)=>(x.a.status==="qc")-(y.a.status==="qc"));
+    const d=new Date();
+    const cardM=x=>card(x).replace('class="sbc"',`class="sbc${o&&o.task_id===x.a.id?" onclk":""}"`);
+    main.innerHTML=`<div class="sbh"><h1>SHOP BOARD</h1><span class="dt">${d.toLocaleDateString("en-CA",{weekday:"long",month:"short",day:"numeric"})}</span><span class="ck"></span></div>
+      <div class="sbcrew">
+        <div class="clk ${o?"on":""}"><div class="ct"><div class="cl">${o?"On the clock":"Not on the clock"}</div><div class="cn">${o?E(o.task_name||o.job_name||"Working"):"Tap one of your tasks, then ▶ Start"}</div></div>
+          ${o?`<span class="tm" id="sbTm">${E(clockTxt(o))}</span><button type="button" data-cstop>Stop</button>`:""}</div>
+        <section><h2>Your tasks <span>${mineL.filter(x=>x.a.status!=="qc").length} to do${mineL.some(x=>x.a.status==="qc")?` · ${mineL.filter(x=>x.a.status==="qc").length} waiting for Kyle to check`:""}</span></h2>
+          ${mineL.length?`<div class="mine">${mineL.map(cardM).join("")}</div>`:`<div class="none">Nothing on you right now - ask Kyle what's next.</div>`}
+          <button type="button" class="else" data-celse>+ I'm doing something else</button></section>
+        <section class="rest"><h2>The rest of the shop <span>look only</span></h2>
+          <div class="sbg">${P.map(p=>{ const L=C.filter(x=>x.a.status!=="qc"&&wl(x.a).includes(p)), off=offToday(p); return `<div class="col${off?" off":""}"><div class="ch"><span class="n">${L.length||""}</span><b>${E(p)}</b><span>${off?"Off today":E(roleOf(p).split(" · ")[0]||"")}</span></div><div class="cb">${L.length?L.map(card).join(""):`<div class="emp">Nothing yet</div>`}</div></div>`; }).join("")}</div></section>
+      </div>`;
+    clock();
+    const st=main.querySelector("[data-cstop]"); if(st) st.onclick=async()=>{ st.disabled=true; try{ await PU().punchOut(); }catch(e){} draw(); };
+    main.querySelector("[data-celse]").onclick=()=>{ if(PU()) PU().addMyWork(); };
+    ov.querySelectorAll(".sbc").forEach(wireCard);
+  }
   async function draw(){
     const C=cards(); await signPh(C.flatMap(x=>(x.a.photos||[]).slice(0,1)));
+    if(home&&crewM()) return drawCrew(C);
     const avail=C.filter(x=>x.a.status!=="qc"&&!wl(x.a).length), check=C.filter(x=>x.a.status==="qc");
     const P=people(); const mine=p=>C.filter(x=>x.a.status!=="qc"&&wl(x.a).includes(p));
     const js=src().filter(onBoard);
@@ -408,6 +467,11 @@ window.gvcBoard=async function(){
     s.innerHTML=`<div class="bcfb sbdlg" role="dialog" aria-label="${E(a.name)}">
       <div class="djob" style="border-left:5px solid ${colorOf(j.id)};padding-left:8px">${E(j.name)}${g?" · "+E(g.name):""}</div>
       <div class="dname">${E(a.name)}</div>
+      ${crewM()&&!look&&a.status!=="qc"?(()=>{ const o=onClock(), on=!!(o&&o.task_id===a.id);
+        return `<div class="crt">${on?`<button type="button" class="stop" data-cstop><span class="tm">⏱ ${E(clockTxt(o))}</span><small>On the clock - tap to stop</small></button>`
+          :`<button type="button" class="start" data-cstart>▶ Start<small>${o?"Stops "+E(o.task_name||"the other task"):"Starts your timer on this"}</small></button>`}
+          ${jnum(j.name)&&window.openJobParts?`<button type="button" data-cdraw>📄 Drawings<small>${E(jnum(j.name))} parts &amp; bend drawings</small></button>`:""}</div>`; })()
+        :jnum(j.name)&&window.openJobParts&&crewM()?`<div class="crt"><button type="button" data-cdraw>📄 Drawings<small>${E(jnum(j.name))} parts &amp; bend drawings</small></button></div>`:""}
       ${(a.photos||[]).length?`<div class="dph">${a.photos.map((p,i)=>purl[p]?`<img src="${E(purl[p])}" alt="Photo ${i+1} of ${E(a.name)}" data-ph>`:"").join("")}</div>`:""}
       ${window.gvcBendList&&window.gvcBendList.has(a)?window.gvcBendList.extras(jid,a):steps(a).length?`<div class="dstp"></div>`:""}
       ${g?(()=>{ const sib=(j.assemblies||[]).filter(x=>x.group===g.id), dn=sib.filter(x=>x.status==="done").length;
@@ -442,14 +506,26 @@ window.gvcBoard=async function(){
     if(q("[data-del]")) q("[data-del]").onclick=async()=>{ if(!(await confirmIn(`Delete "${a.name}"?`,"It comes off the board and the job. You can undo it right after.","Delete","Keep it"))) return;
       s.remove(); if(!(await deleteTask(jid,tid))) toast("Couldn't delete that task."); await reload(); };
     q("[data-x]").onclick=()=>s.remove();
+    if(q("[data-cstart]")) q("[data-cstart]").onclick=async()=>{ s.remove(); try{ await PU().punchIn(jid,tid); }catch(e){} await reload(); };
+    if(q("[data-cstop]")) q("[data-cstop]").onclick=async()=>{ s.remove(); try{ await PU().punchOut(); }catch(e){} await draw(); };
+    if(q("[data-cdraw]")) q("[data-cdraw]").onclick=()=>{ s.remove(); if(window.jpFresh) window.jpFresh(); openJobParts(jnum(j.name),j.name,"board"); };
   }
-  BOARD={draw,reload,close};
+  BOARD={draw,reload,close,home};
   try{ await loadJobs(); }catch(e){ ov.innerHTML=`<div class="sbh"><h1>SHOP BOARD</h1><span class="dt">Couldn't load: ${E(e.message||e)}</span>${isKiosk()?"":`<button type="button" data-close>✕ Close</button>`}</div>`; const c=ov.querySelector("[data-close]"); if(c) c.onclick=close; BOARD=null; return; }
   try{ FX()&&FX().start(ov,{reload}); }catch(e){ console.warn("board fx",e); }
   await draw();
   try{ ch=sb.channel("gvc_board_"+uid()).on("postgres_changes",{event:"*",schema:"public",table:"gvc_jobs"},soon).on("postgres_changes",{event:"*",schema:"public",table:"gvc_plan"},soon).subscribe(); }catch(e){}
   poll=setInterval(reload,60000);   // backup if the live link drops (a TV runs all day)
   tick=setInterval(clock,15000);
+};
+/* crew Home (Kyle, Dec 8): the board stays open under the bottom bar; Drawings / Time hide it, Board shows it again */
+window.gvcBoardShow=async function(on,closeIt){
+  const ov=document.querySelector(".sbv.sbhome");
+  if(closeIt){ if(ov&&BOARD&&BOARD.home){ const cb=window.gvcBoardClosed; window.gvcBoardClosed=null; BOARD.close(); window.gvcBoardClosed=cb; } return; }
+  if(!on){ if(ov) ov.style.display="none"; return; }
+  if(ov){ ov.style.display=""; if(BOARD&&BOARD.draw) BOARD.draw(); return; }
+  if(BOARD) BOARD.close();   // Kyle's own board open in a crew preview: swap it for the crew Home
+  await window.gvcBoard({home:true});
 };
 /* the shop login: the board is the whole app */
 window.gvcBoardMode=function(){

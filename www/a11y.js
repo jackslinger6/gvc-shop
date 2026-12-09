@@ -28,7 +28,7 @@ const L=[
   { k:"saw",   multi:true, el:()=>[...document.querySelectorAll(".spv")], open:e=>!!e, box:e=>e, name:"Saw station",
     close:e=>{ if(e.__back) e.__back(); else e.remove(); } },
   // the shop task board (board.js) and its task card
-  { k:"board", multi:true, el:()=>[...document.querySelectorAll(".sbv")], open:e=>!!e, box:e=>e, name:"Shop board",
+  { k:"board", multi:true, el:()=>[...document.querySelectorAll(".sbv:not(.sbhome)")], open:e=>!!e,   /* the crew Home board is a page, not a pop-up (Dec 8) */ box:e=>e, name:"Shop board",
     close:e=>{ if(e.__back) e.__back(); } },
   { k:"flat",  el:()=>$("#gFlat"), open:e=>!!e, box:e=>e, name:"Drawing", close:()=>click($("#gfX")) },
   { k:"chat",  el:()=>$("#chatP"), open:e=>!!e&&e.classList.contains("on"), box:e=>e, name:"Ask Claude", close:()=>click($("#chatX")) },
