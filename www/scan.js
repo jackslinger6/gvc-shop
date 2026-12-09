@@ -38,6 +38,13 @@ css.textContent=`
 #gScan .card .bt .p{background:#3ad06b;color:#0d1a10}
 #gScan .card .nx{display:flex;gap:8px}#gScan .card .nx button{flex:1}
 #gScan .card .nx .go{background:#2f8ff0}
+#gScan .typ{position:absolute;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 66px);background:#15171b;border:2px solid #2f8ff0;border-radius:16px;padding:12px;display:grid;gap:8px;max-height:calc(100% - 90px);overflow:auto;z-index:2}
+#gScan .typ input{font:600 20px ui-monospace,monospace;letter-spacing:.03em;background:#0c0d10;color:#fff;border:1.5px solid #3a3e45;border-radius:10px;padding:12px;width:100%;box-sizing:border-box;text-transform:uppercase}
+#gScan .typ .tl{display:grid;gap:6px}
+#gScan .typ .tl button{background:rgba(255,255,255,.08);text-align:left;border-radius:10px;min-height:50px;font-size:16px}
+#gScan .typ .tl button small{display:block;font-weight:400;opacity:.7;font-size:12.5px}
+#gScan .typ .th{font-size:12.5px;opacity:.8}
+#gScan .typ .tx{display:flex;justify-content:flex-end}
 `;
 document.head.appendChild(css);
 
@@ -211,7 +218,7 @@ window.gvcScan=async function(o){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ alert("The camera isn't available here."); return; }
   const ov=document.createElement("div"); ov.id="gScan";
   ov.innerHTML=`<video playsinline muted autoplay></video><div class="shade"><div class="box"></div></div>
-    <div class="top"><b>${esc(o.title||"Scan a part number")}</b><button type="button" id="gsT" aria-label="Flashlight">🔦</button><button type="button" id="gsX">Close</button></div>
+    <div class="top"><b>${esc(o.title||"Scan a part number")}</b><button type="button" id="gsK" aria-label="Type the part number">⌨ Type it</button><button type="button" id="gsT" aria-label="Flashlight">🔦</button><button type="button" id="gsX">Close</button></div>
     <div class="msg" id="gsM">Starting the camera…</div><div id="gsB"></div>`;
   document.body.appendChild(ov);
   const V=ov.querySelector("video"), M=ov.querySelector("#gsM"), BOX=ov.querySelector(".box"), B=ov.querySelector("#gsB");
@@ -223,6 +230,7 @@ window.gvcScan=async function(o){
   const close=()=>{ alive=false; try{ stream&&stream.getTracks().forEach(t=>t.stop()); }catch(e){} ov.remove(); window.gvcScanClose=null; o.onClose&&o.onClose(); };
   if(!window.__gsBack){ window.__gsBack=1; GVC.on("back",()=>{ if(window.gvcScanClose&&!document.getElementById("gFlat")){ window.gvcScanClose(); return true; } return false; },{order:10}); }
   ov.querySelector("#gsX").onclick=close;
+  ov.querySelector("#gsK").onclick=()=>{ if(!ov.querySelector(".typ")) openType(); };   // works even if the camera never starts
   window.gvcScanClose=close;
   try{ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false}); }
   catch(e){ setMsg("Can't open the camera: "+(e.name==="NotAllowedError"?"camera permission was refused - allow it in the phone's settings for this app.":e.message)); return; }
@@ -293,6 +301,37 @@ window.gvcScan=async function(o){
       B.querySelector("#gsN").onclick=()=>{ untaught(); ignore[id]=Date.now()+4000; resume(); };
       B.querySelector("#gsG").onclick=()=>{ ignore[id]=Date.now()+2500; resume(); }; };
     draw(); setMsg("");
+  }
+  /* ⌨ Type it (Kyle, Dec 9): a part the camera can't read - type part of its number and tap it. Only parts on this
+     order are listed, so a few characters is enough ("6.1", "HR.1.19"). Dots and spaces don't matter. */
+  function typeMatches(t){
+    const raw=String(t||"").trim(); if(!raw) return [];
+    const q=canon(raw), low=raw.toLowerCase();
+    const sc=c=>{ const lab=String(c.label||"").toLowerCase();
+      if(c.K.some(K=>K===q)||lab===low) return 3;
+      if(c.K.some(K=>K.endsWith("."+q)||K.endsWith(q)&&q.length>=3)) return 2.5;   // typed the end of the number
+      if(c.K.some(K=>K.includes(q))||lab.includes(low)) return 2;
+      const qq=q.replace(/\./g,""); if(qq.length>=3&&c.K.some(K=>K.replace(/\./g,"").includes(qq))) return 1;   // dots left out
+      return 0; };
+    return cands.map(c=>({c,s:sc(c)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s||String(a.c.label).localeCompare(String(b.c.label),undefined,{numeric:true})).map(x=>x.c); }
+  function openType(){
+    paused=true; clearGuess(); setMsg("");
+    const P=document.createElement("div"); P.className="typ";
+    P.innerHTML=`<div class="th">Type part of the part number - only parts on this order are listed</div>
+      <input id="gsKI" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. HR.1.19">
+      <div class="tl" id="gsKL"></div><div class="tx"><button type="button" id="gsKX">Back to camera</button></div>`;
+    ov.appendChild(P);
+    const I=P.querySelector("#gsKI"), Lst=P.querySelector("#gsKL");
+    const shut=()=>{ P.remove(); };
+    const pick=id=>{ shut(); paused=false; found(id); };
+    const fill=()=>{ const m=typeMatches(I.value);
+      Lst.innerHTML=!I.value.trim()?"":m.length?m.slice(0,10).map(c=>`<button type="button" data-k="${esc(c.id)}"><b>${esc(c.label)}</b>${(()=>{ const sb=c.sub||(o.info&&(o.info(c.id)||{}).sub)||""; return sb?`<small>${esc(sb)}</small>`:""; })()}</button>`).join("")+(m.length>10?`<div class="th">${m.length-10} more - type more of the number</div>`:"")
+        :`<div class="th">No part on this order matches "${esc(I.value.trim())}". Check the number on the part, or close and use "Add an item" on the count.</div>`;
+      Lst.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>pick(b.dataset.k)); };
+    I.oninput=fill;
+    I.onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); const m=typeMatches(I.value); if(m.length===1||m.length&&canon(I.value)===m[0].K[0]) pick(m[0].id); } };
+    P.querySelector("#gsKX").onclick=()=>{ shut(); resume(); };
+    setTimeout(()=>I.focus(),50);
   }
   function resume(){ paused=false; hist=[]; ev.clear(); shown=[]; hold=false; B.innerHTML=""; BOX.classList.remove("hit"); setMsg("Point at the next part number"); }
 
