@@ -20,7 +20,7 @@ const jobOf=id=>allJobs().find(j=>j.id===id);
 const jobTag=id=>{ const j=jobOf(id); if(!j) return id; const m=String(j.name).match(/^\s*([A-Z0-9]+)\b/i); return m?m[1]:j.name; };
 const linesOf=r=>{ const out=[]; (r.jobs||[]).forEach(jid=>{ const j=jobOf(jid); (j&&j.suppliers||[]).forEach(x=>{ if(x.po===r.no||x.rfq===r.no) out.push({j,x}); }); }); return out; };
 
-async function load(){ const r=await sb.from("gvc_pos").select("*").order("created_at",{ascending:false}); if(!r.error){ POS=r.data||[]; loaded=true; } await syncPos(); if(typeof cur!=="undefined"&&cur==="pos") render(); if(panel.on) drawPanel(); }
+async function load(){ const r=await sb.from("gvc_pos").select("*").order("created_at",{ascending:false}); if(!r.error){ POS=r.data||[]; loaded=true; } if(loaded&&typeof jobs!=="undefined"&&jobs.length) await autoPo(); await syncPos(); if(typeof cur!=="undefined"&&cur==="pos") render(); if(panel.on) drawPanel(); }
 let started=false;
 setInterval(()=>{ if(!started&&typeof sb!=="undefined"&&sb&&window.ME){ started=true; load(); try{ sb.channel("gvc_pos").on("postgres_changes",{event:"*",schema:"public",table:"gvc_pos"},()=>load()).subscribe(); }catch(e){} } },1500);
 window.posByNo=no=>POS.find(r=>r.no===no);
@@ -34,6 +34,7 @@ async function saveRec(r,patch,note){
 async function editLines(jobIds,fn,why){
   for(const jid of [...new Set(jobIds)]){ const j=jobOf(jid); if(!j) continue;
     const data=JSON.parse(JSON.stringify(j)); delete data.id; data.suppliers=data.suppliers||[];
+    Object.defineProperty(data,"__id",{value:jid,enumerable:false});
     const changed=fn(data.suppliers,data); if(!changed) continue;
     data.log=[...(data.log||[]),{at:new Date().toISOString(),text:why}];
     try{ await saveJob(jid,data); Object.keys(j).forEach(k=>{ if(k!=="id") delete j[k]; }); Object.assign(j,data); }
@@ -421,6 +422,36 @@ async function syncPos(){
     const lo=L.reduce((a,k)=>ORD.indexOf(k)<ORD.indexOf(a)?k:a,L[0]);       // the PO is as far as its slowest line
     if(ORD.indexOf(lo)>ORD.indexOf(r.status)){ const q=await sb.from("gvc_pos").update({status:lo,log:[...(r.log||[]),{at:new Date().toISOString(),t:`${PL[lo].t} (from the job)`}].slice(-80),updated_at:new Date().toISOString()}).eq("id",r.id); if(!q.error){ r.status=lo; } } }
   }finally{ syncing=false; } }
+/* Auto PO (Kyle, Dec 8: "why didn't they get a PO when they were sent?"): any job order line that's been ordered
+   (Ordered / In production / Ready / Arrived) but has no PO gets one. Lines that went out in the same email (same vendor +
+   same sent time) - or on the same supplier quote / RFQ - share one PO, whatever jobs they're for; the PO lists the jobs.
+   Runs for Kyle only, once per load, never in a preview or view-only. */
+const AUTO_ST=["approved","production","ready","arrived"];
+let autoBusy=false, autoDone=false;
+async function autoPo(){
+  if(autoBusy||autoDone||!isKyle()||(window.ME&&ME.preview)||window.GVC_VIEWONLY) return; autoBusy=true;
+  try{
+    const groups={};
+    (typeof jobs!=="undefined"?jobs:[]).filter(j=>!j.archived).forEach(j=>(j.suppliers||[]).forEach(x=>{
+      if(x.po||!AUTO_ST.includes(x.status)||!x.name) return;
+      const rf=String(x.rfq||"").replace(/-\d{4}[A-Z]{0,2}$/i,"");   // RFQ-1008-1087 -> RFQ-1008 (one RFQ split per job)
+      const key=x.name+"|"+(x.sent?String(x.sent).slice(0,16):x.quoteNo?"q:"+x.quoteNo:rf?"r:"+rf:"l:"+j.id+":"+x.id);
+      (groups[key]=groups[key]||[]).push({j,x}); }));
+    for(const L of Object.values(groups)){
+      const v=L[0].x.name, js=[...new Set(L.map(o=>o.j.id))];
+      const st=L.map(o=>o.x.status).reduce((a,k)=>ORD.indexOf(k)<ORD.indexOf(a)?k:a,L[0].x.status);
+      const tags=js.map(id=>jobTag(id)).join(" + ");
+      const title=L.length===1?(L[0].x.scope||`${tags} - ${v}`):`${tags} - ${v}${L[0].x.scope?" · "+String(L[0].x.scope).split(/[.(]/)[0].replace(/[\s-]*\d+ parts.*$/i,"").trim():""}`;
+      const no=await nextNo("po"); const now=new Date().toISOString(); const qn=L.map(o=>o.x.quoteNo).find(Boolean)||null;
+      const rec={no,kind:"po",title,vendor:v,vendors:[v],jobs:js,status:st,rfq_no:L.map(o=>o.x.rfq).find(Boolean)||null,vendor_ref:qn,created_by:"Kyle",
+        log:[{at:now,t:`PO made automatically - ${v} had confirmed the order with no PO (${L.length} line${L.length>1?"s":""})`}]};
+      const q=await sb.from("gvc_pos").insert(rec).select().single(); if(q.error) throw new Error(q.error.message); POS.unshift(q.data);
+      const keys=new Set(L.map(o=>o.j.id+"|"+o.x.id));
+      await editLines(js,(S,d)=>{ let c=false; S.forEach(x=>{ if(keys.has(d.__id+"|"+x.id)&&!x.po){ x.po=no; x.updated=now; c=true; } }); return c; },`${no} made automatically for the ${v} order`);
+    }
+    autoDone=true;
+  }catch(e){ say("Couldn't make a PO automatically: "+(e.message||e)); }
+  finally{ autoBusy=false; } }
 /* ================= view + hooks ================= */
 function renderPos(){
   syncPos().then(()=>{});
