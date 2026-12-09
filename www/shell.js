@@ -224,7 +224,7 @@ nav.innerHTML=`<button class="ni" type="button" data-n="home">${svg("home")}Home
   <button class="ni" type="button" data-n="more">${svg("more")}More<span class="bd" id="shMoreN" hidden></span></button>
   <div class="cw railcrew" id="railCrew" aria-label="The crew"></div>`;
 document.body.appendChild(nav);
-nav.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{ const n=b.dataset.n; if(n==="more") return moreMenu(); if(n==="inv") return go("inv"); if(n==="orders") return window.pordersGo?window.pordersGo("active"):go("porders"); go(n==="jobs"?((window.ME&&(ME.role==="crew"||ME.role==="parts"))?"crewjobs":"pipeline"):n); });   // crew/Robin straight to crewjobs ("build" was sent Home by the crew guard in punch.js before tabs.js could swap it - Dec 8)   // Jobs always opens the Overview (review, Nov 15)
+nav.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{ const n=b.dataset.n; if(n==="more") return moreMenu(); if(n==="inv") return go("inv"); if(n==="orders") return window.pordersGo?window.pordersGo("active"):go("porders"); go(n==="jobs"?((window.ME&&(ME.role==="crew"||ME.role==="parts"))?"crewjobs":"pipeline"):n==="crew"&&isKyleNav()?"sboard":n); });   // Kyle's Crew button = the shop board (Dec 8)   // crew/Robin straight to crewjobs ("build" was sent Home by the crew guard in punch.js before tabs.js could swap it - Dec 8)   // Jobs always opens the Overview (review, Nov 15)
 top.querySelector("#shChat").onclick=()=>openChat();
 /* "+" lives in the top bar on phones (usability pass, Nov 15): a plain labelled list of the same quick actions the
    wheel had - no hold-and-slide gesture needed. The wheel stays on the desktop rail. */
@@ -461,22 +461,22 @@ function sheet(html,onReady){
 function moreMenu(){
   const n=id=>{ const el=document.getElementById(id); const m=el&&el.textContent.match(/\((\d+)/); return m?+m[1]:0; };
   let timeN=0; try{ const tmp=document.createElement("div"); tmp.innerHTML=window.timeTab?window.timeTab():""; timeN=parseInt((tmp.querySelector(".at")||{}).textContent)||0; }catch(e){}
-  const items=[["today","Today & timer","clock"],["todo","To do","list"],["msgs","Messages","chat",(window.msgUnread?window.msgUnread():0)],["time","My time","clock",timeN],["mytime","My time","clock"],["inv","Inventory","box"],["drawings","Drawings","draw"],["ncr","NCRs","warn",n("ncrBtn")],["revs","Revisions","rev",n("revBtn")],["supplies","Need supplies","box"],["count","Count an order","count"],["talks","Talks","rec"],["board","Shop board","list"],["phototask","Photo task","count"],["prices","Prices","count"],["requests","Supply requests","box",(window.reqCount?window.reqCount():0)],["pos","RFQs & POs","list",(window.posOpen?window.posOpen():0)],["porders",window.ME&&ME.role==="parts"?"My orders":"Robin's orders","box",(window.pordersOpen?window.pordersOpen():0)],["staging","Staging kits","box"],["crewview","Colton's view","crew"],["partsview","Robin's view","crew"],["archive","Finished jobs","trophy",(typeof archivedJobs!=="undefined"?archivedJobs.length:0),true],
+  const items=[["today","Today & timer","clock"],["todo","To do","list"],["msgs","Messages","chat",(window.msgUnread?window.msgUnread():0)],["time","My time","clock",timeN],["mytime","My time","clock"],["inv","Inventory","box"],["drawings","Drawings","draw"],["ncr","NCRs","warn",n("ncrBtn")],["revs","Revisions","rev",n("revBtn")],["supplies","Need supplies","box"],["count","Count an order","count"],["talks","Talks","rec"],["board","Shop board","list"],["weekplan","Week plan","crew"],["phototask","Photo task","count"],["prices","Prices","count"],["requests","Supply requests","box",(window.reqCount?window.reqCount():0)],["pos","RFQs & POs","list",(window.posOpen?window.posOpen():0)],["porders",window.ME&&ME.role==="parts"?"My orders":"Robin's orders","box",(window.pordersOpen?window.pordersOpen():0)],["staging","Staging kits","box"],["crewview","Colton's view","crew"],["partsview","Robin's view","crew"],["archive","Finished jobs","trophy",(typeof archivedJobs!=="undefined"?archivedJobs.length:0),true],
     ["rprob","Report a problem","warn"],["ridea","Idea / change for the model","rev"],["theme","Appearance","heart"],["soon","Coming later","bulb"],["newjob","New job","newj"],["ideas","App ideas","bulb"],["undo","Undo","undo"],["signout","Sign out","out"]];
   /* crew More (Dec 8, Kyle - simplify): the three ways to report something + their supply requests + sign out.
      The board, Drawings and Time are tabs; counting lives on the task; NCR / revision lists, inventory, messages and finished jobs are Kyle's. */
   const CREWOK=["rprob","supplies","ridea","requests","signout"];
   const PARTSOK=["porders","msgs","inv","staging","archive","theme","soon","signout"];   // Robin: no time clock, My time, Count or requests (Kyle, Nov 6)
   const role=window.ME&&ME.role;
-  const items2=role==="crew"?items.filter(x=>CREWOK.includes(x[0])):role==="parts"?PARTSOK.map(k=>items.find(x=>x[0]===k)).filter(Boolean):items.filter(x=>!["mytime","staging","soon","pos","porders","requests","rprob","ridea"].includes(x[0]));   // Kyle: those three are tabs inside Purchasing now
+  const items2=role==="crew"?items.filter(x=>CREWOK.includes(x[0])):role==="parts"?PARTSOK.map(k=>items.find(x=>x[0]===k)).filter(Boolean):items.filter(x=>!["mytime","staging","soon","pos","porders","requests","rprob","ridea","board"].includes(x[0]));   // Kyle: the shop board is the Board tab now (Dec 8); the week plan moved here   // Kyle: those three are tabs inside Purchasing now
   /* grouped (redesign stage 6, Kyle Nov 14): everyday work first, then purchasing, then tools & settings.
      The "see the app as" previews and Girly mode sit at the bottom instead of the top. Same items and same roles as before. */
-  const GRP={rprob:"day",ridea:"day",board:"day",phototask:"day",drawings:"jobs",today:"day",todo:"day",msgs:"day",time:"day",mytime:"day",count:"day",supplies:"day",newjob:"day",talks:"day",ncr:"jobs",revs:"jobs",inv:"jobs",archive:"jobs",
+  const GRP={rprob:"day",ridea:"day",weekplan:"day",board:"day",phototask:"day",drawings:"jobs",today:"day",todo:"day",msgs:"day",time:"day",mytime:"day",count:"day",supplies:"day",newjob:"day",talks:"day",ncr:"jobs",revs:"jobs",inv:"jobs",archive:"jobs",
     pos:"buy",porders:"buy",requests:"buy",prices:"buy",staging:"buy",
     ideas:"set",undo:"set",theme:"set",signout:"set"};
   if(role==="crew"){ GRP.requests="day"; const rq=items2.find(x=>x[0]==="requests"); if(rq) rq[1]="My supply requests"; }
   if(role==="parts"){ GRP.porders="day"; GRP.staging="day"; GRP.inv="day"; GRP.archive="day"; }
-  const ORD=["rprob","supplies","ridea","requests","board","phototask","today","todo","msgs","time","mytime","count","supplies","newjob","drawings","ncr","revs","inv","staging","talks","archive","pos","porders","requests","prices","ideas","undo","theme","soon","signout"];
+  const ORD=["rprob","supplies","ridea","requests","board","weekplan","phototask","today","todo","msgs","time","mytime","count","supplies","newjob","drawings","ncr","revs","inv","staging","talks","archive","pos","porders","requests","prices","ideas","undo","theme","soon","signout"];
   const PVK=["crewview","partsview"], pvItems=items2.filter(x=>PVK.includes(x[0]));
   const rest=items2.filter(x=>!PVK.includes(x[0])).sort((a,b)=>{ const ix=k=>role==="parts"&&k==="porders"?-1:ORD.indexOf(k); return ix(a[0])-ix(b[0]); });
   const GT={day:role==="parts"?"Your work":"Your day",jobs:"Jobs & records",buy:"Purchasing",set:"Tools & settings"};
@@ -493,6 +493,7 @@ function moreMenu(){
       else if(k==="count"){ if(window.ME&&ME.preview){ if(typeof todoToast==="function") todoToast("Preview - nothing is saved. Exit the preview to count.",null); return; } window.countPicker&&window.countPicker(); }
       else if(k==="talks"){ window.openRecaps&&window.openRecaps(); }
       else if(k==="board"){ window.gvcBoard&&window.gvcBoard(); }
+      else if(k==="weekplan"){ go("crew"); }
       else if(k==="phototask"){ window.gvcPhotoTask&&window.gvcPhotoTask({}); }
       else if(k==="prices"){ window.openPrices&&window.openPrices(); }
       else if(k==="crewview"){ window.crewPreview&&window.crewPreview(true,"Colton"); }

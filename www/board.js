@@ -93,7 +93,7 @@ body.light .sbdlg .pp button{color:#14161a;background:#f2f3f5;border-color:#cfd3
 body.crew:not(.parts) #chatFab{display:none!important}   /* crew: no Ask Claude (Dec 8 simplify) */
 body.crew:not(.parts) .pclk{display:none!important}
 body.crew:not(.parts) .shtop .ib{display:none!important}   /* crew: no + wheel, talk or chat in the top bar - Report sits in More */   /* crew: the clock is on the board's own strip and on the task - the floating bar sat over the board and drawings */
-@media (max-width:899px){ .sbv.sbhome{bottom:calc(72px + env(safe-area-inset-bottom))} }
+@media (max-width:899px){ .sbv.sbhome{bottom:calc(72px + env(safe-area-inset-bottom))} .sbv.sbhome .sbg{grid-auto-columns:minmax(78vw,1fr);scroll-snap-type:x mandatory} .sbv.sbhome .col{scroll-snap-align:start} .sbv.sbhome .col.av{grid-column:span 1;min-width:0} .sbv.sbhome .col.av .cb{display:flex} }
 @media (min-width:900px){ .sbv.sbhome{left:96px} }
 .sbv.sbhome .sbh h1{font-size:19px}.sbv.sbhome .sbh .dt{font-size:15px}.sbv.sbhome .sbh .ck{font-size:15px}
 .sbv .sbcrew{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:14px;min-height:0}
@@ -411,7 +411,7 @@ window.gvcBoard=async function(opt){
     const fx=FX(); if(fx) try{ fx.before(main); }catch(e){}
     main.innerHTML=`<div class="sbh"><h1>SHOP BOARD</h1><span class="dt">${d.toLocaleDateString("en-CA",{weekday:"long",month:"long",day:"numeric"})}</span><span class="ck"></span>
       ${js.length>1?`<div class="jf"><button type="button" data-jf="" class="${jf?"":"on"}">All jobs</button>${js.map(j=>`<button type="button" data-jf="${E(j.id)}" class="${jf===j.id?"on":""}" style="box-shadow:inset 4px 0 0 ${colorOf(j.id)}">${E(jnum(j.name)||j.name)}</button>`).join("")}</div>`:""}
-      <span class="sp"></span>${isAdmin()&&!kiosk()?`<button type="button" class="go" data-add>📷 + Task</button>`:""}${isKiosk()?`<button type="button" data-out title="Sign the board out">⏻</button>`:`<button type="button" data-close>✕ Close</button>`}</div>
+      <span class="sp"></span>${isAdmin()&&!kiosk()?`<button type="button" class="go" data-add>📷 + Task</button>`:""}${isKiosk()?`<button type="button" data-out title="Sign the board out">⏻</button>`:home?"":`<button type="button" data-close>✕ Close</button>`}</div>
       <div class="sbg">
         ${kiosk()?"":`<div class="col av" data-drop="avail"><div class="ch"><span class="n">${avail.length}</span><b>Available</b><span>${viewOnly()?"Ask Kyle to put one on your name":"Drag one onto a name - or tap it"}</span></div><div class="cb">${avail.length?avail.map(card).join(""):`<div class="emp">Nothing open right now</div>`}</div></div>`}
         ${P.map(p=>{ const L=mine(p), off=offToday(p); return `<div class="col${off?" off":""}" data-drop="p:${E(p)}"><div class="ch"><span class="n">${L.length||""}</span><b>${E(p)}</b><span>${off?"Off today":E(roleOf(p).split(" · ")[0]||"")}</span></div><div class="cb">${L.length?L.map(card).join(""):`<div class="emp">${viewOnly()?"Nothing yet":"Drop a task here"}</div>`}</div></div>`; }).join("")}
@@ -537,7 +537,7 @@ window.gvcBoardShow=async function(on,closeIt){
   if(closeIt){ if(ov&&BOARD&&BOARD.home){ const cb=window.gvcBoardClosed; window.gvcBoardClosed=null; BOARD.close(); window.gvcBoardClosed=cb; } return; }
   if(!on){ if(ov) ov.style.display="none"; return; }
   if(ov){ ov.style.display=""; if(BOARD&&BOARD.draw) BOARD.draw(); return; }
-  if(BOARD) BOARD.close();   // Kyle's own board open in a crew preview: swap it for the crew Home
+  if(BOARD&&!BOARD.home){ const cb=window.gvcBoardClosed; window.gvcBoardClosed=null; BOARD.close(); window.gvcBoardClosed=cb; }
   await window.gvcBoard({home:true});
 };
 /* the shop login: the board is the whole app */
