@@ -137,7 +137,7 @@ const today=()=>{ const d=new Date(); return new Date(d-d.getTimezoneOffset()*6e
 const FAB=()=>(typeof FAB_STAGES!=="undefined"?FAB_STAGES:["bending","fab","paint","assembly"]);
 const live=j=>j&&!j.archived&&!j.sample&&j.id!=="inventory"&&j.stage!=="done";
 /* jobs on the board: on the shop floor, or any live job with a photo task still open */
-const onBoard=j=>live(j)&&(FAB().includes(j.stage)||(j.assemblies||[]).some(a=>a.status!=="done"&&(a.photos||[]).length));
+const onBoard=j=>live(j)&&(FAB().includes(j.stage)||(j.assemblies||[]).some(a=>a.status!=="done"&&((a.photos||[]).length||a.board)));
 
 /* photos: private bucket gvc-photos, signed links (12 h); a board left on all day re-signs every 6 h */
 const purl={}; let signedAt=Date.now();
@@ -547,6 +547,35 @@ window.gvcBoardMode=function(){
   window.gvcBoard();
 };
 
+
+/* ---------- "Count it" tasks (Kyle, Dec 8) ----------
+   When an order line on a job is Arrived (picked up / delivered, not counted yet), a board task "Count PO-… - <vendor>" appears
+   on that job in Available, so Kyle can drag it onto someone. The task opens the order's count list. When the line is
+   Received (counted), the task is marked done. Runs on Kyle's app only, after the jobs load and every few minutes. */
+let cntBusy=false;
+async function countTasks(){
+  if(cntBusy||!isAdmin()||window.GVC_VIEWONLY||typeof jobs==="undefined"||!jobs.length) return; cntBusy=true;
+  try{
+    for(const j of jobs.filter(live)){
+      const A=j.assemblies||[];
+      for(const x of (j.suppliers||[])){
+        const mine=A.filter(a=>Array.isArray(a.count)&&a.count.some(c=>c.sup_id===x.id&&c.job_id===j.id));
+        if(x.status==="arrived"&&!mine.some(a=>a.auto==="count"||!["done","qc"].includes(a.status))){
+          const no=x.po||x.rfq||"", v=x.name||"the order";
+          const task={id:uid(),name:`Count ${no?no+" - ":""}${v}`,who:"",status:"ready",board:true,final:false,photos:[],auto:"count",by:"Kyle",at:new Date().toISOString(),
+            meta:`${x.scope?String(x.scope).split(/[.(]/)[0].trim():"Count what came in"} - count every piece against the list. Anything short or extra: Report a problem.`,
+            count:[{label:`Count ${no||v}`,job_id:j.id,sup_id:x.id}]};
+          await addTask(j.id,task);
+        }
+        if(x.status==="received"){ const open=mine.filter(a=>a.auto==="count"&&a.status!=="done");
+          for(const a of open) await mutateJob(j.id,d=>{ const t=(d.assemblies||[]).find(y=>y.id===a.id); if(!t||t.status==="done") return false; t.status="done"; t.checkedAt=new Date().toISOString(); },`"${a.name}" done - ${x.name} received`); }
+      }
+    }
+  }catch(e){ console.warn("count tasks",e); }
+  finally{ cntBusy=false; }
+}
+{ const run=()=>{ if(typeof db!=="undefined"&&db&&window.ME&&typeof jobs!=="undefined"&&jobs.length) countTasks(); };
+  setTimeout(run,6000); setTimeout(run,20000); setInterval(run,180000); }
 
 /* Kyle's To do: tasks the crew finished, waiting for him to check (Dec 1) */
 if(window.GVC&&GVC.on) GVC.on("autoTodos",out=>{ try{ if(!isAdmin()||typeof jobs==="undefined") return out;

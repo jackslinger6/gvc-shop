@@ -193,7 +193,7 @@ function cbRow(R,k,a){
   return `<div class="gbi gcbi ${cDone&&bDone?"full":c||g?"part":""}">
     <button type="button" class="gbt" data-cfv="${k}" aria-label="Flat pattern ${E(R.p.part_no)}">${pic}</button>
     <div><div class="gbn"><span>${R.p.b?`<span class="gbb">${E(R.p.b)}</span>`:""}${E(R.p.part_no)}</span><span class="q">× ${q}</span></div>
-      <div class="gbm"><span class="gbmat ${al?"al":""}">${E((r&&r.material)||(it&&it.mat)||"")}</span>${E((r&&r.name&&r.name!==r.part_no?r.name:"")||(it&&it.name)||"")}${R.bend&&r&&r.bends?` · ${r.bends} bend${r.bends>1?"s":""}`:R.bend?"":" · flat"}</div>
+      <div class="gbm"><span class="gbmat ${al?"al":""}">${E((r&&r.material)||(it&&it.mat)||"")}</span>${E((r&&r.name&&r.name!==r.part_no?r.name:"")||(it&&it.name)||"")}${R.bend&&r&&r.bends?` · ${r.bends} bend${r.bends>1?"s":""}`:R.bend||!(a.parts||[]).length?"":" · flat"}</div>
       ${R.p.note?`<div class="gbno">${E(R.p.note)}</div>`:""}
       ${it?`<div class="gcbl"><span class="gcbk ${cDone?"ok":""}">COUNT ${c}/${q}</span><span class="gbx">${boxes("c",c,q)}</span></div>`:`<div class="gbno">Not on the order's count sheet</div>`}
       ${R.bend&&r?`<div class="gcbl"><span class="gcbk b ${g>=(r.qty||0)&&r.qty?"ok":""}">BENT ${g}/${r.qty||0}</span><span class="gbx">${boxes("b",g,r.qty||0)}${r.pdf_path?`<button type="button" class="dw" data-cpdf="${k}">Bend drawing</button>`:""}</span></div>`:""}
@@ -207,8 +207,8 @@ function cbInner(jid,a){
   const allC=pcs>0&&got>=pcs;
   return `<div class="gcbhd"><div><span>Counted</span><b class="${allC?"ok":""}">${got} of ${pcs} pcs</b><div class="gbbar"><i style="width:${pcs?Math.round(got/pcs*100):0}%;background:#f5b041"></i></div></div>
       ${bp?`<div><span>Bent</span><b class="${bg>=bp?"ok":""}">${bg} of ${bp} pcs</b><div class="gbbar"><i style="width:${Math.round(bg/bp*100)}%"></i></div></div>`:""}</div>
-    <div class="gcbf">${[["","Everything",L.length],["bend","To bend",L.filter(R=>R.bend).length],["flat","Count only",L.filter(R=>!R.bend).length]].map(([v,t,n])=>`<button type="button" class="${f===v?"on":""}" data-cbf="${v}">${t} <small>${n}</small></button>`).join("")}</div>
-    <div class="gbtools">${window.gvcScan&&canA(a)?`<button type="button" class="gbscan" data-cscan="1">📷 Scan to count</button>`:""}<span class="gbm">${canA(a)?"Count each piece as you find it. Bend parts have a second row - tick it as each one comes off the brake.":"Look only - this task is assigned to "+E(a.who||"someone else")+"."}</span></div>
+    ${(a.parts||[]).length?`<div class="gcbf">${[["","Everything",L.length],["bend","To bend",L.filter(R=>R.bend).length],["flat","Count only",L.filter(R=>!R.bend).length]].map(([v,t,n])=>`<button type="button" class="${f===v?"on":""}" data-cbf="${v}">${t} <small>${n}</small></button>`).join("")}</div>`:""}
+    <div class="gbtools">${window.gvcScan&&canA(a)?`<button type="button" class="gbscan" data-cscan="1">📷 Scan to count</button>`:""}<span class="gbm">${canA(a)?((a.parts||[]).length?"Count each piece as you find it. Bend parts have a second row - tick it as each one comes off the brake.":"Count each piece as you find it - tap a box per piece, or scan the engraved part number."):"Look only - this task is assigned to "+E(a.who||"someone else")+"."}</span></div>
     ${allC?`<div class="gcbok">✓ Everything on the order is counted - Kyle marks it received.</div>`:""}
     ${vis.map(({R,k})=>cbRow(R,k,a)).join("")}`;
 }
@@ -218,7 +218,9 @@ async function cbHydrate(){
   for(const el of [...document.querySelectorAll(".gcb:not([data-h])")]){
     el.setAttribute("data-h","1");
     const jid=el.dataset.gj, tid=el.dataset.gt, a=findTask(jid,tid)||el.__a; if(!a) continue; el.__a=a;
-    try{ await loadCounts(a); const L=cbRows(a); await load(L.map(R=>R.p).filter(p=>p.job_no&&p.part_no)); cbRedraw(jid,tid,a);
+    try{ await loadCounts(a);
+      if(!(a.parts||[]).length&&!(a.count||[]).some(c=>{ const S=CS[ck(c.job_id,c.sup_id)]; return S&&S.items.length; })){ el.innerHTML=countBtns(a)||`<div class="gbno">Nothing to count against yet - ask Kyle.</div>`; continue; }
+      const L=cbRows(a); await load(L.map(R=>R.p).filter(p=>p.job_no&&p.part_no)); cbRedraw(jid,tid,a);
       for(const R of L){ const r=ROWS[key(R.p.job_no,R.p.part_no)]; if(r&&r.dxf_path&&!FL[r.dxf_path]){ await flat(r); } } cbRedraw(jid,tid,a);
     }catch(e){ console.warn("count & bend",e); el.innerHTML=`<div class="gbno">Couldn't load the parts - close and open the task again.</div>`; }
   }
@@ -288,7 +290,7 @@ const cbCss=document.createElement("style"); cbCss.textContent=`
 .gcb .gcbok{margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid rgba(58,208,107,.5);background:rgba(58,208,107,.1);color:#7ff0a8;font-weight:700}
 @media (max-width:520px){ .gcb .gcbk{flex-basis:100%} }`; document.head.appendChild(cbCss);
 const cbHtml=(jid,a)=>`<div class="gbl gcb" data-gj="${E(jid)}" data-gt="${E(a.id)}" data-h-skip="1"><div class="gbm">Loading the parts…</div></div>`;
-window.gvcBendList={ html:(jid,a)=>listHtml(jid,a), extras:(jid,a)=>{ if(Array.isArray(a&&a.count)&&a.count.length&&Array.isArray(a.parts)&&a.parts.length) return cbHtml(jid,a);   // count + bend: one list (Dec 8)
+window.gvcBendList={ html:(jid,a)=>listHtml(jid,a), extras:(jid,a)=>{ if(Array.isArray(a&&a.count)&&a.count.length) return cbHtml(jid,a);   // count (+ bend): one list in the task   // count + bend: one list (Dec 8)
     const c=countBtns(a), l=listHtml(jid,a); return c||l?`<div class="gbx2">${c}${l}</div>`:""; },
   mine, has:a=>!!(a&&((Array.isArray(a.parts)&&a.parts.length)||(Array.isArray(a.count)&&a.count.length))),
   refresh:()=>{ Object.keys(ROWS).forEach(k=>delete ROWS[k]); document.querySelectorAll(".gbl[data-h]").forEach(el=>el.removeAttribute("data-h")); soon(); cbHydrate(); } };
