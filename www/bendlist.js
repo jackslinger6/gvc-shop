@@ -32,6 +32,13 @@ css.textContent=`
 .gbcount{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:56px;margin-top:10px;padding:10px 14px;border-radius:12px;border:1px solid #f5b041;background:rgba(245,176,65,.12);color:inherit;font:700 16px Arial,sans-serif;text-align:left;cursor:pointer}
 .gbcount small{font:400 12.5px Arial,sans-serif;color:var(--muted,#9aa0a8)}
 .gbl .gbby{font-size:11.5px;color:var(--muted,#9aa0a8);margin-top:3px}
+.gbl .gbqw{position:relative;flex:1;min-width:0}.gbl .gbq{width:100%;box-sizing:border-box;min-height:44px;border-radius:10px;border:1px solid #3a3e45;background:rgba(0,0,0,.3);color:inherit;font:600 16px Arial,sans-serif;padding:0 38px 0 12px}
+.gbl .gbqx{position:absolute;right:4px;top:4px;width:36px;height:36px;border:0;background:transparent;color:inherit;font-size:16px;cursor:pointer}
+.gbl .gbchips{display:flex;gap:6px;margin:8px 0 2px;flex-wrap:wrap;align-items:center}.gbl .gbchips button{min-height:38px;border-radius:999px;border:1px solid #3a3e45;background:transparent;color:inherit;font:600 14px Arial,sans-serif;padding:0 13px;cursor:pointer}
+.gbl .gbchips button.on{background:#eef0f3;color:#0b0d10;border-color:#eef0f3}.gbl .gbchips small{opacity:.7}.gbl .gbsep{width:1px;height:24px;background:#3a3e45;margin:0 2px}
+.gbl .gbplus{color:var(--muted,#9aa0a8);font-weight:400}.gbl .gbsplit{font-size:12.5px;color:#9fd3ff;margin-top:3px}.gbl .gbsplit b{color:#e9ebee}.gbl .gbsplit b.ok{color:#3ad06b}
+.gbl .gbempty{margin-top:12px;padding:14px;border-radius:10px;border:1px dashed #3a3e45;text-align:center;color:var(--muted,#9aa0a8);font-weight:600}.gbl .gblink{background:none;border:0;color:#ff8a2a;font:inherit;text-decoration:underline;cursor:pointer;padding:0}
+body.light .gbl .gbq{background:#fff}body.light .gbl .gbsplit b{color:#14161a}
 body.light .gbl .gbi{background:#f7f8f9}body.light .gbl .gbh b{color:#14161a}
 @media (max-width:520px){ .gbl .gbi{grid-template-columns:72px 1fr} .gbl .gbt{width:72px;height:54px} }`;
 document.head.appendChild(css);
@@ -66,33 +73,80 @@ async function flat(r){
   try{ const t=await (await fetch(URLS[r.dxf_path])).text(); const x=window.gvcFlat.fromDxf(t); if(x) FL[r.dxf_path]={x}; }catch(e){}
   return FL[r.dxf_path]||null;
 }
-function row(p,i,a){
-  const r=ROWS[key(p.job_no,p.part_no)];
-  if(!r) return `<div class="gbi"><div class="gbt">no data</div><div><div class="gbn"><span>${p.b?`<span class="gbb">${E(p.b)}</span>`:""}${E(p.part_no)}</span></div><div class="gbno">Not in ${E(p.job_no)}'s parts list</div></div></div>`;
-  const q=r.qty||0, g=bent(r), full=q>0&&g>=q, F=r.dxf_path&&FL[r.dxf_path];
+/* ---------- Filter + one line per part (Kyle, Dec 9) ----------
+   Aaron bends straight off this list: search box, To bend / Done / All, material chips, scan or type a number - no trip to Drawings.
+   The same part on both trucks (87.HR.1.19 + 88.HR.1.19: same number after the job, same material, flat size and bends) is ONE line
+   with the combined total ("0 of 8"). Ticking a box adds to the first truck still short, un-ticking takes off the last truck first;
+   each job's own bent_qty still saves on its own row, and the line shows the split (1087WT 4/4 · 1088WT 0/4). */
+const FS={}, STICK={};
+const fs=a=>FS[a.id]||(FS[a.id]={q:"",show:"todo",mat:""});
+const sfx=pn=>String(pn||"").replace(/^\d+[A-Z]*\s*\./i,"");
+const r05=x=>x?Math.round(+x*20)/20:0;
+const cn=s=>String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+function groups(a){
+  const out=[], by={};
+  (a.parts||[]).forEach((p,i)=>{ const r=ROWS[key(p.job_no,p.part_no)];
+    const k=r?[sfx(r.part_no).toUpperCase(),String(r.material||"").toUpperCase(),r.thickness||"",[r05(r.flat_w),r05(r.flat_h)].sort((x,y)=>x-y).join("x"),r.bends||0].join("|"):"x"+i;
+    if(by[k]&&!by[k].m.some(x=>x.p.job_no===p.job_no)) by[k].m.push({p,i,r}); else if(by[k]) out.push({k:k+"#"+i,m:[{p,i,r}]}); else { by[k]={k,m:[{p,i,r}]}; out.push(by[k]); } });
+  out.forEach(g=>{ g.m.sort((x,y)=>String(x.p.job_no).localeCompare(String(y.p.job_no))); g.r=g.m[0].r;
+    g.q=g.m.reduce((s,x)=>s+(x.r&&x.r.qty||0),0); g.g=g.m.reduce((s,x)=>s+bent(x.r),0); g.full=g.q>0&&g.g>=g.q; });
+  return out;
+}
+const hay=g=>cn(g.m.map(x=>[x.p.part_no,sfx(x.p.part_no),x.p.b,x.p.note,x.r&&x.r.name,x.r&&x.r.material].join(" ")).join(" "));
+const matOf=g=>(g.r&&g.r.material)||"";
+function row(g,gi,a){
+  const m=g.m, r=g.r, p0=m[0].p;
+  if(!r) return `<div class="gbi"><div class="gbt">no data</div><div><div class="gbn"><span>${p0.b?`<span class="gbb">${E(p0.b)}</span>`:""}${E(p0.part_no)}</span></div><div class="gbno">Not in ${E(p0.job_no)}'s parts list</div></div></div>`;
+  const q=g.q, gg=g.g, full=g.full, F=r.dxf_path&&FL[r.dxf_path];
   const al=/alum|5052|6061/i.test(r.material||"");
   const pic=F?F.x.thumb:(r.thumb_path&&URLS[r.thumb_path]?`<img src="${E(URLS[r.thumb_path])}" alt="">`:"loading…");
-  return `<div class="gbi ${full?"full":g?"part":""}" data-i="${i}">
-    <button type="button" class="gbt" data-fv="${i}" aria-label="Flat pattern ${E(r.part_no)}">${pic}</button>
-    <div><div class="gbn"><span>${p.b?`<span class="gbb">${E(p.b)}</span>`:""}${E(r.part_no)}</span><span class="q ${full?"full":""}">${g} of ${q}${full?" ✓":""}</span></div>
+  const bs=[...new Set(m.map(x=>x.p.b).filter(Boolean))], notes=[...new Set(m.map(x=>x.p.note).filter(Boolean))];
+  const pns=m.map(x=>E(x.r.part_no)).join(`<span class="gbplus"> + </span>`);
+  const last=m.map(x=>x.r).filter(x=>bent(x)&&x.bent_by).sort((x,y)=>String(y.bent_at||"").localeCompare(String(x.bent_at||"")))[0];
+  const pdf=m.find(x=>x.r.pdf_path);
+  return `<div class="gbi ${full?"full":gg?"part":""}" data-i="${gi}">
+    <button type="button" class="gbt" data-fv="${gi}" aria-label="Flat pattern ${E(r.part_no)}">${pic}</button>
+    <div><div class="gbn"><span>${bs.map(b=>`<span class="gbb">${E(b)}</span>`).join("")}${pns}</span><span class="q ${full?"full":""}">${gg} of ${q}${full?" ✓":""}</span></div>
       <div class="gbm"><span class="gbmat ${al?"al":""}">${E(r.material||"")}</span>${E(r.name&&r.name!==r.part_no?r.name:"")}${r.bends?` · ${r.bends} bend${r.bends>1?"s":""}`:""}${r.flat_w&&r.flat_h&&window.gvcFlat?` · ${window.gvcFlat.inch(Math.max(+r.flat_w,+r.flat_h))} × ${window.gvcFlat.inch(Math.min(+r.flat_w,+r.flat_h))} flat`:""}</div>
-      ${p.note?`<div class="gbno">${E(p.note)}</div>`:""}
-      <div class="gbx">${q<=24?Array.from({length:q},(_,k)=>`<button type="button" class="pc ${k<g?"on":""}" data-pc="${i}|${k}" ${canA(a)?"":"disabled"} aria-label="Piece ${k+1} bent">✓</button>`).join(""):(canA(a)?`<button type="button" class="dw" data-pm="${i}|-1">−</button><button type="button" class="dw" data-pm="${i}|1">+ 1 bent</button>`:"")}
-        ${r.pdf_path?`<button type="button" class="dw" data-pdf="${i}">Bend drawing</button>`:""}</div>
-      ${g&&r.bent_by?`<div class="gbby">Last: ${E(r.bent_by)} ${r.bent_at?E(new Date(r.bent_at).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})):""}</div>`:""}
+      ${m.length>1?`<div class="gbsplit">Same part on ${m.length} trucks: ${m.map(x=>`${E(x.r.job_no)} <b class="${bent(x.r)>=(x.r.qty||0)?"ok":""}">${bent(x.r)}/${x.r.qty||0}</b>`).join(" · ")}</div>`:""}
+      ${notes.map(n=>`<div class="gbno">${E(n)}</div>`).join("")}
+      <div class="gbx">${q<=24?Array.from({length:q},(_,k)=>`<button type="button" class="pc ${k<gg?"on":""}" data-pc="${gi}|${k}" ${canA(a)?"":"disabled"} aria-label="Piece ${k+1} bent">✓</button>`).join(""):(canA(a)?`<button type="button" class="dw" data-pm="${gi}|-1">−</button><button type="button" class="dw" data-pm="${gi}|1">+ 1 bent</button>`:"")}
+        ${pdf?`<button type="button" class="dw" data-pdf="${gi}">Bend drawing</button>`:""}</div>
+      ${last?`<div class="gbby">Last: ${E(last.bent_by)} ${last.bent_at?E(new Date(last.bent_at).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})):""}</div>`:""}
     </div></div>`;
 }
+function head(a,G){
+  const pcs=G.reduce((s,g)=>s+g.q,0), got=G.reduce((s,g)=>s+g.g,0), parts=G.filter(g=>g.full).length, full=pcs>0&&got>=pcs;
+  return `<div class="gbh"><span>Bend list · ${parts} of ${G.length} parts</span><b class="${full?"full":""}">${got} of ${pcs} pcs bent${full?" ✓":""}</b></div>
+    <div class="gbbar"><i style="width:${pcs?Math.round(got/pcs*100):0}%"></i></div>`;
+}
+function chips(a,G){
+  const f=fs(a), mats=[...new Set(G.map(matOf).filter(Boolean))].sort();
+  const c=(attr,v,t,n,on)=>`<button type="button" class="${on?"on":""}" ${attr}="${E(v)}">${E(t)}${n!=null?` <small>${n}</small>`:""}</button>`;
+  return c("data-fs","todo","To bend",G.filter(g=>!g.full).length,f.show==="todo")+c("data-fs","done","Done",G.filter(g=>g.full).length,f.show==="done")+c("data-fs","all","All",G.length,f.show==="all")
+    +(mats.length>1?`<span class="gbsep"></span>`+c("data-fm","","Any material",null,!f.mat)+mats.map(x=>c("data-fm",x,x,G.filter(g=>matOf(g)===x&&(f.show==="all"||(f.show==="done")===g.full)).length,f.mat===x)).join(""):"");
+}
+function listOnly(a,G){
+  const f=fs(a), q=cn(f.q), st=STICK[a.id]||new Set();
+  const vis=G.map((g,gi)=>({g,gi})).filter(({g})=>(f.show==="all"||(f.show==="todo"?(!g.full||st.has(g.k)):g.full))&&(!f.mat||matOf(g)===f.mat)&&(!q||hay(g).includes(q)));
+  if(vis.length) return vis.map(({g,gi})=>row(g,gi,a)).join("");
+  const why=f.q?`Nothing matches "${E(f.q)}"`:f.show==="todo"?"Everything here is bent ✓":f.show==="done"?"Nothing bent yet":"No parts";
+  return `<div class="gbempty">${why}${f.q||f.mat||f.show!=="all"?` - <button type="button" class="gblink" data-fclr="1">show everything</button>`:""}</div>`;
+}
 function inner(a){
-  const L=a.parts||[]; const R=L.map(p=>ROWS[key(p.job_no,p.part_no)]).filter(Boolean);
-  const pcs=R.reduce((s,r)=>s+(r.qty||0),0), got=R.reduce((s,r)=>s+bent(r),0), parts=R.filter(r=>bent(r)>=(r.qty||0)&&r.qty).length;
-  const full=pcs>0&&got>=pcs;
-  return `<div class="gbh"><span>Bend list · ${parts} of ${L.length} parts</span><b class="${full?"full":""}">${got} of ${pcs} pcs bent${full?" ✓":""}</b></div>
-    <div class="gbbar"><i style="width:${pcs?Math.round(got/pcs*100):0}%"></i></div>
-    <div class="gbtools">${window.gvcScan&&canA(a)?`<button type="button" class="gbscan" data-scan="1">📷 Scan a part</button>`:""}<span class="gbm">${canA(a)?"Tap a box for each piece you bend. Tap the picture for the flat pattern.":"Look only - this task is assigned to "+E(a.who||"someone else")+"."}</span></div>
-    ${L.map((p,i)=>row(p,i,a)).join("")}`;
+  const G=groups(a), f=fs(a);
+  return `<div class="gbhd">${head(a,G)}</div>
+    <div class="gbtools">${window.gvcScan&&canA(a)?`<button type="button" class="gbscan" data-scan="1">📷 Scan / type</button>`:""}<div class="gbqw"><input type="search" class="gbq" placeholder="Find a part - e.g. HR.1.19" value="${E(f.q)}" autocomplete="off" enterkeyhint="search"><button type="button" class="gbqx" data-fclr="q" aria-label="Clear search" ${f.q?"":"hidden"}>✕</button></div></div>
+    <div class="gbchips">${chips(a,G)}</div>
+    <div class="gbm gbhint">${canA(a)?"Tap a box for each piece you bend. Same part on both trucks = one line with the total. Tap the picture for the flat pattern.":"Look only - this task is assigned to "+E(a.who||"someone else")+"."}</div>
+    <div class="gbls">${listOnly(a,G)}</div>`;
 }
 function boxes(jid,tid){ return [...document.querySelectorAll(`.gbl:not(.gcb)[data-gj="${CSS.escape(jid)}"][data-gt="${CSS.escape(tid)}"]`)]; }
-function redraw(jid,tid,a){ boxes(jid,tid).forEach(b=>{ b.__a=a; b.innerHTML=inner(a); }); }
+// keep the search box (and the keyboard) where it is - only the numbers, chips and list are redrawn
+function redraw(jid,tid,a){ const G=groups(a), f=fs(a); boxes(jid,tid).forEach(b=>{ b.__a=a;
+  if(!b.querySelector(".gbls")){ b.innerHTML=inner(a); return; }
+  b.querySelector(".gbhd").innerHTML=head(a,G); b.querySelector(".gbchips").innerHTML=chips(a,G); b.querySelector(".gbls").innerHTML=listOnly(a,G);
+  const i=b.querySelector(".gbq"); if(i&&document.activeElement!==i&&i.value!==f.q) i.value=f.q; const x=b.querySelector(".gbqx"); if(x) x.hidden=!f.q; }); }
 async function hydrate(){
   const els=[...document.querySelectorAll(".gbl:not([data-h]):not(.gcb)")]; if(!els.length) return;
   for(const el of els){
@@ -124,30 +178,51 @@ async function setBent(jid,tid,a,p,n){
   if(p.b&&window.gvcTaskSteps){ const st=window.gvcTaskSteps.list(a).find(s=>s.startsWith(p.b+" ")); if(st){ const was=!!(a.steps_done||[]).find(x=>x.s===st), want=n>=q;
     if(was!==want){ const rr=await sb.rpc("gvc_board_step",{p_job:jid,p_task:tid,p_step:st,p_done:want}); if(!rr.error&&rr.data&&rr.data.steps_done) a.steps_done=rr.data.steps_done; } } }
 }
+/* set a whole line (one part, maybe on both trucks) to n bent: add to the first truck still short, take off the last truck first */
+async function setGroup(jid,tid,a,gi,n){
+  const g=groups(a)[gi]; if(!g) return;
+  if(preview()){ toast("Preview - nothing is saved."); return; }
+  if(!canA(a)){ toast("Only "+(a.who||"the person on it")+" or Kyle can change this one."); return; }
+  n=Math.max(0,Math.min(g.q,n)); let d=n-g.g; if(!d) return;
+  if(n>=g.q&&fs(a).show==="todo") (STICK[a.id]||(STICK[a.id]=new Set())).add(g.k);   // stays on "To bend" until the filter changes, so it doesn't jump away under his thumb
+  if(d>0){ for(const x of g.m){ if(!x.r||d<=0) continue; const b=bent(x.r), add=Math.min((x.r.qty||0)-b,d); if(add>0){ await setBent(jid,tid,a,x.p,b+add); d-=add; } } }
+  else { for(const x of [...g.m].reverse()){ if(!x.r||d>=0) continue; const b=bent(x.r), take=Math.min(b,-d); if(take>0){ await setBent(jid,tid,a,x.p,b-take); d+=take; } } }
+  redraw(jid,tid,a);
+}
+const boxOf=t=>{ const box=t.closest(".gbl"); const jid=box.dataset.gj, tid=box.dataset.gt, a=findTask(jid,tid)||box.__a; return {box,jid,tid,a}; };
+document.addEventListener("input",e=>{ const i=e.target; if(!i.classList||!i.classList.contains("gbq")||!i.closest(".gbl:not(.gcb)")) return;
+  const {jid,tid,a}=boxOf(i); if(!a) return; fs(a).q=i.value; delete STICK[a.id]; redraw(jid,tid,a); },true);
+document.addEventListener("keydown",e=>{ if(e.key==="Enter"&&e.target.classList&&e.target.classList.contains("gbq")){ e.preventDefault(); e.target.blur(); } },true);   // Enter = hide the keyboard so the list shows
 document.addEventListener("click",async e=>{
-  const t=e.target.closest&&e.target.closest(".gbl [data-pc],.gbl [data-pm],.gbl [data-fv],.gbl [data-pdf],.gbl [data-scan]"); if(!t||t.disabled) return;
-  const box=t.closest(".gbl"); const jid=box.dataset.gj, tid=box.dataset.gt, a=findTask(jid,tid)||box.__a; if(!a) return;
+  const t=e.target.closest&&e.target.closest(".gbl:not(.gcb) [data-pc],.gbl:not(.gcb) [data-pm],.gbl:not(.gcb) [data-fv],.gbl:not(.gcb) [data-pdf],.gbl:not(.gcb) [data-scan],.gbl:not(.gcb) [data-fs],.gbl:not(.gcb) [data-fm],.gbl:not(.gcb) [data-fclr]"); if(!t||t.disabled) return;
+  const {box,jid,tid,a}=boxOf(t); if(!a) return;
   e.preventDefault(); e.stopPropagation();
-  if(t.dataset.scan){   // same camera scanner as the count sheet: read the engraved part number, +1 bent
-    const L=a.parts.map((p,i)=>({p,i,r:ROWS[key(p.job_no,p.part_no)]})).filter(x=>x.r);
+  if(t.dataset.fs){ fs(a).show=t.dataset.fs; delete STICK[a.id]; redraw(jid,tid,a); return; }
+  if(t.dataset.fm!=null){ fs(a).mat=t.dataset.fm; delete STICK[a.id]; redraw(jid,tid,a); return; }
+  if(t.dataset.fclr){ const f=fs(a); f.q=""; if(t.dataset.fclr!=="q"){ f.show="all"; f.mat=""; } delete STICK[a.id]; box.querySelectorAll(".gbq").forEach(i=>i.value=""); redraw(jid,tid,a); return; }
+  const G=groups(a);
+  if(t.dataset.scan){   // same camera scanner as the count sheet (it has "⌨ Type it" for numbers it can't read): +1 bent on that line
+    const L=G.map((g,gi)=>({g,gi})).filter(x=>x.g.r);
     window.gvcScan({title:"Scan a part you bent",
-      items:L.map(({p,i})=>({id:String(i),keys:[p.part_no],label:p.part_no})),
-      info:id=>{ const p=a.parts[+id], r=ROWS[key(p.job_no,p.part_no)], F=r.dxf_path&&FL[r.dxf_path];
-        return {label:(p.b?p.b+" · ":"")+p.part_no,sub:[r.name&&r.name!==r.part_no?r.name:"",r.material,p.note].filter(Boolean).join(" · "),got:bent(r),qty:r.qty||0,img:F?"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(F.x.thumb):(URLS[r.thumb_path]||"")}; },
-      act:(id,op)=>{ const p=a.parts[+id], r=ROWS[key(p.job_no,p.part_no)]; const g=bent(r); setBent(jid,tid,a,p,op==="all"?(r.qty||0):g+(op==="-1"?-1:1)); },
+      items:L.map(({g,gi})=>({id:String(gi),keys:g.m.map(x=>x.p.part_no),label:g.m.map(x=>x.p.part_no).join(" + ")})),
+      info:id=>{ const g=groups(a)[+id], r=g.r, F=r.dxf_path&&FL[r.dxf_path];
+        return {label:[...new Set(g.m.map(x=>x.p.b).filter(Boolean))].map(b=>b+" · ").join("")+g.m.map(x=>x.p.part_no).join(" + "),
+          sub:[r.name&&r.name!==r.part_no?r.name:"",r.material,g.m.length>1?g.m.map(x=>x.r.job_no+" "+bent(x.r)+"/"+(x.r.qty||0)).join(" · "):"",...g.m.map(x=>x.p.note)].filter(Boolean).join(" · "),
+          got:g.g,qty:g.q,img:F?"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(F.x.thumb):(URLS[r.thumb_path]||"")}; },
+      act:(id,op)=>{ const g=groups(a)[+id]; setGroup(jid,tid,a,+id,op==="all"?g.q:g.g+(op==="-1"?-1:1)); },
       onClose:()=>redraw(jid,tid,a)});
     return; }
-  if(t.dataset.pc){ const [i,k]=t.dataset.pc.split("|").map(Number); const p=a.parts[i], r=ROWS[key(p.job_no,p.part_no)]; const g=bent(r);
-    await setBent(jid,tid,a,p,g>=k+1?k:k+1); return; }
-  if(t.dataset.pm){ const [i,d]=t.dataset.pm.split("|").map(Number); const p=a.parts[i], r=ROWS[key(p.job_no,p.part_no)]; await setBent(jid,tid,a,p,bent(r)+d); return; }
-  const i=+(t.dataset.fv??t.dataset.pdf); const p=a.parts[i], r=ROWS[key(p.job_no,p.part_no)]; if(!r) return;
-  const openPdf=()=>{ if(!r.pdf_path) return; if(typeof viewDrawing==="function"){ document.body.classList.add("dlgtop"); viewDrawing(URLS[r.thumb_path]||"data:image/gif;base64,R0lGODlhAQABAAAAACw=","Bend drawing - "+r.part_no,false,URLS[r.pdf_path]); } else window.open(URLS[r.pdf_path],"_blank"); };
+  if(t.dataset.pc){ const [gi,k]=t.dataset.pc.split("|").map(Number); const g=G[gi]; if(!g) return; await setGroup(jid,tid,a,gi,g.g>=k+1?k:k+1); return; }
+  if(t.dataset.pm){ const [gi,d]=t.dataset.pm.split("|").map(Number); const g=G[gi]; if(!g) return; await setGroup(jid,tid,a,gi,g.g+d); return; }
+  const gi=+(t.dataset.fv??t.dataset.pdf); const g=G[gi]; if(!g||!g.r) return; const r=g.r, pr=(g.m.find(x=>x.r&&x.r.pdf_path)||g.m[0]).r;
+  const openPdf=()=>{ if(!pr.pdf_path) return; if(typeof viewDrawing==="function"){ document.body.classList.add("dlgtop"); viewDrawing(URLS[pr.thumb_path]||"data:image/gif;base64,R0lGODlhAQABAAAAACw=","Bend drawing - "+pr.part_no,false,URLS[pr.pdf_path]); } else window.open(URLS[pr.pdf_path],"_blank"); };
   if(t.dataset.pdf!=null){ openPdf(); return; }
   const F=await flat(r);
   if(!F||!window.gvcFlat){ openPdf(); return; }
-  window.gvcFlat.view({title:(p.b?p.b+" · ":"")+r.part_no,sub:[r.name&&r.name!==r.part_no?r.name:"",p.note||""].filter(Boolean).join(" · "),mat:r.material,svg:F.x.svg,W:F.x.W,H:F.x.H,z:10120,
-    count:canA(a)?{qty:r.qty||0,got:()=>bent(r),set:n=>{ setBent(jid,tid,a,p,n); }}:null,
-    actions:r.pdf_path?[{label:"Bend drawing",cls:"re",why:"draw"}]:null,
+  const bs=[...new Set(g.m.map(x=>x.p.b).filter(Boolean))];
+  window.gvcFlat.view({title:bs.map(b=>b+" · ").join("")+g.m.map(x=>x.r.part_no).join(" + "),sub:[r.name&&r.name!==r.part_no?r.name:"",...g.m.map(x=>x.p.note)].filter(Boolean).join(" · "),mat:r.material,svg:F.x.svg,W:F.x.W,H:F.x.H,z:10120,
+    count:canA(a)?{qty:g.q,got:()=>(groups(a)[gi]||g).g,set:n=>{ setGroup(jid,tid,a,gi,n); }}:null,
+    actions:pr.pdf_path?[{label:"Bend drawing",cls:"re",why:"draw"}]:null,
     onClose:why=>{ if(why==="draw") openPdf(); redraw(jid,tid,a); }});
 },true);
 
