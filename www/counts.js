@@ -305,7 +305,8 @@ function itemRow(it,ix){
     <div class="mt">${it.mat?`<span class="mchip ${/alum|\bal\b/i.test(it.mat)?"al":/stainless|\bss\b/i.test(it.mat)?"ss":""}">${esc(matLabel(it.mat))}</span>`:""}${it.part_no&&it.name&&it.name!==it.part_no&&it.name!==matLabel(it.mat)&&!String(it.mat||"").includes(it.name)?" "+esc(it.name):""}</div>
     ${fl?`<div class="mt" data-dm>${flatDims(it.part_no)}</div>`:""}
     ${boxes}
-    <div style="margin-top:6px;display:flex;gap:14px"><button class="lnk" type="button" data-later="${ix}">Comes later</button><button class="lnk" type="button" data-skip="${ix}">Not on this order</button></div></div></div>`;
+    ${st.menu===ix?`<div class="tnote" style="margin-top:14px;padding:8px;border:1px solid var(--line,#444);border-radius:8px">Part didn't come?<div style="margin-top:6px;display:flex;gap:14px;flex-wrap:wrap"><button class="lnk" type="button" data-later="${ix}">Comes in a later delivery</button><button class="lnk" type="button" data-skip="${ix}">Not on this order</button><button class="lnk" type="button" data-nomenu>Cancel</button></div></div>`
+      :`<div style="margin-top:14px"><button class="lnk" type="button" data-menu="${ix}" style="opacity:.7">Part didn't come? ›</button></div>`}</div></div>`;
 }
 /* paper checklist for someone without the app - one row per part, a box per piece (Kyle, 2026-11-04) */
 function printSheet(){
@@ -455,8 +456,11 @@ function wire(){
   D.querySelectorAll("[data-cq]").forEach(b=>b.onclick=()=>{ st.q=st.q===b.dataset.cq?"":b.dataset.cq; draw(); });
   // stage 9: nothing on the list changes a count - every box / button opens the part, where the count is confirmed
   D.querySelectorAll("[data-bx],[data-up],[data-dn],[data-all],[data-cnf]").forEach(b=>b.onclick=()=>openPart(+(b.dataset.bx??b.dataset.up??b.dataset.dn??b.dataset.all??b.dataset.cnf)));
-  D.querySelectorAll("[data-skip]").forEach(b=>b.onclick=()=>{ const it=st.items[+b.dataset.skip]; it.skip=true; changed(it.g); draw(); });
-  D.querySelectorAll("[data-later]").forEach(b=>b.onclick=()=>{ const it=st.items[+b.dataset.later]; it.later=true; changed(it.g); draw(); });
+  /* Kyle Dec 9: "Comes later" sat right under the piece boxes and got hit by accident - now it takes two deliberate taps */
+  D.querySelectorAll("[data-menu]").forEach(b=>b.onclick=()=>{ st.menu=+b.dataset.menu; draw(); });
+  D.querySelectorAll("[data-nomenu]").forEach(b=>b.onclick=()=>{ st.menu=null; draw(); });
+  D.querySelectorAll("[data-skip]").forEach(b=>b.onclick=()=>{ const it=st.items[+b.dataset.skip]; it.skip=true; st.menu=null; changed(it.g); draw(); });
+  D.querySelectorAll("[data-later]").forEach(b=>b.onclick=()=>{ const it=st.items[+b.dataset.later]; it.later=true; st.menu=null; changed(it.g); draw(); });
   D.querySelectorAll("[data-unlater]").forEach(b=>b.onclick=()=>{ const it=st.items[+b.dataset.unlater]; it.later=false; changed(it.g); draw(); });
   D.querySelectorAll("[data-pm]").forEach(b=>b.onclick=()=>{ const m=b.dataset.pm; const its=st.items.filter(i=>!i.skip&&MK(i)===m);
     const on=its.some(i=>!i.later); its.forEach(i=>{ i.later=on; changed(i.g); }); draw(); });
