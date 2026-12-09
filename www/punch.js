@@ -416,6 +416,7 @@ function addMyWork(){
   const ov=document.createElement("div"); ov.className="shov"; ov.innerHTML=`<div class="shsheet" role="dialog" aria-modal="true"><h3>I'm doing something else</h3>
     <label>What are you doing<input id="mwWhat" placeholder="e.g. Grinding welds on the headache rack"></label>
     <label>Which job<select id="mwJob"><option value="">A new job (no job number yet)</option>${act.map(j=>`<option value="${esc(j.id)}">${esc(j.name)}</option>`).join("")}</select></label>
+    ${window.GVC_CATS?`<label>Kind of work<select id="mwCat">${GVC_CATS.filter(c=>c.k!=="office"||!isCrew()).map(c=>`<option value="${c.k}"${c.k==="fab"?" selected":""}>${esc(c.t)}</option>`).join("")}</select></label>`:""}
     <label>Who asked for it (optional)<input id="mwFrom" placeholder="e.g. Randy"></label>
     <label style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="mwPunch" checked style="width:20px;height:20px"> Punch in on it now</label>
     <div class="tnote" id="mwMsg" style="margin:8px 0"></div>
@@ -424,17 +425,21 @@ function addMyWork(){
   const close=()=>{ ov.classList.remove("on"); setTimeout(()=>ov.remove(),260); };
   ov.onclick=e=>{ if(e.target===ov) close(); }; ov.querySelector("#mwX").onclick=close;
   ov.querySelector("#mwGo").onclick=async()=>{
-    const what=ov.querySelector("#mwWhat").value.trim(), jid=ov.querySelector("#mwJob").value, from=ov.querySelector("#mwFrom").value.trim();
+    const what=ov.querySelector("#mwWhat").value.trim(), jid=ov.querySelector("#mwJob").value, from=ov.querySelector("#mwFrom").value.trim(), cat=(ov.querySelector("#mwCat")||{}).value||"fab";
     if(!what){ ov.querySelector("#mwMsg").textContent="Say what you're doing."; return; }
     const now=new Date().toISOString(); const aid=uid(); let id=jid, name="";
     try{
-      if(jid){ const j=structuredClone(jobs.find(x=>x.id===jid)); delete j.id; name=j.name;
-        j.assemblies=[...(j.assemblies||[]),{id:aid,name:what,meta:`added by ${me()}`,status:"ready",who:me(),final:false}];
+      /* Dec 8 (work categories): already have this job + kind of work on your board? punch into that, with what you said as the note */
+      const j0=jid&&jobs.find(x=>x.id===jid), C=window.gvcCat;
+      const have=j0&&C&&(j0.assemblies||[]).find(a=>a.status!=="done"&&C.of(a,j0)===cat&&String(a.who||"").split(",").map(x=>x.trim()).includes(me()));
+      if(have){ close(); if(ov.querySelector("#mwPunch").checked){ await punchIn(jid,have.id); await load(); if(open&&open.id) await sb.from("gvc_punches").update({note:what}).eq("id",open.id); } else toast("You already have "+have.name); return; }
+      if(jid){ const j=structuredClone(j0); delete j.id; name=j.name;
+        j.assemblies=[...(j.assemblies||[]),{id:aid,cat,name:what,meta:"",by:me(),status:"ready",who:me(),final:false,board:true}];
         j.log=[...(j.log||[]),{at:now,text:`${me()} added a task: ${what}${from?" (asked by "+from+")":""}`}];
         await saveJob(jid,j); }
       else { id=uid(); name=what;
         await saveJob(id,{name:what,folder:"",summary:`${me()} on it${from?" · from "+from:""} · no job # yet`,stage:"fab",from:from||me(),suppliers:[],order:Date.now(),
-          assemblies:[{id:aid,name:what,meta:`added by ${me()}`,status:"ready",who:me(),final:false}],log:[{at:now,text:`Started by ${me()}${from?" - asked by "+from:""} - no job number yet`}]});
+          assemblies:[{id:aid,cat,name:what,meta:"",by:me(),status:"ready",who:me(),final:false,board:true}],log:[{at:now,text:`Started by ${me()}${from?" - asked by "+from:""} - no job number yet`}]});
         if(!jobs.some(x=>x.id===id)) await loadJobs(); }
       if(isCrew()) await sb.from("gvc_todos").insert({text:`${me()} added: ${what}${jid?" on "+name:" (new job, no number)"}${from?" - asked by "+from:""}`,job_id:id,source:"crew",from_name:me()});
       close();

@@ -252,26 +252,29 @@ window.gvcPhotoTask=async function(o={}){
   f.photos=(f.photos||[]).filter(p=>p&&p.blob); f.who=f.who||[];
   const sh=document.createElement("div"); sh.className="bcf"; sh.style.zIndex=10070; document.body.appendChild(sh);
   let saved=0, busy=false;
-  const keep=async()=>{ try{ if(DR) await DR.save(DKEY,{jid:f.jid,grp:f.grp==="__new"?"":f.grp,ng:f.ng||null,desc:f.desc,name:f.name,who:f.who,photos:f.photos.map(p=>({blob:p.blob}))}); }catch(e){} };
+  const keep=async()=>{ try{ if(DR) await DR.save(DKEY,{cat:f.cat,jid:f.jid,grp:f.grp==="__new"?"":f.grp,ng:f.ng||null,desc:f.desc,name:f.name,who:f.who,photos:f.photos.map(p=>({blob:p.blob}))}); }catch(e){} };
   // typing: save the draft at most every 1.5 s (each save rewrites the photos too - on a phone that lagged every keystroke)
   let kT=0; const keepSoon=()=>{ clearTimeout(kT); kT=setTimeout(keep,1500); };
   const has=()=>!!((f.desc||"").trim()||(f.name||"").trim()||f.photos.length);
   const autoName=()=>{ const t=String(f.desc||"").trim().replace(/\s+/g," "); if(!t) return ""; const s=t.split(/[.!?\n]/)[0]; return s.length>48?s.slice(0,48).replace(/\s+\S*$/,"")+"…":s; };
+  const catName=()=>{ const j=list.find(x=>x.id===f.jid), c=window.gvcCat&&gvcCat.label(f.cat||"fab"); return c?`${(j&&jnum(j.name))||""} ${c.toLowerCase()}`.trim():""; };
   const draw=()=>{ const j=list.find(x=>x.id===f.jid), G=(j&&j.groups)||[];
     sh.innerHTML=`<div class="bcfb ptf" role="dialog" aria-label="New board task"><div class="t">📷 New task for the board</div>
       ${restored?`<div class="s">Picked up where you left off.</div>`:""}${saved?`<div class="s ok">✓ ${saved} added - next one</div>`:""}
       <label class="l" for="ptJob">Job</label><select id="ptJob">${list.map(x=>`<option value="${E(x.id)}"${x.id===f.jid?" selected":""}>${E(x.name)}</option>`).join("")}</select>
+      ${window.GVC_CATS?`<label class="l" for="ptCat">Kind of work</label><select id="ptCat">${GVC_CATS.map(c=>`<option value="${c.k}"${c.k===(f.cat||"fab")?" selected":""}>${E(c.t)} - ${E(c.d)}</option>`).join("")}</select>`:""}
       <label class="l" for="ptGrp">Assembly (optional)</label><select id="ptGrp"><option value="">General - no assembly</option>${G.map(g=>`<option value="${E(g.id)}"${g.id===f.grp?" selected":""}>${E(g.name)}</option>`).join("")}${f.ng?`<option value="${E(f.ng.id)}" selected>${E(f.ng.name)} (new)</option>`:""}<option value="__new">+ New assembly…</option></select>
       ${f.grp==="__new"?`<div class="rw"><input id="ptNg" placeholder="e.g. Hydraulic tank" autocomplete="off" style="flex:1"><button type="button" id="ptNgOk" style="flex:0 0 auto;padding:0 16px">Add</button></div>`:""}
       <label class="l">Photos - where it is</label>${PH?PH.strip(f.photos,"pt"):""}
       <div class="rw"><button type="button" id="ptPh">📷 Add photo</button><button type="button" id="ptTalk">🎤 Tell Claude what to do</button></div>
-      <label class="l" for="ptDesc">What needs doing</label><textarea id="ptDesc" placeholder="e.g. Grind the weld flush on the driver side hinge, see photo">${E(f.desc)}</textarea>${f.heard?`<button type="button" id="ptHeard" class="hd">What you said ▾</button><div id="ptHeardTx" class="hdt" hidden>${E(f.heard)}</div>`:""}
-      <label class="l" for="ptName">Short name on the board</label><input id="ptName" placeholder="${E(autoName()||"e.g. Grind hinge weld")}" value="${E(f.name)}" autocomplete="off">
+      <label class="l" for="ptDesc">What needs doing - one line per item = the checklist</label><textarea id="ptDesc" placeholder="e.g. Grind the weld flush on the driver side hinge, see photo">${E(f.desc)}</textarea>${f.heard?`<button type="button" id="ptHeard" class="hd">What you said ▾</button><div id="ptHeardTx" class="hdt" hidden>${E(f.heard)}</div>`:""}
+      <label class="l" for="ptName">Short name on the board</label><input id="ptName" placeholder="${E(autoName()||catName()||"e.g. Grind hinge weld")}" value="${E(f.name)}" autocomplete="off">
       <label class="l">Who (optional - leave it blank and give it out on the board later)</label><div class="who">${people().map(p=>`<button type="button" data-w="${E(p)}" class="${f.who.includes(p)?"on":""}" aria-pressed="${f.who.includes(p)}">${E(p)}</button>`).join("")}</div>
       <div class="msg" id="ptMsg"></div>
       <div class="bcfa"><button type="button" class="go" id="ptMore">Save &amp; add another</button><button type="button" id="ptSave">Save &amp; close</button><button type="button" data-x>Cancel</button></div></div>`;
     const q=s=>sh.querySelector(s);
     q("#ptJob").onchange=e=>{ f.jid=e.target.value; f.grp=""; f.ng=null; keep(); draw(); };
+    if(q("#ptCat")) q("#ptCat").onchange=e=>{ f.cat=e.target.value; keep(); draw(); };
     q("#ptGrp").onchange=e=>{ f.grp=e.target.value; if(f.grp!=="__new") keep(); draw(); if(f.grp==="__new") setTimeout(()=>{ const i=sh.querySelector("#ptNg"); if(i) i.focus(); },30); };
     if(q("#ptNgOk")){ const addNg=()=>{ const nm=(q("#ptNg").value||"").trim(); if(!nm) return;
         const same=G.find(g=>g.name.toLowerCase()===nm.toLowerCase()); if(same){ f.grp=same.id; f.ng=null; }
@@ -300,7 +303,7 @@ window.gvcPhotoTask=async function(o={}){
       await keep(); draw(); };
     if(q("#ptHeard")) q("#ptHeard").onclick=()=>{ const d=sh.querySelector("#ptHeardTx"); if(d) d.hidden=!d.hidden; };
     sh.querySelector("[data-x]").onclick=async()=>{ if(has()&&!(await confirmIn("Throw this task away?","What you typed and its photos will be deleted.","Throw away","Keep it"))) return; clearTimeout(kT); try{ DR&&await DR.clear(DKEY); }catch(e){} sh.remove(); if(o.onDone) o.onDone(saved); };
-    const go=async more=>{ if(busy) return; const name=(f.name||"").trim()||autoName();
+    const go=async more=>{ if(busy) return; const name=(f.name||"").trim()||autoName()||catName();
       if(!name&&!f.photos.length){ q("#ptMsg").textContent="Add a photo or say what needs doing first."; return; }
       if(!f.jid){ q("#ptMsg").textContent="Pick the job."; return; }
       if(f.grp==="__new"){ q("#ptMsg").textContent="Type the assembly name and tap Add (or pick General)."; return; }
@@ -309,12 +312,12 @@ window.gvcPhotoTask=async function(o={}){
       try{ const paths=[]; let n=0; for(const p of f.photos){ n++; q("#ptMsg").textContent=`Uploading photo ${n} of ${f.photos.length}…`;
           paths.push(await Promise.race([uploadPh(f.jid,p.blob),new Promise((_,no)=>setTimeout(()=>no(new Error("photo upload timed out - check the wifi")),45000))])); }
         q("#ptMsg").textContent="Saving the task…";
-        const task={id:uid(),name:name||"See photo",meta:(f.desc||"").trim(),status:"ready",who:f.who.join(", "),final:false,photos:paths,board:true,by:me(),at:new Date().toISOString(),...(f.grp?{group:f.grp}:{})};
+        const task={id:uid(),cat:f.cat||"fab",name:name||"See photo",meta:(f.desc||"").trim(),status:"ready",who:f.who.join(", "),final:false,photos:paths,board:true,by:me(),at:new Date().toISOString(),...(f.grp?{group:f.grp}:{})};
         const ng=f.ng&&f.ng.id===f.grp?f.ng:null;
         if(!(await addTask(f.jid,task,ng))) throw new Error("not saved");
         if(ng){ const jl=list.find(x=>x.id===f.jid); if(jl) jl.groups=[...(jl.groups||[]),{id:ng.id,name:ng.name}]; }
         saved++; try{ DR&&await DR.clear(DKEY); }catch(e){}
-        if(more){ const jid=f.jid, grp=f.grp; f={jid,grp,ng:null,desc:"",name:"",who:[],photos:[],heard:""}; busy=false; draw(); setTimeout(()=>{ const b=sh.querySelector("#ptPh"); if(b) b.focus(); },50); }
+        if(more){ const jid=f.jid, grp=f.grp, cat=f.cat; f={jid,grp,cat,ng:null,desc:"",name:"",who:[],photos:[],heard:""}; busy=false; draw(); setTimeout(()=>{ const b=sh.querySelector("#ptPh"); if(b) b.focus(); },50); }
         else { sh.remove(); toast(`${saved} task${saved>1?"s":""} added to the board`); if(o.onDone) o.onDone(saved); }
       }catch(e){ busy=false; q("#ptMsg").textContent=e.message==="not saved"?"Not saved - it's kept here, try again.":"Couldn't save: "+(e.message||e)+" - it's kept here, try again."; sh.querySelectorAll(".bcfa button").forEach(b=>b.disabled=false); } };
     q("#ptMore").onclick=()=>go(true); q("#ptSave").onclick=()=>go(false);
@@ -367,21 +370,35 @@ window.gvcBoard=async function(opt){
     const cb=Array.isArray(a.count)&&a.count.length&&Array.isArray(a.parts)&&a.parts.length;   // count & bend task: its own list, not the B# lines
     const L0=cb?[]:steps(a), dn0=L0.filter(x=>ticked(a,x)).length;
     return `<div class="sbc" style="--jc:${colorOf(j.id)}${L0.length>1?`;--pg:${(dn0/L0.length*100).toFixed(1)}%`:""}" data-j="${E(j.id)}" data-t="${E(a.id)}" data-st="${E(a.status||"ready")}"${a.status==="prog"&&a.takenAt?` data-since="${E(a.takenAt)}"`:""} tabindex="0" role="button" aria-label="${E(a.name)} - ${E(j.name)}">
-      <div class="sj">${E(jnum(j.name)||j.name)}${g?" · "+E(g.name):""}</div><div class="sn">${E(a.name)}</div>${u?`<img src="${E(u)}" alt="">`:""}
+      <div class="sj">${E(jnum(j.name)||j.name)}${(()=>{ const C=window.gvcCat; if(!C) return ""; const k=C.of(a,j); return ` · <span class="scat" style="color:${C.color(k)}">${E(C.label(k))}</span>`; })()}${g?" · "+E(g.name):""}</div><div class="sn">${E(a.name)}</div>${u?`<img src="${E(u)}" alt="">`:""}
       <div class="sm">${ph.length>1?`<span>${ph.length} photos</span>`:""}${(()=>{ if(cb) return `<span class="sps">📦 Count &amp; bend list</span>`; if(Array.isArray(a.count)&&a.count.length) return `<span class="sps">📦 Count list</span>`; const L=steps(a); if(L.length<2) return a.meta?`<span>Tap for details</span>`:""; const dn=L.filter(x=>ticked(a,x)).length;
         return `<span class="sps${dn===L.length?" all":""}">☑ ${dn} of ${L.length}</span>`; })()}${st}<span class="sbtm"></span></div>${L0.length>1?`<div class="sbpg"><i></i></div>`:""}</div>`; };
   /* the crew's Home: the clock, YOUR TASKS big, then everyone else's (look only) */
-  /* Stop = say what you did (optional) - one fab task, the note tells what was welded (Kyle, Dec 8) */
-  function stopSheet(){ return new Promise(res=>{ const o=onClock(); if(!o){ res(); return; }
+  /* Stop = the clock stops RIGHT AWAY, then "What did you work on?" (Kyle + audit, Dec 8). Quick picks are the task's
+     checklist lines - picking one ticks it done and adds it to the note. Closing the question still keeps the time. */
+  async function stopSheet(){ const o=onClock(); if(!o) return;
+    if(window.ME&&ME.preview){ toast("Preview - nothing is saved."); return; }
+    try{ await PU().punchOut(true); }catch(e){}
+    await whatDid(o); }
+  function whatDid(o){ return new Promise(res=>{ if(!o||!o.id){ res(); return; }
+    const j=src().find(x=>x.id===o.job_id), a=j&&(j.assemblies||[]).find(x=>x.id===o.task_id);
+    const L0=a?steps(a):[], L=L0.length>1?L0.filter(x=>!ticked(a,x)):[], pick=new Set();   // one line = a description, not a checklist
+    const C=window.gvcCat, cl=C&&a?C.label(C.of(a,j)):"";
     const s=document.createElement("div"); s.className="bcf sbdlg"; s.style.zIndex=10070;
-    s.innerHTML=`<div class="bcfb sbdlg" role="dialog" aria-label="Stop the timer"><div class="djob">${E(o.job_name||"")}</div><div class="dname" style="font-size:22px">Stop: ${E(o.task_name||"the timer")}</div>
-      <div class="lbl">What did you do? (optional)</div><textarea class="stn" rows="3" placeholder="e.g. welded the apron, tacked the flip-up sides" style="width:100%;box-sizing:border-box;min-height:90px;margin-top:6px;border-radius:12px;border:1px solid #3a3e45;background:#0f1114;color:#e9ebee;font:16px Arial,sans-serif;padding:10px">${E(o.note||"")}</textarea>
-      <div class="bcfa"><button type="button" class="go" data-ok>■ Stop timer</button><button type="button" data-x>Keep going</button></div></div>`;
+    s.innerHTML=`<div class="bcfb sbdlg" role="dialog" aria-label="What did you work on"><div class="djob">${E(o.job_name||"")}${cl?" · "+E(cl):""}</div><div class="dname" style="font-size:22px">⏹ Stopped - ${E(o.task_name||"timer")}</div>
+      <div class="lbl">What did you work on? (optional)</div>
+      ${L.length?`<div class="lbl" style="margin-top:4px">Tap what you finished:</div><div class="dstp wdp">${L.map((x,k)=>`<button type="button" class="stp" data-wd="${k}" aria-pressed="false"><span class="bx"></span><span class="tw"><span class="tx">${E(x)}</span></span></button>`).join("")}</div>`:""}
+      <textarea class="stn" rows="3" placeholder="e.g. welded the apron, tacked the flip-up sides" style="width:100%;box-sizing:border-box;min-height:80px;margin-top:6px;border-radius:12px;border:1px solid #3a3e45;background:#0f1114;color:#e9ebee;font:16px Arial,sans-serif;padding:10px">${E(o.note||"")}</textarea>
+      <div class="bcfa"><button type="button" class="go" data-ok>Save</button><button type="button" data-x>Skip</button></div></div>`;
     document.body.appendChild(s);
-    s.querySelector("[data-x]").onclick=()=>{ s.remove(); res(); };
-    s.querySelector("[data-ok]").onclick=async()=>{ const note=s.querySelector(".stn").value.trim(); s.remove();
-      if(window.ME&&ME.preview){ toast("Preview - nothing is saved."); res(); return; }
-      try{ if(note&&o.id) await sb.from("gvc_punches").update({note}).eq("id",o.id); await PU().punchOut(); }catch(e){} res(); }; }); }
+    s.querySelectorAll("[data-wd]").forEach(b=>b.onclick=()=>{ const k=+b.dataset.wd; if(pick.has(k)) pick.delete(k); else pick.add(k); const on=pick.has(k); b.classList.toggle("on",on); b.setAttribute("aria-pressed",on); b.querySelector(".bx").textContent=on?"✓":""; });
+    const done=()=>{ s.remove(); res(); };
+    s.querySelector("[data-x]").onclick=done; s.onclick=e=>{ if(e.target===s) done(); };
+    s.querySelector("[data-ok]").onclick=async()=>{ const typed=s.querySelector(".stn").value.trim(), picked=[...pick].map(k=>L[k]);
+      const note=[...picked,typed].filter(Boolean).join("; "); done();
+      try{ if(note) await sb.from("gvc_punches").update({note}).eq("id",o.id);
+        for(const st of picked) await tickStep(o.job_id,o.task_id,st,true); }catch(e){ toast("Couldn't save the note: "+(e.message||e)); }
+      if(picked.length) await reload(); }; }); }
   async function drawCrew(C){
     const o=onClock();
     const mineAll=C.filter(x=>wl(x.a).includes(me())), mineL=mineAll.filter(x=>x.a.status!=="qc"), waitL=mineAll.filter(x=>x.a.status==="qc");
@@ -479,7 +496,7 @@ window.gvcBoard=async function(opt){
     const s=document.createElement("div"); s.className="bcf sbdlg"; s.style.zIndex=10060;
     const act=async(action,w)=>{ s.remove(); applyLocal(a,action,w); await draw(); if(!(await editTask(jid,tid,action,w))) await reload(); };
     s.innerHTML=`<div class="bcfb sbdlg" role="dialog" aria-label="${E(a.name)}">
-      <div class="djob" style="border-left:5px solid ${colorOf(j.id)};padding-left:8px">${E(j.name)}${g?" · "+E(g.name):""}</div>
+      <div class="djob" style="border-left:5px solid ${colorOf(j.id)};padding-left:8px">${E(j.name)}${window.gvcCat?" · "+E(gvcCat.label(gvcCat.of(a,j))):""}${g?" · "+E(g.name):""}</div>
       <div class="dname">${E(a.name)}</div>
       ${crewM()&&!look&&a.status!=="qc"?(()=>{ const o=onClock(), on=!!(o&&o.task_id===a.id);
         return `<div class="crt">${on?`<button type="button" class="stop" data-cstop><span class="tm">⏱ ${E(clockTxt(o))}</span><small>On the clock - tap to stop</small></button>`
@@ -522,7 +539,7 @@ window.gvcBoard=async function(opt){
     if(q("[data-del]")) q("[data-del]").onclick=async()=>{ if(!(await confirmIn(`Delete "${a.name}"?`,"It comes off the board and the job. You can undo it right after.","Delete","Keep it"))) return;
       s.remove(); if(!(await deleteTask(jid,tid))) toast("Couldn't delete that task."); await reload(); };
     q("[data-x]").onclick=()=>s.remove();
-    if(q("[data-cstart]")) q("[data-cstart]").onclick=async()=>{ s.remove(); try{ await PU().punchIn(jid,tid); }catch(e){} await reload(); };
+    if(q("[data-cstart]")) q("[data-cstart]").onclick=async()=>{ s.remove(); const old=onClock(); try{ await PU().punchIn(jid,tid); }catch(e){} await reload(); if(old&&old.task_id!==tid) await whatDid(old); };
     if(q("[data-cstop]")) q("[data-cstop]").onclick=async()=>{ s.remove(); await stopSheet(); await draw(); };
     if(q("[data-cprob]")) q("[data-cprob]").onclick=()=>{ s.remove(); if(typeof openJob==="function"){ openJob(jid,"ncr"); setTimeout(()=>{ const b=document.getElementById("ncrAdd"); if(b) b.click(); },200); } };
     if(q("[data-cdraw]")) q("[data-cdraw]").onclick=()=>{ s.remove(); if(window.jpFresh) window.jpFresh(); openJobParts(jnum(j.name),j.name,"board"); };

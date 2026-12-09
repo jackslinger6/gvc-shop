@@ -425,11 +425,13 @@ async function loadDid(D){
   if(!rng||didBusy||(rng===didRange&&Date.now()-didAt<60e3)) return; didBusy=true;   // refresh at most once a minute (ChatGPT review: it went stale)
   try{
     const a=fromIso(past[0]), b=fromIso(past[past.length-1]); b.setDate(b.getDate()+1);
-    const r=await sb.from("gvc_punches").select("who,job_name,task_name,start_at,end_at,note,step").gte("start_at",a.toISOString()).lt("start_at",b.toISOString()).order("start_at");
+    const r=await sb.from("gvc_punches").select("who,job_name,task_name,start_at,end_at,note,step,cat").gte("start_at",a.toISOString()).lt("start_at",b.toISOString()).order("start_at");
     if(r.error) throw new Error(r.error.message);
     const out={};
     (r.data||[]).forEach(x=>{ const k=x.who+"|"+dayOfTs(x.start_at); const L=out[k]=out[k]||{work:{},moves:[]};
-      const nm=x.task_name||x.step||"Whole job", id=(x.job_name||"")+"|"+nm, w=L.work[id]=L.work[id]||{job:x.job_name||"",name:nm,ms:0,notes:[],open:false};
+      // by job + kind of work (Dec 8); the task names stay visible under it
+      const cl=window.gvcCat&&x.cat?gvcCat.label(x.cat):"", nm=cl||x.task_name||x.step||"Whole job", id=(x.job_name||"")+"|"+nm, w=L.work[id]=L.work[id]||{job:x.job_name||"",name:nm,ms:0,notes:[],tasks:[],open:false};
+      if(cl&&x.task_name&&!w.tasks.includes(x.task_name)) w.tasks.push(x.task_name);
       w.ms+=window.paidMs?window.paidMs(x.start_at,x.end_at):(+new Date(x.end_at||Date.now())-+new Date(x.start_at)); if(!x.end_at) w.open=true;
       if(x.note&&!w.notes.includes(x.note)) w.notes.push(x.note); });
     // board moves from the job logs: "<who> took ...", "<who> finished ...", "... put back"
@@ -445,7 +447,7 @@ async function loadDid(D){
 }
 function didHtml(p,d){ const today=iso(new Date()); if(d>today) return ""; if(didErr) return `<div class="pdid none">Couldn't load what was done</div>`; if(!didAt) return `<div class="pdid none">Loading…</div>`; const L=DID[p+"|"+d]; if(!L) return d<today?`<div class="pdid none">Nothing punched</div>`:"";
   const W=Object.values(L.work).sort((a,b)=>b.ms-a.ms), tot=W.reduce((s,w)=>s+w.ms,0);
-  return `<div class="pdid"><div class="pdh">${d===today?"Done so far":"Did"} · ${fh(tot/36e5)}</div>${W.map(w=>`<div class="pdr"><b>${esc(w.name)}</b> <span>${fh(w.ms/36e5)}${w.open?" · on it":""}</span>${w.job?`<small>${esc(window.jobNum&&jobNum(w.job)||w.job)}</small>`:""}${w.notes.map(n=>`<i>"${esc(n)}"</i>`).join("")}</div>`).join("")}
+  return `<div class="pdid"><div class="pdh">${d===today?"Done so far":"Did"} · ${fh(tot/36e5)}</div>${W.map(w=>`<div class="pdr"><b>${esc(w.name)}</b> <span>${fh(w.ms/36e5)}${w.open?" · on it":""}</span>${w.job?`<small>${esc(window.jobNum&&jobNum(w.job)||w.job)}${(w.tasks||[]).length?" · "+esc(w.tasks.join(", ")):""}</small>`:""}${w.notes.map(n=>`<i>"${esc(n)}"</i>`).join("")}</div>`).join("")}
     ${L.moves.length?`<div class="pdm">${L.moves.map(esc).join("<br>")}</div>`:""}</div>`; }
 /* Week = the shop board (who is on what right now) + what each person actually did each day (Kyle, Dec 8).
    Assigning happens on the shop board only, so it isn't kept in two places. The old hour-by-hour schedule
@@ -467,7 +469,7 @@ function renderWeek(){
    <div class="lbl" style="margin:2px 0 8px">Who's on what comes from the shop board. Each day shows what people punched in on, their notes, and what they were given or finished.</div>
    <div class="pwrap"><table class="pg" style="--ncrew:${CREW.length}"><thead><tr><th class="day"></th>${CREW.map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>`;
   if(wk===0) h+=`<tr><th class="day today">On the<br>board now</th>${CREW.map(p=>{ const L=boardNow(p);
-    return `<td>${L.length?L.map(x=>`<div class="pdr" style="margin:3px 0"><b>${esc(x.t.name)}</b><small style="display:block;color:var(--muted)">${esc(jn(x.j))}${stl(x.t)}${x.with.length?" · with "+esc(x.with.join(", ")):""}</small></div>`).join(""):`<span class="lbl">Nothing on the board</span>`}</td>`; }).join("")}</tr>`;
+    return `<td>${L.length?L.map(x=>`<div class="pdr" style="margin:3px 0"><b>${esc(x.t.name)}</b><small style="display:block;color:var(--muted)">${esc(jn(x.j))}${window.gvcCat?" · "+esc(gvcCat.label(gvcCat.of(x.t,x.j))):""}${stl(x.t)}${x.with.length?" · with "+esc(x.with.join(", ")):""}</small></div>`).join(""):`<span class="lbl">Nothing on the board</span>`}</td>`; }).join("")}</tr>`;
   D.forEach(d=>{ h+=`<tr><th class="day ${d===today?"today":""}">${dlabel(d).replace(", ","<br>")}${d===today?"<br>today":""}</th>`+CREW.map(p=>{
     if(isOff(p,d)) return `<td class="off"><div class="ld"><span>Day off</span><button data-off="${p}|${d}" title="Working this day">undo</button></div></td>`;
     return `<td><div class="ld"><span></span><button data-off="${p}|${d}" title="Mark ${p} off ${dlabel(d)}">off</button></div>${didHtml(p,d)||(d>today?`<span class="lbl">–</span>`:"")}</td>`; }).join("")+`</tr>`; });

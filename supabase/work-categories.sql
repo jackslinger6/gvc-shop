@@ -1,0 +1,8 @@
+-- Dec 8 2026: Job -> work category -> checklist (applied live as migration gvc_work_categories + follow-up)
+-- gvc_punches.cat: receiving | prep | fab | paint | asm | ship | shop | office  (keys in www/cats.js)
+-- Trigger gvc_punch_cat (before insert / update of task_id, task_name, step) fills cat when empty:
+--   1. the task's own "cat" on the job (data.assemblies[].cat)
+--   2. the old work-step key (ship->recv, prep/bend->prep, fab/clean/inspect->fab, prepaint/ppinsp/final->asm, shop, office)
+--   3. gvc_cat_guess(task name) - same rules as catGuess() in www/cats.js
+-- All open tasks were given a cat from their name (PT mods -> fab by hand); old punches got a cat, hours and task names unchanged.
+-- Backups: gvc_board_backups note "2026-12-08 before work categories (task cat field)".
