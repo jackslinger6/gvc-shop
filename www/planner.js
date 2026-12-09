@@ -418,14 +418,15 @@ function dayCell(M,R,p,d,ids,bad){
 }
 /* What people actually did (Kyle, Dec 8): under each person's plan for today and past days - their punches (task, hours,
    what they said they did) and the board moves (given a task, finished, put back) from the job logs. Read-only. */
-let DID={}, didRange="", didBusy=false;
+let DID={}, didRange="", didBusy=false, didAt=0, didErr="";
 const dayOfTs=t=>iso(new Date(t));
 async function loadDid(D){
   const today=iso(new Date()); const past=D.filter(d=>d<=today); const rng=past.length?past[0]+"|"+past[past.length-1]:"";
-  if(!rng||rng===didRange||didBusy) return; didBusy=true;
+  if(!rng||didBusy||(rng===didRange&&Date.now()-didAt<60e3)) return; didBusy=true;   // refresh at most once a minute (ChatGPT review: it went stale)
   try{
     const a=fromIso(past[0]), b=fromIso(past[past.length-1]); b.setDate(b.getDate()+1);
     const r=await sb.from("gvc_punches").select("who,job_name,task_name,start_at,end_at,note,step").gte("start_at",a.toISOString()).lt("start_at",b.toISOString()).order("start_at");
+    if(r.error) throw new Error(r.error.message);
     const out={};
     (r.data||[]).forEach(x=>{ const k=x.who+"|"+dayOfTs(x.start_at); const L=out[k]=out[k]||{work:{},moves:[]};
       const nm=x.task_name||x.step||"Whole job", id=(x.job_name||"")+"|"+nm, w=L.work[id]=L.work[id]||{job:x.job_name||"",name:nm,ms:0,notes:[],open:false};
@@ -437,12 +438,12 @@ async function loadDid(D){
       const m=t.match(/^(\S+) (took|finished|punched in on) "?(.+?)"?( - to check)? \(shop board\)$/)||t.match(/^(\S+) (punched in on) (.+)$/); if(!m) return;
       const who=m[1], verb=m[2]==="took"?"Given":m[2]==="finished"?"Finished":null; if(!verb) return;
       const L=out[who+"|"+d]=out[who+"|"+d]||{work:{},moves:[]}; L.moves.push(`${verb}: ${m[3]}`); }));
-    DID=out; didRange=rng;
-  }catch(e){ console.warn("did",e); }
+    DID=out; didRange=rng; didAt=Date.now(); didErr="";
+  }catch(e){ console.warn("did",e); didErr=String(e&&e.message||e); didRange=rng; didAt=Date.now(); }
   finally{ didBusy=false; }
   if(typeof cur!=="undefined"&&cur==="crew") render();
 }
-function didHtml(p,d){ const today=iso(new Date()); if(d>today) return ""; const L=DID[p+"|"+d]; if(!L) return d<today?`<div class="pdid none">Nothing punched</div>`:"";
+function didHtml(p,d){ const today=iso(new Date()); if(d>today) return ""; if(didErr) return `<div class="pdid none">Couldn't load what was done</div>`; if(!didAt) return `<div class="pdid none">Loading…</div>`; const L=DID[p+"|"+d]; if(!L) return d<today?`<div class="pdid none">Nothing punched</div>`:"";
   const W=Object.values(L.work).sort((a,b)=>b.ms-a.ms), tot=W.reduce((s,w)=>s+w.ms,0);
   return `<div class="pdid"><div class="pdh">${d===today?"Done so far":"Did"} · ${fh(tot/36e5)}</div>${W.map(w=>`<div class="pdr"><b>${esc(w.name)}</b> <span>${fh(w.ms/36e5)}${w.open?" · on it":""}</span>${w.job?`<small>${esc(window.jobNum&&jobNum(w.job)||w.job)}</small>`:""}${w.notes.map(n=>`<i>"${esc(n)}"</i>`).join("")}</div>`).join("")}
     ${L.moves.length?`<div class="pdm">${L.moves.map(esc).join("<br>")}</div>`:""}</div>`; }
@@ -611,4 +612,8 @@ window.jobEta=function(jid){
 };
 window.gvcPlan={get:()=>plan,loaded:()=>planLoaded,save:savePlan,model,compute,mc:MC,dirty:()=>{mc=null;},isOff,iso,dlabel,fromIso,monday,clock,fh,H};
 if(db) loadPlan();
+/* the Did record follows punches as they happen (another phone punching in/out) */
+{ let started=false; setInterval(()=>{ if(started||typeof sb==="undefined"||!sb||!window.ME) return; started=true;
+  try{ sb.channel("gvc_did_"+Math.random().toString(36).slice(2,8)).on("postgres_changes",{event:"*",schema:"public",table:"gvc_punches"},()=>{ didAt=0; if(typeof cur!=="undefined"&&cur==="crew") loadDid(weekDays()); }).subscribe(); }catch(e){} },2000); }
 })();
+

@@ -207,10 +207,13 @@ function cbInner(jid,a){
   const bl=L.filter(R=>R.bend).map(R=>ROWS[key(R.p.job_no,R.p.part_no)]).filter(Boolean), bp=bl.reduce((s,r)=>s+(r.qty||0),0), bg=bl.reduce((s,r)=>s+bent(r),0);
   const vis=L.map((R,k)=>({R,k})).filter(({R})=>!f||(f==="bend"?R.bend:!R.bend));
   const allC=pcs>0&&got>=pcs;
-  return `<div class="gcbhd"><div><span>Counted</span><b class="${allC?"ok":""}">${got} of ${pcs} pcs</b><div class="gbbar"><i style="width:${pcs?Math.round(got/pcs*100):0}%;background:#f5b041"></i></div></div>
+  const sv=SAVE[a.id]||{};
+  const status=bp&&bg>=bp&&!allC?`Bending done · ${pcs-got} pcs left to count`:allC&&(!bp||bg>=bp)?"":pcs-got?`${pcs-got} pcs left to count${bp&&bg<bp?` · ${bp-bg} left to bend`:""}`:bp&&bg<bp?`${bp-bg} pcs left to bend`:"";
+  return `${status?`<div class="gcbst">${status}</div>`:""}<div class="gcbsv ${sv.s||""}">${sv.s==="saving"?"Saving…":sv.s==="saved"?"✓ Saved":sv.s==="failed"?"⚠ Couldn't save"+(sv.m?" - "+E(sv.m):""):""}</div>
+    <div class="gcbhd"><div><span>Counted</span><b class="${allC?"ok":""}">${got} of ${pcs} pcs</b><div class="gbbar"><i style="width:${pcs?Math.round(got/pcs*100):0}%;background:#f5b041"></i></div></div>
       ${bp?`<div><span>Bent</span><b class="${bg>=bp?"ok":""}">${bg} of ${bp} pcs</b><div class="gbbar"><i style="width:${Math.round(bg/bp*100)}%"></i></div></div>`:""}</div>
     ${(a.parts||[]).length?`<div class="gcbf">${[["","Everything",L.length],["bend","To bend",L.filter(R=>R.bend).length],["flat","Count only",L.filter(R=>!R.bend).length]].map(([v,t,n])=>`<button type="button" class="${f===v?"on":""}" data-cbf="${v}">${t} <small>${n}</small></button>`).join("")}</div>`:""}
-    <div class="gbtools">${window.gvcScan&&canA(a)?`<button type="button" class="gbscan" data-cscan="1">📷 Scan to count</button>`:""}<span class="gbm">${canA(a)?((a.parts||[]).length?"Count each piece as you find it. Bend parts have a second row - tick it as each one comes off the brake.":"Count each piece as you find it - tap a box per piece, or scan the engraved part number."):"Look only - this task is assigned to "+E(a.who||"someone else")+"."}</span></div>
+    <div class="gbtools">${window.gvcScan&&canA(a)?`<button type="button" class="gbscan" data-cscan="1">📷 Scan to count</button>`:""}${canA(a)?"":`<span class="gbm">Look only - this task is assigned to ${E(a.who||"someone else")}.</span>`}</div>
     ${allC?`<div class="gcbok">✓ Everything on the order is counted - Kyle marks it received.</div>`:""}
     ${vis.map(({R,k})=>cbRow(R,k,a)).join("")}`;
 }
@@ -229,25 +232,35 @@ async function cbHydrate(){
 }
 let cbT=null; new MutationObserver(()=>{ if(document.querySelector(".gcb:not([data-h])")){ clearTimeout(cbT); cbT=setTimeout(cbHydrate,30); } }).observe(document.body,{childList:true,subtree:true});
 /* save one count: same row + version check as the count sheet; if someone else saved first, take theirs and put this part's count on top */
+/* save state shown in the list header: Saving… / Saved / Couldn't save (ChatGPT review, Dec 8) */
+const SAVE={};   // task id -> {s:"saving"|"saved"|"failed", m}
+function saveSt(a,st,m){ SAVE[a.id]={s:st,m:m||""}; document.querySelectorAll(`.gcb[data-gt="${CSS.escape(a.id)}"] .gcbsv`).forEach(el=>{ el.className="gcbsv "+st; el.textContent=st==="saving"?"Saving…":st==="saved"?"✓ Saved":"⚠ Couldn't save"+(m?" - "+m:""); }); }
+/* save one count: same row + version check as the count sheet. If someone else saved first and changed THIS part,
+   their count stays and you're told - your number is never written over theirs (ChatGPT review, Dec 8).
+   If they changed other parts, yours is put on top of their copy and saved. */
 async function setCount(jid,tid,a,R,n){
   { const r=ROWS[key(R.p.job_no,R.p.part_no)]; if(R.bend&&r&&n<bent(r)){ toast(`${bent(r)} already bent - the count can't go below that.`); n=bent(r); } }
   if(preview()){ toast("Preview - nothing is saved."); return; }
   if(!canA(a)){ toast("Only "+(a.who||"the person on it")+" or Kyle can change this one."); return; }
   const S=R.set.S, it=R.it, q=it.qty||0; n=Math.max(0,Math.min(q,n));
-  const conf={n,by:me(),at:new Date().toISOString(),from:"task"}; const was={got:it.got,conf:it.conf};
-  it.got=n; it.conf=conf; cbRedraw(jid,tid,a);
+  const conf={n,by:me(),at:new Date().toISOString(),from:"task"}; const was={got:it.got||0,conf:it.conf};
+  it.got=n; it.conf=conf; cbRedraw(jid,tid,a); saveSt(a,"saving");
   for(let t=0;t<4;t++){
     const now=new Date().toISOString();
     const u=S.row&&S.row.updated_at?await sb.from("gvc_counts").update({items:S.items,updated_at:now}).eq("job_id",R.set.c.job_id).eq("sup_id",R.set.c.sup_id).eq("updated_at",S.row.updated_at).select().maybeSingle()
       :await sb.from("gvc_counts").insert({job_id:R.set.c.job_id,sup_id:R.set.c.sup_id,items:S.items,updated_at:now}).select().maybeSingle();
-    if(!u.error&&u.data){ S.row=u.data; return; }
-    if(u.error&&!/duplicate key/i.test(u.error.message||"")){ it.got=was.got; it.conf=was.conf; cbRedraw(jid,tid,a); toast("Couldn't save the count: "+u.error.message); return; }
+    if(!u.error&&u.data){ S.row=u.data; saveSt(a,"saved"); return; }
+    if(u.error&&!/duplicate key/i.test(u.error.message||"")){ it.got=was.got; it.conf=was.conf; cbRedraw(jid,tid,a); saveSt(a,"failed",u.error.message); return; }
     const cur=await sb.from("gvc_counts").select("*").eq("job_id",R.set.c.job_id).eq("sup_id",R.set.c.sup_id).maybeSingle();
-    if(cur.error){ toast("Couldn't save the count: "+cur.error.message); return; }
+    if(cur.error){ it.got=was.got; it.conf=was.conf; cbRedraw(jid,tid,a); saveSt(a,"failed",cur.error.message); return; }
     S.row=cur.data; S.items=(cur.data&&cur.data.items)||S.items;
-    const mine=S.items.find(i=>i.k===it.k); if(mine){ mine.got=n; mine.conf=conf; R.it=mine; }
+    const theirs=S.items.find(i=>i.k===it.k);
+    if(theirs&&(theirs.got||0)!==was.got){   // someone else counted this same part meanwhile: keep theirs, tell this person
+      R.it=theirs; cbRedraw(jid,tid,a); saveSt(a,"failed","someone else counted it");
+      toast(`${(theirs.conf&&theirs.conf.by)||"Someone else"} just counted ${R.p.part_no}: ${theirs.got||0} of ${theirs.qty||0}. Yours wasn't saved - tap again if it's different.`); return; }
+    if(theirs){ theirs.got=n; theirs.conf=conf; R.it=theirs; }
   }
-  toast("Another phone keeps saving this count - try again.");
+  saveSt(a,"failed","the count kept changing - try again");
 }
 document.addEventListener("click",async e=>{
   const t=e.target.closest&&e.target.closest(".gcb [data-cb],.gcb [data-cm],.gcb [data-cbf],.gcb [data-cfv],.gcb [data-cpdf],.gcb [data-cscan]"); if(!t||t.disabled) return;
@@ -294,6 +307,8 @@ const cbCss=document.createElement("style"); cbCss.textContent=`
 .gcb .gbx button.pc.c.on{background:#f5b041;border-color:#f5b041;color:#1a1204}
 .gcb .gcbn{font:700 15px Arial,sans-serif;min-width:54px;text-align:center}
 .gcb .gcbok{margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid rgba(58,208,107,.5);background:rgba(58,208,107,.1);color:#7ff0a8;font-weight:700}
+.gcb .gcbst{font:700 15px Arial,sans-serif;color:#ffd28a;margin-bottom:6px}
+.gcb .gcbsv{font:600 12.5px Arial,sans-serif;min-height:16px;color:var(--muted,#9aa0a8)}.gcb .gcbsv.saved{color:#3ad06b}.gcb .gcbsv.failed{color:#ff6b5e}
 @media (max-width:520px){ .gcb .gcbk{flex-basis:100%} }`; document.head.appendChild(cbCss);
 const cbHtml=(jid,a)=>`<div class="gbl gcb" data-gj="${E(jid)}" data-gt="${E(a.id)}" data-h-skip="1"><div class="gbm">Loading the parts…</div></div>`;
 window.gvcBendList={ html:(jid,a)=>listHtml(jid,a), extras:(jid,a)=>{ if(Array.isArray(a&&a.count)&&a.count.length) return cbHtml(jid,a);   // count (+ bend): one list in the task   // count + bend: one list (Dec 8)

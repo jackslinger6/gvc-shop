@@ -559,7 +559,7 @@ window.crewAct=k=>{
   if(k==="inv"){ shellGo("inv"); return true; }
   if(k==="msgs"){ if(window.openInbox) window.openInbox(); return true; }
   if(k==="requests"){ shellGo("requests"); return true; }
-  if(k==="ncr"){ pickJob("PROBLEM ON WHICH JOB?",id=>{ openJob(id); setTimeout(()=>{ const b=$("#ncrAdd"); if(b) b.click(); },150); }); return true; }
+  if(k==="ncr"){ pickJob("PROBLEM ON WHICH JOB?",id=>{ openJob(id,"ncr"); setTimeout(()=>{ const b=$("#ncrAdd"); if(b) b.click(); },150); }); return true; }
   if(k==="rev"){ pickJob("REVISION FOR WHICH JOB?",id=>{ if(window.newRevision) window.newRevision({job:id}); }); return true; }
   return false;
 };

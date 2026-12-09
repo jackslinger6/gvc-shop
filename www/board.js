@@ -108,6 +108,8 @@ body.crew:not(.parts) .shtop .ib{display:none!important}   /* crew: no + wheel, 
 .sbv .sbcrew .mine{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
 .sbv .sbcrew .mine .sbc{cursor:pointer;padding:12px 12px 12px 14px}.sbv .sbcrew .mine .sbc .sn{font-size:19px}
 .sbv .sbcrew .sbc.onclk{border-color:#3ad06b;box-shadow:0 0 0 1px #3ad06b inset}
+.sbv .sbcrew details.wait{margin-top:12px}.sbv .sbcrew details.wait>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:#9aa0a8;font:700 14px Arial,sans-serif}
+.sbv .sbcrew details.wait .sbc{opacity:.7}
 .sbv .sbcrew .none{border:1px dashed #3a3e45;border-radius:14px;padding:18px;color:#9aa0a8;font-size:15px;text-align:center}
 .sbv .sbcrew .else{width:100%;min-height:50px;border-radius:12px;border:1px solid #3a3e45;background:transparent;color:#cfd3d8;font:600 15px Arial,sans-serif;cursor:pointer;margin-top:10px}
 .sbc .sm .sbw{color:#9fd3ff;font-weight:700}
@@ -367,7 +369,7 @@ window.gvcBoard=async function(opt){
     const L0=cb?[]:steps(a), dn0=L0.filter(x=>ticked(a,x)).length;
     return `<div class="sbc" style="--jc:${colorOf(j.id)}${L0.length>1?`;--pg:${(dn0/L0.length*100).toFixed(1)}%`:""}" data-j="${E(j.id)}" data-t="${E(a.id)}" data-st="${E(a.status||"ready")}"${a.status==="prog"&&a.takenAt?` data-since="${E(a.takenAt)}"`:""} tabindex="0" role="button" aria-label="${E(a.name)} - ${E(j.name)}">
       <div class="sj">${E(jnum(j.name)||j.name)}${g?" · "+E(g.name):""}</div><div class="sn">${E(a.name)}</div>${u?`<img src="${E(u)}" alt="">`:""}
-      <div class="sm">${ph.length>1?`<span>${ph.length} photos</span>`:""}${(()=>{ if(cb) return `<span class="sps">📦 Count &amp; bend - ${a.parts.length} to bend</span>`; const L=steps(a); if(L.length<2) return a.meta?`<span>Tap for details</span>`:""; const dn=L.filter(x=>ticked(a,x)).length;
+      <div class="sm">${ph.length>1?`<span>${ph.length} photos</span>`:""}${(()=>{ if(cb) return `<span class="sps">📦 Count &amp; bend list</span>`; if(Array.isArray(a.count)&&a.count.length) return `<span class="sps">📦 Count list</span>`; const L=steps(a); if(L.length<2) return a.meta?`<span>Tap for details</span>`:""; const dn=L.filter(x=>ticked(a,x)).length;
         return `<span class="sps${dn===L.length?" all":""}">☑ ${dn} of ${L.length}</span>`; })()}${st}<span class="sbtm"></span></div>${L0.length>1?`<div class="sbpg"><i></i></div>`:""}</div>`; };
   /* the crew's Home: the clock, YOUR TASKS big, then everyone else's (look only) */
   /* Stop = say what you did (optional) - one fab task, the note tells what was welded (Kyle, Dec 8) */
@@ -383,7 +385,7 @@ window.gvcBoard=async function(opt){
       try{ if(note&&o.id) await sb.from("gvc_punches").update({note}).eq("id",o.id); await PU().punchOut(); }catch(e){} res(); }; }); }
   async function drawCrew(C){
     const o=onClock();
-    const mineL=C.filter(x=>wl(x.a).includes(me())).sort((x,y)=>(x.a.status==="qc")-(y.a.status==="qc"));
+    const mineAll=C.filter(x=>wl(x.a).includes(me())), mineL=mineAll.filter(x=>x.a.status!=="qc"), waitL=mineAll.filter(x=>x.a.status==="qc");
     const d=new Date();
     // shared task: say who else is on it (Kyle, Dec 8: each person sees only their own tasks, plus who they share one with)
     const cardM=x=>{ const others=wl(x.a).filter(p=>p!==me()); let h=card(x).replace('class="sbc"',`class="sbc${o&&o.task_id===x.a.id?" onclk":""}"`);
@@ -392,8 +394,9 @@ window.gvcBoard=async function(opt){
       <div class="sbcrew">
         <div class="clk ${o?"on":""}"><div class="ct"><div class="cl">${o?"On the clock":"Not on the clock"}</div><div class="cn">${o?E(o.task_name||o.job_name||"Working"):"Tap your task, then ▶ Start"}</div></div>
           ${o?`<span class="tm" id="sbTm">${E(clockTxt(o))}</span><button type="button" data-cstop>Stop</button>`:""}</div>
-        <section><h2>Your tasks <span>${mineL.filter(x=>x.a.status!=="qc").length} to do${mineL.some(x=>x.a.status==="qc")?` · ${mineL.filter(x=>x.a.status==="qc").length} waiting for Kyle to check`:""}</span></h2>
+        <section><h2>Your tasks <span>${mineL.length} to do</span></h2>
           ${mineL.length?`<div class="mine">${mineL.map(cardM).join("")}</div>`:`<div class="none">Nothing on you right now - ask Kyle what's next.</div>`}
+          ${waitL.length?`<details class="wait"><summary>Done - waiting for Kyle to check (${waitL.length})</summary><div class="mine">${waitL.map(cardM).join("")}</div></details>`:""}
           <button type="button" class="else" data-celse>+ I'm doing something else</button></section>
       </div>`;
     clock();
@@ -482,7 +485,8 @@ window.gvcBoard=async function(opt){
       ${crewM()&&!look&&a.status!=="qc"?(()=>{ const o=onClock(), on=!!(o&&o.task_id===a.id);
         return `<div class="crt">${on?`<button type="button" class="stop" data-cstop><span class="tm">⏱ ${E(clockTxt(o))}</span><small>On the clock - tap to stop</small></button>`
           :`<button type="button" class="start" data-cstart>▶ Start<small>${o?"Stops "+E(o.task_name||"the other task"):"Starts your timer on this"}</small></button>`}
-          ${jnum(j.name)&&window.openJobParts?`<button type="button" data-cdraw>📄 Drawings<small>${E(jnum(j.name))} parts &amp; bend drawings</small></button>`:""}</div>`; })()
+          ${jnum(j.name)&&window.openJobParts?`<button type="button" data-cdraw>📄 Drawings<small>${E(jnum(j.name))} parts &amp; bend drawings</small></button>`:""}
+          <button type="button" data-cprob>⚠ Report a problem<small>Wrong, missing, short or extra - on ${E(jnum(j.name)||"this job")}</small></button></div>`; })()
         :jnum(j.name)&&window.openJobParts&&crewM()?`<div class="crt"><button type="button" data-cdraw>📄 Drawings<small>${E(jnum(j.name))} parts &amp; bend drawings</small></button></div>`:""}
       ${(a.photos||[]).length?`<div class="dph">${a.photos.map((p,i)=>purl[p]?`<img src="${E(purl[p])}" alt="Photo ${i+1} of ${E(a.name)}" data-ph>`:"").join("")}</div>`:""}
       ${window.gvcBendList&&window.gvcBendList.has(a)?window.gvcBendList.extras(jid,a):steps(a).length?`<div class="dstp"></div>`:""}
@@ -521,6 +525,7 @@ window.gvcBoard=async function(opt){
     q("[data-x]").onclick=()=>s.remove();
     if(q("[data-cstart]")) q("[data-cstart]").onclick=async()=>{ s.remove(); try{ await PU().punchIn(jid,tid); }catch(e){} await reload(); };
     if(q("[data-cstop]")) q("[data-cstop]").onclick=async()=>{ s.remove(); await stopSheet(); await draw(); };
+    if(q("[data-cprob]")) q("[data-cprob]").onclick=()=>{ s.remove(); if(typeof openJob==="function"){ openJob(jid,"ncr"); setTimeout(()=>{ const b=document.getElementById("ncrAdd"); if(b) b.click(); },200); } };
     if(q("[data-cdraw]")) q("[data-cdraw]").onclick=()=>{ s.remove(); if(window.jpFresh) window.jpFresh(); openJobParts(jnum(j.name),j.name,"board"); };
   }
   BOARD={draw,reload,close,home};
@@ -554,24 +559,11 @@ window.gvcBoardMode=function(){
    Received (counted), the task is marked done. Runs on Kyle's app only, after the jobs load and every few minutes. */
 let cntBusy=false;
 async function countTasks(){
-  if(cntBusy||!isAdmin()||window.GVC_VIEWONLY||typeof jobs==="undefined"||!jobs.length) return; cntBusy=true;
-  try{
-    for(const j of jobs.filter(live)){
-      const A=j.assemblies||[];
-      for(const x of (j.suppliers||[])){
-        const mine=A.filter(a=>Array.isArray(a.count)&&a.count.some(c=>c.sup_id===x.id&&c.job_id===j.id));
-        if(x.status==="arrived"&&!mine.some(a=>a.auto==="count"||!["done","qc"].includes(a.status))){
-          const no=x.po||x.rfq||"", v=x.name||"the order";
-          const task={id:uid(),name:`Count ${no?no+" - ":""}${v}`,who:"",status:"ready",board:true,final:false,photos:[],auto:"count",by:"Kyle",at:new Date().toISOString(),
-            meta:`${x.scope?String(x.scope).split(/[.(]/)[0].trim():"Count what came in"} - count every piece against the list. Anything short or extra: Report a problem.`,
-            count:[{label:`Count ${no||v}`,job_id:j.id,sup_id:x.id}]};
-          await addTask(j.id,task);
-        }
-        if(x.status==="received"){ const open=mine.filter(a=>a.auto==="count"&&a.status!=="done");
-          for(const a of open) await mutateJob(j.id,d=>{ const t=(d.assemblies||[]).find(y=>y.id===a.id); if(!t||t.status==="done") return false; t.status="done"; t.checkedAt=new Date().toISOString(); },`"${a.name}" done - ${x.name} received`); }
-      }
-    }
-  }catch(e){ console.warn("count tasks",e); }
+  // Dec 8 (ChatGPT review): made in ONE database transaction (gvc_ensure_count_tasks) with a lock - never duplicated by two open apps
+  if(cntBusy||!isAdmin()||window.GVC_VIEWONLY) return; cntBusy=true;
+  try{ const r=await sb.rpc("gvc_ensure_count_tasks"); if(r.error) throw new Error(r.error.message);
+    if(Array.isArray(r.data)&&r.data.length){ if(typeof loadJobs==="function") await loadJobs(); if(BOARD&&BOARD.reload) BOARD.reload(); } }
+  catch(e){ console.warn("count tasks",e); }
   finally{ cntBusy=false; }
 }
 { const run=()=>{ if(typeof db!=="undefined"&&db&&window.ME&&typeof jobs!=="undefined"&&jobs.length) countTasks(); };

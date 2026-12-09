@@ -429,28 +429,16 @@ async function syncPos(){
 const AUTO_ST=["approved","production","ready","arrived"];
 let autoBusy=false, autoDone=false;
 async function autoPo(){
+  // Dec 8 (ChatGPT review): the PO is made and linked in ONE database transaction (gvc_ensure_pos), one at a time,
+  // so two open copies of the app can't make duplicates and a failed link can't leave an orphan PO.
+  // Order identity there: the vendor's quote number, else our RFQ, else the exact time the email went out.
   if(autoBusy||autoDone||!isKyle()||(window.ME&&ME.preview)||window.GVC_VIEWONLY) return; autoBusy=true;
-  try{
-    const groups={};
-    (typeof jobs!=="undefined"?jobs:[]).filter(j=>!j.archived).forEach(j=>(j.suppliers||[]).forEach(x=>{
-      if(x.po||!AUTO_ST.includes(x.status)||!x.name) return;
-      const rf=String(x.rfq||"").replace(/-\d{4}[A-Z]{0,2}$/i,"");   // RFQ-1008-1087 -> RFQ-1008 (one RFQ split per job)
-      const key=x.name+"|"+(x.sent?String(x.sent).slice(0,16):x.quoteNo?"q:"+x.quoteNo:rf?"r:"+rf:"l:"+j.id+":"+x.id);
-      (groups[key]=groups[key]||[]).push({j,x}); }));
-    for(const L of Object.values(groups)){
-      const v=L[0].x.name, js=[...new Set(L.map(o=>o.j.id))];
-      const st=L.map(o=>o.x.status).reduce((a,k)=>ORD.indexOf(k)<ORD.indexOf(a)?k:a,L[0].x.status);
-      const tags=js.map(id=>jobTag(id)).join(" + ");
-      const title=L.length===1?(L[0].x.scope||`${tags} - ${v}`):`${tags} - ${v}${L[0].x.scope?" · "+String(L[0].x.scope).split(/[.(]/)[0].replace(/[\s-]*\d+ parts.*$/i,"").trim():""}`;
-      const no=await nextNo("po"); const now=new Date().toISOString(); const qn=L.map(o=>o.x.quoteNo).find(Boolean)||null;
-      const rec={no,kind:"po",title,vendor:v,vendors:[v],jobs:js,status:st,rfq_no:L.map(o=>o.x.rfq).find(Boolean)||null,vendor_ref:qn,created_by:"Kyle",
-        log:[{at:now,t:`PO made automatically - ${v} had confirmed the order with no PO (${L.length} line${L.length>1?"s":""})`}]};
-      const q=await sb.from("gvc_pos").insert(rec).select().single(); if(q.error) throw new Error(q.error.message); POS.unshift(q.data);
-      const keys=new Set(L.map(o=>o.j.id+"|"+o.x.id));
-      await editLines(js,(S,d)=>{ let c=false; S.forEach(x=>{ if(keys.has(d.__id+"|"+x.id)&&!x.po){ x.po=no; x.updated=now; c=true; } }); return c; },`${no} made automatically for the ${v} order`);
-    }
+  try{ const r=await sb.rpc("gvc_ensure_pos"); if(r.error) throw new Error(r.error.message);
     autoDone=true;
-  }catch(e){ say("Couldn't make a PO automatically: "+(e.message||e)); }
+    if(Array.isArray(r.data)&&r.data.length){ say(r.data.map(x=>`${x.po} made for ${x.vendor}`).join(" · "));
+      const q=await sb.from("gvc_pos").select("*").order("created_at",{ascending:false}); if(!q.error) POS=q.data||[];
+      if(typeof loadJobs==="function") await loadJobs(); }
+  }catch(e){ console.warn("auto PO",e); }
   finally{ autoBusy=false; } }
 /* ================= view + hooks ================= */
 function renderPos(){
