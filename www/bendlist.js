@@ -183,8 +183,10 @@ function cbRows(a){
   return out;
 }
 const cgot=it=>Math.min(it&&it.got||0,it&&it.qty||0);
+// what to show as counted: what was counted, or what's bent if that's more (a bent piece is here)
+const cshow=R=>{ const r=ROWS[key(R.p.job_no,R.p.part_no)]; return Math.min(Math.max(cgot(R.it),R.bend&&r?bent(r):0),R.it?R.it.qty||0:0); };
 function cbRow(R,k,a){
-  const r=ROWS[key(R.p.job_no,R.p.part_no)], it=R.it, q=it?it.qty||0:(r&&r.qty)||0, c=cgot(it), g=bent(r), F=r&&r.dxf_path&&FL[r.dxf_path];
+  const r=ROWS[key(R.p.job_no,R.p.part_no)], it=R.it, q=it?it.qty||0:(r&&r.qty)||0, c=it?cshow(R):0, g=bent(r), F=r&&r.dxf_path&&FL[r.dxf_path];
   const cDone=it&&q>0&&c>=q, bDone=!R.bend||(q>0&&g>=(r&&r.qty||q));
   const al=/alum|5052|6061/i.test((r&&r.material)||(it&&it.mat)||"");
   const pic=F?F.x.thumb:(r&&r.thumb_path&&URLS[r.thumb_path]?`<img src="${E(URLS[r.thumb_path])}" alt="">`:"…");
@@ -201,7 +203,7 @@ function cbRow(R,k,a){
 }
 function cbInner(jid,a){
   const L=cbRows(a), f=cbF[a.id]||"";
-  const cnt=L.filter(R=>R.it), pcs=cnt.reduce((s,R)=>s+(R.it.qty||0),0), got=cnt.reduce((s,R)=>s+cgot(R.it),0);
+  const cnt=L.filter(R=>R.it), pcs=cnt.reduce((s,R)=>s+(R.it.qty||0),0), got=cnt.reduce((s,R)=>s+cshow(R),0);
   const bl=L.filter(R=>R.bend).map(R=>ROWS[key(R.p.job_no,R.p.part_no)]).filter(Boolean), bp=bl.reduce((s,r)=>s+(r.qty||0),0), bg=bl.reduce((s,r)=>s+bent(r),0);
   const vis=L.map((R,k)=>({R,k})).filter(({R})=>!f||(f==="bend"?R.bend:!R.bend));
   const allC=pcs>0&&got>=pcs;
@@ -228,6 +230,7 @@ async function cbHydrate(){
 let cbT=null; new MutationObserver(()=>{ if(document.querySelector(".gcb:not([data-h])")){ clearTimeout(cbT); cbT=setTimeout(cbHydrate,30); } }).observe(document.body,{childList:true,subtree:true});
 /* save one count: same row + version check as the count sheet; if someone else saved first, take theirs and put this part's count on top */
 async function setCount(jid,tid,a,R,n){
+  { const r=ROWS[key(R.p.job_no,R.p.part_no)]; if(R.bend&&r&&n<bent(r)){ toast(`${bent(r)} already bent - the count can't go below that.`); n=bent(r); } }
   if(preview()){ toast("Preview - nothing is saved."); return; }
   if(!canA(a)){ toast("Only "+(a.who||"the person on it")+" or Kyle can change this one."); return; }
   const S=R.set.S, it=R.it, q=it.qty||0; n=Math.max(0,Math.min(q,n));
@@ -252,13 +255,16 @@ document.addEventListener("click",async e=>{
   e.preventDefault(); e.stopPropagation();
   const L=cbRows(a);
   if(t.dataset.cbf!=null){ cbF[a.id]=t.dataset.cbf; cbRedraw(jid,tid,a); return; }
-  const setB=(R,n)=>{ if(R.p.b==null&&!R.bend) return; return setBent(jid,tid,a,R.p,n).then(()=>cbRedraw(jid,tid,a)); };
+  const setB=async(R,n)=>{ if(R.p.b==null&&!R.bend) return; await setBent(jid,tid,a,R.p,n);
+    // a bent piece is obviously here - count it too (Kyle, Dec 8)
+    const r=ROWS[key(R.p.job_no,R.p.part_no)]; if(R.it&&r&&bent(r)>cgot(R.it)) await setCount(jid,tid,a,R,bent(r));
+    cbRedraw(jid,tid,a); };
   if(t.dataset.cb){ const [kind,k,b]=t.dataset.cb.split("|"); const R=L[+k]; if(!R) return; const bi=+b;
-    if(kind==="c"){ const c=cgot(R.it); await setCount(jid,tid,a,R,c>=bi+1?bi:bi+1); }
+    if(kind==="c"){ const c=cshow(R); await setCount(jid,tid,a,R,c>=bi+1?bi:bi+1); }
     else { const r=ROWS[key(R.p.job_no,R.p.part_no)]; const g=bent(r); await setB(R,g>=bi+1?bi:bi+1); }
     return; }
   if(t.dataset.cm){ const [kind,k,d]=t.dataset.cm.split("|"); const R=L[+k]; if(!R) return;
-    if(kind==="c") await setCount(jid,tid,a,R,cgot(R.it)+(+d)); else await setB(R,bent(ROWS[key(R.p.job_no,R.p.part_no)])+(+d)); return; }
+    if(kind==="c") await setCount(jid,tid,a,R,cshow(R)+(+d)); else await setB(R,bent(ROWS[key(R.p.job_no,R.p.part_no)])+(+d)); return; }
   if(t.dataset.cscan){
     const C=L.map((R,k)=>({R,k})).filter(x=>x.R.it);
     window.gvcScan({title:"Scan a part to count it",
