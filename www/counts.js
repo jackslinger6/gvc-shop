@@ -340,14 +340,14 @@ function printSheet(){
 }
 function draw(){
   const D=$("#dlg"); const words=st.q.toLowerCase().split(/\s+/).filter(Boolean);
-  const vis=st.items.map((it,ix)=>({it,ix})).filter(({it})=>!it.skip&&!it.later&&words.every(w=>[it.part_no,it.name,it.mat,matLabel(it.mat)].join(" ").toLowerCase().includes(w))
+  const vis=st.items.map((it,ix)=>({it,ix})).filter(({it})=>!it.skip&&!it.later&&(words.every(w=>[it.part_no,it.name,it.mat,matLabel(it.mat)].join(" ").toLowerCase().includes(w))||(words.length&&String(it.part_no||"").toLowerCase().replace(/[^a-z0-9]/g,"").includes(words.join("").replace(/[^a-z0-9]/g,""))))
     &&(st.f==="all"||(st.f==="missing"?got(it)<(it.qty||0):got(it)>=(it.qty||0))));
   const skipped=st.items.map((it,ix)=>({it,ix})).filter(({it})=>it.skip);
   const mats=[...new Set(live().map(i=>matLabel(i.mat)).filter(Boolean))];
   const allMats=[...new Set(st.items.filter(i=>!i.skip).map(MK))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
   const lat=st.items.map((it,ix)=>({it,ix})).filter(({it})=>!it.skip&&it.later);
   D.innerHTML=`<div class="cnt">${head()}<div id="cAlerts">${alertsHtml()}</div>
-    ${st.items.length?`<div class="tools">${window.gvcScan?`<button class="btn primary" type="button" id="cScan" style="min-height:40px">📷 Scan</button>`:""}<input type="search" id="cQ" placeholder="Find a part (number, name, material)" value="${esc(st.q)}">
+    ${st.items.length?`<div class="tools">${window.gvcScan?`<button class="btn primary" type="button" id="cScan" style="min-height:40px">📷 Scan</button>`:""}<input type="search" id="cQ" placeholder="Type a part number (or name, material)" autocapitalize="characters" value="${esc(st.q)}">
       ${[["all","All"],["missing","Missing"],["done","Counted"]].map(([k,t])=>`<button class="chip ${st.f===k?"on":""}" type="button" data-cf="${k}" style="${st.f===k?"border-color:#3ad06b;color:#3ad06b":""}">${t}</button>`).join("")}</div>
       ${mats.length>1?`<div class="tools">${mats.map(m=>`<button class="chip" type="button" data-cq="${esc(m)}">${esc(matLabel(m))}</button>`).join("")}</div>`:""}`:""}
     ${st.seeded&&st.items.length?`<div class="tnote">Started from the job's parts list (${st.items.length} parts). If this order is only part of the job, tap "Not on this order" on the rest.</div>`:""}
@@ -446,6 +446,11 @@ function wire(){
       onClose:()=>draw()});
   };
   const q=$("#cQ"); if(q) q.oninput=()=>{ st.q=q.value; const pos=q.selectionStart; draw(); const n=$("#cQ"); n.focus(); n.setSelectionRange(pos,pos); };
+  // Dec 9 (Kyle): a part the scanner can't read - type its number here; Enter opens it when one part matches
+  if(q) q.onkeydown=e=>{ if(e.key!=="Enter") return; e.preventDefault();
+    const rows=[...D.querySelectorAll("#cList [data-cnf]")].map(b=>+b.dataset.cnf);
+    const t=st.q.trim().toLowerCase(), ex=rows.find(ix=>String(st.items[ix].part_no||"").toLowerCase()===t);
+    if(ex!=null) openPart(ex); else if(rows.length===1) openPart(rows[0]); };
   D.querySelectorAll("[data-cf]").forEach(b=>b.onclick=()=>{ st.f=b.dataset.cf; draw(); });
   D.querySelectorAll("[data-cq]").forEach(b=>b.onclick=()=>{ st.q=st.q===b.dataset.cq?"":b.dataset.cq; draw(); });
   // stage 9: nothing on the list changes a count - every box / button opens the part, where the count is confirmed

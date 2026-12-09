@@ -603,6 +603,7 @@ function import3dBox(jobNo,jobName,rows){
 try{ const g=localStorage.getItem("gvc_jp_group2"); if(["name","asm","mat"].includes(g)) grouped=g; }catch(e){}
 window.jpCount=async()=>{ if(typeof sb==="undefined") return {}; const r=await sb.from("gvc_job_parts").select("job_no,bends").eq("not_ordered",false); const o={};
   (r.data||[]).forEach(x=>{ const c=o[x.job_no]=o[x.job_no]||{n:0,bent:0}; c.n++; if(x.bends>0) c.bent++; }); return o; };
+window.jpSetQ=v=>{ q=String(v||""); };   // open a job's parts already searched for one part (Drawings search, Dec 9)
 window.jpFresh=()=>{ q=""; flt="all"; bsub=""; mk=""; th=""; ordf=""; openG.clear(); scrollTo=null; };
 window.jpGroups=(l,mode)=>{ grouped=mode; return groups(l,l); }; window.jpThick=thick; window.jpMatText=matText; window.jpGrpKey=grpKey;
 

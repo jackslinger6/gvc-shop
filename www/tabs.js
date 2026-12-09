@@ -105,6 +105,28 @@ function renderPunch(){
 
 /* ---- Drawings tab ---- */
 let counts=null, countsAt=0, dwQ="", showNone=new Set(), showFin=false;
+/* Dec 9 (Kyle): typing a part number here (e.g. 87.HR.1.19) finds the part, not just jobs. Dots/spaces don't matter. */
+let ptHits={q:null,rows:[]}, ptT=0;
+const ptKey=t=>String(t||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+function findParts(){
+  const t=dwQ.trim(); clearTimeout(ptT);
+  if(t.length<3||!/\d/.test(t)){ if(ptHits.q!==null){ ptHits={q:null,rows:[]}; } return; }
+  if(ptHits.q===t) return;
+  ptT=setTimeout(async()=>{ const want=dwQ.trim(); if(want!==t) return;
+    const like="%"+t.replace(/[%_\\]/g,"").replace(/[\s.\-]+/g,"%")+"%";
+    const r=await sb.from("gvc_job_parts").select("job_no,part_no,name,material,thickness,bends").ilike("part_no",like).order("job_no",{ascending:false}).order("part_no").limit(40);
+    if(dwQ.trim()!==t) return;
+    const k=ptKey(t), rows=(r.data||[]).sort((a,b)=>(ptKey(b.part_no)===k)-(ptKey(a.part_no)===k)||(ptKey(b.part_no).endsWith(k))-(ptKey(a.part_no).endsWith(k)));
+    ptHits={q:t,rows}; if(cur==="drawings") renderDrawings(); },250);
+}
+function partHitsHtml(){
+  if(!ptHits.q||ptHits.q!==dwQ.trim()) return "";
+  if(!ptHits.rows.length) return `<h4><span>PARTS</span></h4><div class="empty2">No part number matches "${esc(ptHits.q)}".</div>`;
+  const name=no=>{ const j=jobs.concat(archivedJobs).find(j=>(window.jobNum?jobNum(j.name):"")===no); return j?j.name:no; };
+  return `<h4><span>PARTS</span><span>${ptHits.rows.length>=40?"first 40":ptHits.rows.length}</span></h4>`+ptHits.rows.map(p=>{ const jn=name(p.job_no);
+    return `<button class="dj" type="button" style="--c:#6c727a" data-dp="${esc(p.part_no)}" data-dj="${esc(p.job_no)}" data-dn="${esc(jn)}"><span class="dn">${esc(p.job_no)}</span>
+      <span style="min-width:0"><div class="dt">${esc(p.part_no)}</div><div class="ds">${esc([p.name&&p.name!==p.part_no?p.name:"",window.jpMatText?jpMatText(p):p.material,p.bends?p.bends+" bend"+(p.bends>1?"s":""):"flat"].filter(Boolean).join(" · "))} · open ›</div></span></button>`; }).join("");
+}
 function loadCounts(force){
   if(!force&&counts&&Date.now()-countsAt<60e3) return;
   countsAt=Date.now();
@@ -145,15 +167,17 @@ function renderDrawings(){
       (nn?`<button class="fold ${open?"open":""}" type="button" data-dwn="${k}"><span>${t.split(" ")[0]} · NO DRAWINGS YET (${nn})</span><span>▶</span></button>${open?none:""}`:""); });
   const done=list(finD);
   B.innerHTML=`<div class="dw shanim">
-    <input type="search" id="dwQ" placeholder="Find a job - number or name…" value="${esc(dwQ)}">
-    ${html||(searching&&!done?`<div class="empty2">No job matches "${esc(dwQ)}".</div>`:"")}
+    <input type="search" id="dwQ" placeholder="Find a job or a part number…" value="${esc(dwQ)}" autocapitalize="characters">
+    ${partHitsHtml()}
+    ${html||(searching&&!done&&!(ptHits.q===dwQ.trim()&&ptHits.rows.length)?`<div class="empty2">No job matches "${esc(dwQ)}".</div>`:"")}
     ${searching&&!done?"":""}<button class="fold ${showFin||searching?"open":""}" type="button" id="dwFin" ${searching&&!done?"hidden":""}><span>FINISHED JOBS (${(done.match(/data-dj=/g)||[]).length})</span><span>▶</span></button>
     ${showFin||searching?(done||(searching?"":`<div class="empty2">No finished jobs.</div>`)):""}
   </div>`;
+  findParts();
   const qi=$("#dwQ"); qi.oninput=()=>{ dwQ=qi.value; const p=qi.selectionStart; renderDrawings(); const n=$("#dwQ"); n.focus(); n.setSelectionRange(p,p); };
   B.querySelectorAll("[data-dwn]").forEach(b=>b.onclick=()=>{ const k=b.dataset.dwn; showNone.has(k)?showNone.delete(k):showNone.add(k); renderDrawings(); });
   $("#dwFin").onclick=()=>{ showFin=!showFin; renderDrawings(); };
-  B.querySelectorAll("[data-dj]").forEach(b=>b.onclick=()=>{ if(window.jpFresh) window.jpFresh(); openJobParts(b.dataset.dj,b.dataset.dn,"drawings"); });
+  B.querySelectorAll("[data-dj]").forEach(b=>b.onclick=()=>{ if(window.jpFresh) window.jpFresh(); if(b.dataset.dp&&window.jpSetQ) window.jpSetQ(b.dataset.dp); openJobParts(b.dataset.dj,b.dataset.dn,"drawings"); });
 }
 function renderMyTodo(){
   const B=$("#board"); B.className="home"; B.style.gridTemplateColumns="";
