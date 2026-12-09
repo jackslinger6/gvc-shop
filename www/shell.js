@@ -712,3 +712,25 @@ function add(){
   bar.querySelectorAll("[data-purt]").forEach(b=>b.onclick=()=>go(b.dataset.purt));
 }
 })();
+
+/* ---------- Close from anywhere (Kyle, Dec 8): a job card, Parts & drawings, a bend drawing or a board task had its Close at the
+   bottom - on a phone the pop-up fills the screen, so there was nothing to tap outside of. A ✕ now floats top-right whenever one
+   of those is open; it closes the top one (same as its own Close button). Tapping the dark area around a board task closes it too. */
+(()=>{
+const b=document.createElement("button"); b.type="button"; b.id="gvcX"; b.setAttribute("aria-label","Close"); b.textContent="✕"; b.hidden=true;
+const st=document.createElement("style"); st.textContent=`#gvcX{position:fixed;top:calc(10px + env(safe-area-inset-top));right:10px;z-index:10250;width:48px;height:48px;border-radius:24px;border:1px solid #3a3e45;background:rgba(20,22,26,.92);color:#eef0f3;font:700 20px Arial,sans-serif;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.5)}
+#gvcX[hidden]{display:none}
+body:has(#gvcX:not([hidden])) #dlg{padding-top:58px!important}
+@media (min-width:900px){ body:has(#gvcX:not([hidden])) #dlg{padding-top:20px!important} #gvcX{top:14px;right:16px} }
+.bcf.sbdlg .bcfb{padding-top:58px!important}`;
+document.head.appendChild(st); document.body.appendChild(b);
+const top=()=>{ const L=[...document.querySelectorAll(".bcf.sbdlg")]; return L[L.length-1]||null; };
+const state=()=>{ if(document.getElementById("gFlat")||document.getElementById("gScan")){ b.hidden=true; return; }
+  const sc=document.getElementById("scrim"); b.hidden=!(top()||(sc&&sc.classList.contains("on"))); };
+new MutationObserver(state).observe(document.body,{childList:true,subtree:false,attributes:false});
+const sc=document.getElementById("scrim"); if(sc) new MutationObserver(state).observe(sc,{attributes:true,attributeFilter:["class"]});
+b.onclick=()=>{ const t=top(); if(t){ const x=t.querySelector("[data-x]"); if(x) x.click(); else t.remove(); state(); return; }
+  if(typeof closeJob==="function") closeJob(); else if(typeof closeDlg==="function") closeDlg(); state(); };
+// tap the dark area around a board task: close it
+document.addEventListener("click",e=>{ const t=e.target; if(t&&t.classList&&t.classList.contains("bcf")&&t.classList.contains("sbdlg")){ const x=t.querySelector("[data-x]"); if(x) x.click(); else t.remove(); state(); } });
+})();

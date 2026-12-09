@@ -70,6 +70,7 @@ function setInert(){
     for(const s of n.parentElement.children){
       if(s===n||s.inert||/^(SCRIPT|STYLE|LINK|TEMPLATE)$/.test(s.tagName)) continue;
       if(s.id==="toast"||s.classList.contains("toast")) continue;   // the Undo toast stays reachable
+      if(s.id==="gvcX") continue;   // the floating ✕ closes the top pop-up (Dec 8)
       s.inert=true; s.dataset.a11yinert="1";
     }
     n=n.parentElement;

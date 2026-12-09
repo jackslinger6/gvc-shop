@@ -110,6 +110,7 @@ body.crew:not(.parts) .shtop .ib{display:none!important}   /* crew: no + wheel, 
 .sbv .sbcrew .sbc.onclk{border-color:#3ad06b;box-shadow:0 0 0 1px #3ad06b inset}
 .sbv .sbcrew .none{border:1px dashed #3a3e45;border-radius:14px;padding:18px;color:#9aa0a8;font-size:15px;text-align:center}
 .sbv .sbcrew .else{width:100%;min-height:50px;border-radius:12px;border:1px solid #3a3e45;background:transparent;color:#cfd3d8;font:600 15px Arial,sans-serif;cursor:pointer;margin-top:10px}
+.sbc .sm .sbw{color:#9fd3ff;font-weight:700}
 .sbv .sbcrew .rest .sbg{padding:0;overflow-x:auto;grid-auto-columns:minmax(200px,1fr)}.sbv .sbcrew .rest .col{max-height:420px}
 .sbv .sbcrew .rest .sbc{cursor:pointer;opacity:.9}
 /* the task, for the person on it: timer + drawings first */
@@ -369,23 +370,34 @@ window.gvcBoard=async function(opt){
       <div class="sm">${ph.length>1?`<span>${ph.length} photos</span>`:""}${(()=>{ if(cb) return `<span class="sps">📦 Count &amp; bend - ${a.parts.length} to bend</span>`; const L=steps(a); if(L.length<2) return a.meta?`<span>Tap for details</span>`:""; const dn=L.filter(x=>ticked(a,x)).length;
         return `<span class="sps${dn===L.length?" all":""}">☑ ${dn} of ${L.length}</span>`; })()}${st}<span class="sbtm"></span></div>${L0.length>1?`<div class="sbpg"><i></i></div>`:""}</div>`; };
   /* the crew's Home: the clock, YOUR TASKS big, then everyone else's (look only) */
+  /* Stop = say what you did (optional) - one fab task, the note tells what was welded (Kyle, Dec 8) */
+  function stopSheet(){ return new Promise(res=>{ const o=onClock(); if(!o){ res(); return; }
+    const s=document.createElement("div"); s.className="bcf sbdlg"; s.style.zIndex=10070;
+    s.innerHTML=`<div class="bcfb sbdlg" role="dialog" aria-label="Stop the timer"><div class="djob">${E(o.job_name||"")}</div><div class="dname" style="font-size:22px">Stop: ${E(o.task_name||"the timer")}</div>
+      <div class="lbl">What did you do? (optional)</div><textarea class="stn" rows="3" placeholder="e.g. welded the apron, tacked the flip-up sides" style="width:100%;box-sizing:border-box;min-height:90px;margin-top:6px;border-radius:12px;border:1px solid #3a3e45;background:#0f1114;color:#e9ebee;font:16px Arial,sans-serif;padding:10px">${E(o.note||"")}</textarea>
+      <div class="bcfa"><button type="button" class="go" data-ok>■ Stop timer</button><button type="button" data-x>Keep going</button></div></div>`;
+    document.body.appendChild(s);
+    s.querySelector("[data-x]").onclick=()=>{ s.remove(); res(); };
+    s.querySelector("[data-ok]").onclick=async()=>{ const note=s.querySelector(".stn").value.trim(); s.remove();
+      if(window.ME&&ME.preview){ toast("Preview - nothing is saved."); res(); return; }
+      try{ if(note&&o.id) await sb.from("gvc_punches").update({note}).eq("id",o.id); await PU().punchOut(); }catch(e){} res(); }; }); }
   async function drawCrew(C){
-    const P=people().filter(p=>p!==me()); const o=onClock();
+    const o=onClock();
     const mineL=C.filter(x=>wl(x.a).includes(me())).sort((x,y)=>(x.a.status==="qc")-(y.a.status==="qc"));
     const d=new Date();
-    const cardM=x=>card(x).replace('class="sbc"',`class="sbc${o&&o.task_id===x.a.id?" onclk":""}"`);
+    // shared task: say who else is on it (Kyle, Dec 8: each person sees only their own tasks, plus who they share one with)
+    const cardM=x=>{ const others=wl(x.a).filter(p=>p!==me()); let h=card(x).replace('class="sbc"',`class="sbc${o&&o.task_id===x.a.id?" onclk":""}"`);
+      return others.length?h.replace('<div class="sm">',`<div class="sm"><span class="sbw">With ${E(others.join(", "))}</span>`):h; };
     main.innerHTML=`<div class="sbh"><h1>SHOP BOARD</h1><span class="dt">${d.toLocaleDateString("en-CA",{weekday:"long",month:"short",day:"numeric"})}</span><span class="ck"></span></div>
       <div class="sbcrew">
-        <div class="clk ${o?"on":""}"><div class="ct"><div class="cl">${o?"On the clock":"Not on the clock"}</div><div class="cn">${o?E(o.task_name||o.job_name||"Working"):"Tap one of your tasks, then ▶ Start"}</div></div>
+        <div class="clk ${o?"on":""}"><div class="ct"><div class="cl">${o?"On the clock":"Not on the clock"}</div><div class="cn">${o?E(o.task_name||o.job_name||"Working"):"Tap your task, then ▶ Start"}</div></div>
           ${o?`<span class="tm" id="sbTm">${E(clockTxt(o))}</span><button type="button" data-cstop>Stop</button>`:""}</div>
         <section><h2>Your tasks <span>${mineL.filter(x=>x.a.status!=="qc").length} to do${mineL.some(x=>x.a.status==="qc")?` · ${mineL.filter(x=>x.a.status==="qc").length} waiting for Kyle to check`:""}</span></h2>
           ${mineL.length?`<div class="mine">${mineL.map(cardM).join("")}</div>`:`<div class="none">Nothing on you right now - ask Kyle what's next.</div>`}
           <button type="button" class="else" data-celse>+ I'm doing something else</button></section>
-        <section class="rest"><h2>The rest of the shop <span>look only</span></h2>
-          <div class="sbg">${P.map(p=>{ const L=C.filter(x=>x.a.status!=="qc"&&wl(x.a).includes(p)), off=offToday(p); return `<div class="col${off?" off":""}"><div class="ch"><span class="n">${L.length||""}</span><b>${E(p)}</b><span>${off?"Off today":E(roleOf(p).split(" · ")[0]||"")}</span></div><div class="cb">${L.length?L.map(card).join(""):`<div class="emp">Nothing yet</div>`}</div></div>`; }).join("")}</div></section>
       </div>`;
     clock();
-    const st=main.querySelector("[data-cstop]"); if(st) st.onclick=async()=>{ st.disabled=true; try{ await PU().punchOut(); }catch(e){} draw(); };
+    const st=main.querySelector("[data-cstop]"); if(st) st.onclick=async()=>{ await stopSheet(); draw(); };
     main.querySelector("[data-celse]").onclick=()=>{ if(PU()) PU().addMyWork(); };
     ov.querySelectorAll(".sbc").forEach(wireCard);
   }
@@ -488,6 +500,7 @@ window.gvcBoard=async function(opt){
     document.body.appendChild(s);
     const box=s.querySelector(".dstp");
     const drawSteps=()=>{ if(!box) return; const L=steps(a), dn=L.filter(x=>ticked(a,x)).length;
+      if(L.length===1&&!ticked(a,L[0])){ box.innerHTML=`<div class="ddesc">${E(L[0])}</div>`; return; }   // one line = a description, not a checklist (Dec 8)
       box.innerHTML=`<div class="lbl">What needs doing${L.length>1?` - ${dn} of ${L.length} done`:""}</div>`+L.map((x,k)=>{ const t=ticked(a,x);
         return `<button type="button" class="stp${t?" on":""}" data-stp="${k}" ${canTick()&&!look?"":"disabled"} aria-pressed="${t?"true":"false"}"><span class="bx">${t?"✓":""}</span><span class="tw"><span class="tx">${E(x)}</span>${t&&t.by?`<i>${E(t.by)}</i>`:""}</span></button>`; }).join("");
       box.querySelectorAll("[data-stp]").forEach(b=>b.onclick=async()=>{ const st=L[+b.dataset.stp], was=!!ticked(a,st);
@@ -507,7 +520,7 @@ window.gvcBoard=async function(opt){
       s.remove(); if(!(await deleteTask(jid,tid))) toast("Couldn't delete that task."); await reload(); };
     q("[data-x]").onclick=()=>s.remove();
     if(q("[data-cstart]")) q("[data-cstart]").onclick=async()=>{ s.remove(); try{ await PU().punchIn(jid,tid); }catch(e){} await reload(); };
-    if(q("[data-cstop]")) q("[data-cstop]").onclick=async()=>{ s.remove(); try{ await PU().punchOut(); }catch(e){} await draw(); };
+    if(q("[data-cstop]")) q("[data-cstop]").onclick=async()=>{ s.remove(); await stopSheet(); await draw(); };
     if(q("[data-cdraw]")) q("[data-cdraw]").onclick=()=>{ s.remove(); if(window.jpFresh) window.jpFresh(); openJobParts(jnum(j.name),j.name,"board"); };
   }
   BOARD={draw,reload,close,home};
