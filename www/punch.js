@@ -260,10 +260,12 @@ function splitSheet(was,j){
     if(pe-c>60e3) seg.push({a:null,s:c,e:pe}); else if(seg.length) seg[seg.length-1].e=pe;
     if(!seg.length) return;
     const row=x=>({task_id:x.a?x.a.id:null,task_name:x.a?x.a.name:null,start_at:x.s.toISOString(),end_at:x.e.toISOString(),edited_at:new Date().toISOString()});
+    /* Dec 8 (audit): add the extra pieces first, then shorten the original - if a step fails, no time is lost */
+    let added=[];
+    if(seg.length>1){ const ins=await sb.from("gvc_punches").insert(seg.slice(1).map(x=>({who:P.who,job_id:P.job_id,job_name:P.job_name,...row(x),note:"split from a whole-job punch"}))).select("id");
+      if(ins.error){ toast("Couldn't split the time (nothing changed): "+ins.error.message); return; } added=(ins.data||[]).map(x=>x.id); }
     const u=await sb.from("gvc_punches").update(row(seg[0])).eq("id",P.id);
-    if(u.error){ toast("Couldn't split the time: "+u.error.message); return; }
-    if(seg.length>1){ const ins=await sb.from("gvc_punches").insert(seg.slice(1).map(x=>({who:P.who,job_id:P.job_id,job_name:P.job_name,...row(x),note:"split from a whole-job punch"})));
-      if(ins.error) toast("Couldn't save all of the split: "+ins.error.message); }
+    if(u.error){ if(added.length) await sb.from("gvc_punches").delete().in("id",added); toast("Couldn't split the time (nothing changed): "+u.error.message); return; }
     for(const aid of fin) await setTask(j.id,aid,finishTask,`${(T.find(t=>t.id===aid)||{}).name||"Task"}: ${isCrew()?"done - for Kyle to check":"Done"} (${me()})`);
     delete jobPunches[j.id]; render();
     toast(`Saved ${parts.map(x=>`${x.h}h ${x.a.name}`).join(", ")||"time on "+j.name}${fin.length?` · ${fin.length} finished`:""}`);

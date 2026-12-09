@@ -435,8 +435,8 @@ async function loadDid(D){
     // board moves from the job logs: "<who> took ...", "<who> finished ...", "... put back"
     const jl=[...(typeof jobs!=="undefined"?jobs:[]),...(typeof archivedJobs!=="undefined"?archivedJobs:[])];
     jl.forEach(j=>(j.log||[]).forEach(l=>{ const t=String(l.text||""); if(!l.at||!/\(shop board\)|punched in on/.test(t)) return; const d=dayOfTs(l.at); if(d<past[0]||d>past[past.length-1]) return;
-      const m=t.match(/^(\S+) (took|finished|punched in on) "?(.+?)"?( - to check)? \(shop board\)$/)||t.match(/^(\S+) (punched in on) (.+)$/); if(!m) return;
-      const who=m[1], verb=m[2]==="took"?"Given":m[2]==="finished"?"Finished":null; if(!verb) return;
+      const m=t.match(/^(\S+) (took|given|finished|punched in on) "?(.+?)"?( - to check)? \(shop board\)$/)||t.match(/^(\S+) (punched in on) (.+)$/); if(!m) return;
+      const who=m[1], verb=m[2]==="took"||m[2]==="given"?"Given":m[2]==="finished"?"Finished":null; if(!verb) return;
       const L=out[who+"|"+d]=out[who+"|"+d]||{work:{},moves:[]}; L.moves.push(`${verb}: ${m[3]}`); }));
     DID=out; didRange=rng; didAt=Date.now(); didErr="";
   }catch(e){ console.warn("did",e); didErr=String(e&&e.message||e); didRange=rng; didAt=Date.now(); }
@@ -447,7 +447,38 @@ function didHtml(p,d){ const today=iso(new Date()); if(d>today) return ""; if(di
   const W=Object.values(L.work).sort((a,b)=>b.ms-a.ms), tot=W.reduce((s,w)=>s+w.ms,0);
   return `<div class="pdid"><div class="pdh">${d===today?"Done so far":"Did"} · ${fh(tot/36e5)}</div>${W.map(w=>`<div class="pdr"><b>${esc(w.name)}</b> <span>${fh(w.ms/36e5)}${w.open?" · on it":""}</span>${w.job?`<small>${esc(window.jobNum&&jobNum(w.job)||w.job)}</small>`:""}${w.notes.map(n=>`<i>"${esc(n)}"</i>`).join("")}</div>`).join("")}
     ${L.moves.length?`<div class="pdm">${L.moves.map(esc).join("<br>")}</div>`:""}</div>`; }
+/* Week = the shop board (who is on what right now) + what each person actually did each day (Kyle, Dec 8).
+   Assigning happens on the shop board only, so it isn't kept in two places. The old hour-by-hour schedule
+   (renderSched below) is no longer shown; days off still live here. */
+function boardNow(p){ const out=[]; (typeof jobs!=="undefined"?jobs:[]).forEach(j=>(j.assemblies||[]).forEach(t=>{
+  if(!t.board||t.status==="done") return; const W=String(t.who||"").split(/\s*,\s*/).filter(Boolean); if(!W.includes(p)) return;
+  out.push({j,t,with:W.filter(w=>w!==p)}); })); return out; }
 function renderWeek(){
+  const B=$("#board"); B.className="wkv"; B.style.gridTemplateColumns="";
+  if(!planLoaded){ B.innerHTML=`<div class="lbl" style="padding:20px">Loading…</div>`; return; }
+  const D=weekDays(), today=iso(new Date()); loadDid(D);
+  const ws=fromIso(D[0]), we=fromIso(D[D.length-1]);
+  const rng=`${ws.toLocaleDateString("en-CA",{month:"short",day:"numeric"})} – ${we.toLocaleDateString("en-CA",{month:"short",day:"numeric"})}`;
+  const stl=t=>t.status==="qc"?" · to check":t.status==="prog"?" · on it":"";
+  const jn=j=>(window.jobNum&&jobNum(j.name))||j.name;
+  let h=`<div class="pbar ptop"><button class="btn sm" data-wk="-1" aria-label="Previous week">‹</button><button class="btn sm" data-wk="0">This week</button><button class="btn sm" data-wk="1" aria-label="Next week">›</button>
+     <span class="prng" style="font-weight:600;margin:0 6px">${rng}</span><button class="btn sm ${weekend?"primary":""}" id="pWe">Sat/Sun</button>
+     <span style="flex:1"></span><button class="btn sm" id="pBoard">Open the shop board</button></div>
+   <div class="lbl" style="margin:2px 0 8px">Who's on what comes from the shop board. Each day shows what people punched in on, their notes, and what they were given or finished.</div>
+   <div class="pwrap"><table class="pg" style="--ncrew:${CREW.length}"><thead><tr><th class="day"></th>${CREW.map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>`;
+  if(wk===0) h+=`<tr><th class="day today">On the<br>board now</th>${CREW.map(p=>{ const L=boardNow(p);
+    return `<td>${L.length?L.map(x=>`<div class="pdr" style="margin:3px 0"><b>${esc(x.t.name)}</b><small style="display:block;color:var(--muted)">${esc(jn(x.j))}${stl(x.t)}${x.with.length?" · with "+esc(x.with.join(", ")):""}</small></div>`).join(""):`<span class="lbl">Nothing on the board</span>`}</td>`; }).join("")}</tr>`;
+  D.forEach(d=>{ h+=`<tr><th class="day ${d===today?"today":""}">${dlabel(d).replace(", ","<br>")}${d===today?"<br>today":""}</th>`+CREW.map(p=>{
+    if(isOff(p,d)) return `<td class="off"><div class="ld"><span>Day off</span><button data-off="${p}|${d}" title="Working this day">undo</button></div></td>`;
+    return `<td><div class="ld"><span></span><button data-off="${p}|${d}" title="Mark ${p} off ${dlabel(d)}">off</button></div>${didHtml(p,d)||(d>today?`<span class="lbl">–</span>`:"")}</td>`; }).join("")+`</tr>`; });
+  h+=`</tbody></table></div>`;
+  B.innerHTML=h;
+  B.querySelectorAll("[data-wk]").forEach(b=>b.onclick=()=>{ const v=+b.dataset.wk; wk=v===0?0:wk+v; render(); });
+  $("#pWe").onclick=()=>{ weekend=!weekend; lsSet("gvc_wk_we",weekend?"1":"0"); render(); };
+  $("#pBoard").onclick=()=>{ cur="sboard"; try{history.replaceState(null,"","#sboard")}catch(e){} render(); window.scrollTo({top:0}); };
+  B.querySelectorAll("[data-off]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); const [p,d]=b.dataset.off.split("|"); toggleOff(p,d); });
+}
+function renderSched(){
   const B=$("#board"); B.className="wkv"; B.style.gridTemplateColumns="";
   if(!planLoaded){ B.innerHTML=`<div class="lbl" style="padding:20px">Loading the plan…</div>`; return; }
   loadDid(weekDays());
@@ -589,6 +620,7 @@ window.planLines=function(){ if(!planLoaded) return [];
     return out; }catch(e){ return []; } };
 /* "Colton · done Mon end of day" for a job card: people on its open tasks and when the last scheduled one finishes. */
 window.jobEta=function(jid){
+  return null;   // the hour-by-hour schedule is no longer kept (Dec 8) - no finish time made from it
   if(!planLoaded) return null;
   try{
     const {M,R}=MC(); const today=iso(new Date()), tn=dnum(today);

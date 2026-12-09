@@ -57,16 +57,31 @@ function guessTI(gj){
   const map=plan().tiMap||{}; if(map[gj.id]&&tiJobs.some(x=>x.id===map[gj.id])) return map[gj.id];
   const m=String(gj.name).match(/\b(\d{4})\s*([a-z]{0,2})\b/i);
   if(m){ const n=m[1], suf=(m[2]||"").toLowerCase(); const c=tiJobs.filter(x=>String(x.name).replace(/\s/g,"").toLowerCase().startsWith(n));
-    const ex=c.find(x=>String(x.name).replace(/\s/g,"").toLowerCase()===n+suf); if(ex) return ex.id; if(c.length) return c[0].id; }
+    const ex=c.find(x=>String(x.name).replace(/\s/g,"").toLowerCase()===n+suf); if(ex) return ex.id; if(c.length===1) return c[0].id;
+    return "";   // Dec 8 (audit): a job number with no clear match stays empty for Kyle to pick - never a look-alike job (2020G went to Stock truck)
+  }
   const gw=words(gj.name); let best=null,bs=0;
   tiJobs.forEach(x=>{ const tw=words(x.name+" "+x.description); const s=gw.filter(w=>tw.some(t=>lev1(w,t))).length; if(s>bs){bs=s;best=x.id;} });
-  return best;
+  return bs>=2?best:"";   // a single shared word isn't enough
 }
 const MONTHS=["january","february","march","april","may","june","july","august","september","october","november","december"];
 function shopJob(d){ const mo=MONTHS[P().fromIso(d).getMonth()]; const hit=tiJobs.find(x=>{ const t=(x.name+" "+x.description).toLowerCase(); return t.includes("shop")&&(t.includes(mo)||t.includes(mo.slice(0,3)+" ")||t.endsWith(mo.slice(0,3))); }); return hit?hit.id:""; }
 
-/* ---------- suggestion from the week plan ---------- */
+/* ---------- suggestion: Kyle's actual punches for the day (Dec 8 - the hour-by-hour plan isn't kept any more).
+   The old plan-based guess is only used for a day with no punches. ---------- */
+let PUN={}, punAt=0, punBusy=false;
+async function loadPun(){ if(punBusy||Date.now()-punAt<60e3||typeof sb==="undefined"||!sb) return; punBusy=true;
+  try{ const r=await sb.from("gvc_punches").select("job_id,job_name,task_name,start_at,end_at").eq("who",ME).gte("start_at",new Date(Date.now()-35*864e5).toISOString());
+    if(!r.error){ const out={}; (r.data||[]).forEach(x=>{ const d=iso(new Date(x.start_at)); (out[d]=out[d]||[]).push(x); }); PUN=out; punAt=Date.now(); if(typeof cur!=="undefined"&&cur==="time") render(); } }
+  catch(e){} finally{ punBusy=false; } }
 function suggest(d){
+  const L=PUN[d]||[];
+  if(L.length){ const by={};
+    L.forEach(x=>{ const ms=window.paidMs?window.paidMs(x.start_at,x.end_at):(+new Date(x.end_at||Date.now())-+new Date(x.start_at)); const h=ms/36e5; if(h<0.01) return;
+      const gj=x.job_id&&x.job_id!=="dec-shop-2026"&&!/^dec-shop|shop-/.test(x.job_id)?x.job_id:null; const key=gj||"__shop";
+      const g=by[key]=by[key]||{gj,h:0,names:[]}; g.h+=h; const nm=x.task_name||x.job_name||""; if(nm&&!g.names.includes(nm)) g.names.push(nm); });
+    return Object.entries(by).map(([key,g])=>{ const gjob=g.gj&&jobs.find(j=>j.id===g.gj);
+      return {id:rid(),gj:g.gj,ti:gjob?(guessTI(gjob)||""):shopJob(d),h:r4(g.h),note:g.names.join(", ")}; }); }
   const G=P(); if(!G||!G.loaded()) return [];
   const {M,R}=G.mc(); const ids=(M.S[ME]||{})[d]||[]; const by={};
   ids.forEach(k=>{ const t=M.T[k], r=R[ME][k]; if(!t||!r) return; const h=r.w; if(h<0.01) return;
@@ -105,6 +120,7 @@ const jobOpts=(sel,d)=>{ const keep=activeTI(d); if(sel) keep.add(sel); const L=
 const QUICK=[["Meeting","shop"],["Drawings / office","shop"],["Shop cleanup","shop"],["Parts run","shop"],["Helping the crew","shop"]];
 
 function renderTime(){
+  loadPun();
   const B=$("#board"); B.className="tmv"; B.style.gridTemplateColumns="";
   if(!P()||!P().loaded()||!tiLoaded){ B.innerHTML=`<div class="lbl" style="padding:20px">Loading your time…</div>`; return; }
   const D=weekDates(), today=todayIso(), G=P();
@@ -188,9 +204,12 @@ async function doSend(skipClash){
   const days=b.days.filter(d=>!skip.has(d)); let n=0;
   for(const d of days){
     const r=T()[d]; if(!r) continue;
-    if((r.sentIds||[]).length){ const del=await sb.from("time_entries").delete().in("id",r.sentIds); if(del.error){ tmsg="Couldn't replace "+P().dlabel(d)+": "+del.error.message; break; } }
+    /* Dec 8 (audit): save the new rows FIRST, then remove the old ones - a failure part way never loses hours.
+       If the old ones can't be removed, take the new ones back out so nothing is doubled. */
     const rows=b.rows.filter(x=>x.date===d).map(x=>({id:rid(),...x}));
-    const ins=await sb.from("time_entries").insert(rows); if(ins.error){ tmsg="Couldn't send "+P().dlabel(d)+": "+ins.error.message; break; }
+    const ins=rows.length?await sb.from("time_entries").insert(rows):{error:null}; if(ins.error){ tmsg="Couldn't send "+P().dlabel(d)+": "+ins.error.message+" (nothing changed)"; break; }
+    if((r.sentIds||[]).length){ const del=await sb.from("time_entries").delete().in("id",r.sentIds);
+      if(del.error){ if(rows.length) await sb.from("time_entries").delete().in("id",rows.map(x=>x.id)); tmsg="Couldn't replace "+P().dlabel(d)+": "+del.error.message+" (the old entries are still there)"; break; } }
     r.sentIds=rows.map(x=>x.id); r.sent=new Date().toISOString(); r.changed=false; n++;
   }
   await P().save(); await loadTI();

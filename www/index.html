@@ -573,6 +573,15 @@ const inCol=(j,k)=>!ONGOING(j)&&(j.stage===k||alsoIn(j).includes(k));
 const offOrders=j=>(offStage(j)||ONGOING(j))?(j.suppliers||[]).filter(x=>ACTIVE(x)&&SUP_COL[x.status]&&(x.status!=="received"||recvToday(x))):[];
 /* a job sitting in the Received stage drops off the board the day after everything came in */
 const recvStale=j=>j.stage==="recv"&&!(j.suppliers||[]).filter(ACTIVE).some(x=>x.status!=="received"||recvToday(x));
+/* The Orders stage is worked out from the job's order lines (its POs), not stored (Kyle, Dec 8): a job is as far along as
+   its slowest open order. A line not sent yet keeps it in Preparing Order. No open lines -> the stage as saved. */
+const ORANK={quote:1,prod:2,pickup:3,arrived:4,recv:5};
+const orderStageOf=j=>{
+  if(!j||ONGOING(j)||!ORDER_STAGES.includes(j.stage)||j.id==="inventory") return j&&j.stage;
+  const a=(j.suppliers||[]).filter(ACTIVE); if(!a.length) return j.stage;
+  if(a.some(x=>!SUP_COL[x.status])) return "prep";
+  return a.map(x=>SUP_COL[x.status]).sort((p,q)=>ORANK[p]-ORANK[q])[0];
+};
 const onOrdersBoard=j=>(!ONGOING(j)&&ORDER_STAGES.includes(j.stage)&&!recvStale(j))||offOrders(j).length>0;
 /* when the last open order on a job is counted / marked received, the job moves to the Shop floor (Fabrication).
    Not for the standing INV job. Returns true if it moved. (Kyle, 2026-11-04) */
@@ -1570,6 +1579,10 @@ function paintPickupAdvance(data){
 function allDoneAdvance(data){
   if(!data||!FAB_STAGES.includes(data.stage)) return;
   const a=data.assemblies||[]; if(!a.length||!a.every(x=>x.status==="done")) return;
+  /* Dec 8 (audit): finished tasks aren't a finished job - stay put while orders or NCRs are still open (1086WT went Done
+     with PO-1011/1013 open). Kyle can still mark it Done by hand. */
+  const openOrd=(data.suppliers||[]).some(x=>ACTIVE(x)&&x.status!=="received"), openNcr=(()=>{ try{ return !!window.ncrOpenN&&window.ncrOpenN(data)>0; }catch(e){ return false; } })();
+  if(openOrd||openNcr) return;
   data.stage="done"; data.log=[...(data.log||[]),{at:new Date().toISOString(),text:"All tasks done - moved to Shop floor: Done"}];
 }
 /* a job on the shop floor always has at least one task so it can be assigned (Kyle, 2026-11-04) */
@@ -1593,7 +1606,7 @@ async function saveJob(id,data){
     if(r.error) throw r.error;
     if(r.data&&r.data[0]) jobVer[id]=r.data[0].updated_at;
   }
-  const row={id,...data}; jobs=jobs.filter(x=>x.id!==id); archivedJobs=archivedJobs.filter(x=>x.id!==id);
+  const row={id,...data}; row.stage=orderStageOf(row); jobs=jobs.filter(x=>x.id!==id); archivedJobs=archivedJobs.filter(x=>x.id!==id);
   (row.archived?archivedJobs:jobs).push(row);
   const wasOpen=openId===id; render();
   if(wasOpen&&openId===id){ const n=document.getElementById("dlgStale"); if(n) n.remove(); drawDlg(); }
@@ -1632,7 +1645,7 @@ async function loadJobs(){
   const { data, error } = await sb.from("gvc_jobs").select("id,data,updated_at");
   if(error){ $("#status").textContent="Couldn't load the board: "+error.message; return; }
   (data||[]).forEach(r=>{ jobVer[r.id]=r.updated_at; });
-  const all=(data||[]).map(r=>({id:r.id,...r.data})).map(j=>({...j,stage:SIDX[j.stage]!=null?j.stage:"prep"})); jobs=all.filter(j=>!j.archived); archivedJobs=all.filter(j=>j.archived);
+  const all=(data||[]).map(r=>({id:r.id,...r.data})).map(j=>({...j,stage:SIDX[j.stage]!=null?j.stage:"prep"})).map(j=>({...j,stage:orderStageOf(j)})); jobs=all.filter(j=>!j.archived); archivedJobs=all.filter(j=>j.archived);
   render(); widgetRefresh(); autoArchive();
 }
 /* Done jobs move to Finished jobs (the archive) the day after they were finished - same rule as Received orders.
@@ -1643,7 +1656,7 @@ async function autoArchive(){
   try{
     const sod=new Date(); sod.setHours(0,0,0,0);
     const when=j=>j.doneAt||([...(j.log||[])].reverse().find(l=>/\bDone\b/.test(l.text||""))||{}).at||null;
-    const due=jobs.filter(j=>j.stage==="done"&&j.id!=="inventory"&&!/^INV\b/i.test(j.name||"")&&!j.sample&&when(j)&&new Date(when(j))<sod);
+    const due=jobs.filter(j=>j.stage==="done"&&!(j.suppliers||[]).some(x=>ACTIVE(x)&&x.status!=="received")&&!(()=>{ try{ return !!window.ncrOpenN&&window.ncrOpenN(j)>0; }catch(e){ return false; } })()&&j.id!=="inventory"&&!/^INV\b/i.test(j.name||"")&&!j.sample&&when(j)&&new Date(when(j))<sod);
     for(const j0 of jobs.filter(j=>FAB_STAGES.includes(j.stage)&&!(j.assemblies||[]).length&&!j.sample)){ const j=structuredClone(j0); const id=j.id; delete j.id;
       try{ await saveJob(id,j); }catch(e){} }
     for(const j0 of due){ const j=structuredClone(j0); const id=j.id; delete j.id; const now=new Date().toISOString();
@@ -1654,7 +1667,11 @@ async function autoArchive(){
 function showLogin(msg,bad){ $("#login").hidden=false; $("#app").hidden=true; $("#chatFab").hidden=true; $("#chatP").classList.remove("on"); if(msg){ $("#lMsg").textContent=msg; $("#lMsg").className="msg"+(bad?" bad":""); } }
 async function startApp(){
   // the shop login (role 'board', supabase/shop-board.sql): the task board is the whole app - no menus, chat or drawings (Kyle, Dec 1)
-  try{ const r0=await sb.rpc("gvc_me"); if(r0.data&&r0.data.role==="board"&&window.gvcBoardMode){ window.ME=r0.data; db=sb; window.gvcBoardMode(); return; } }catch(e){}
+  try{ const r0=await sb.rpc("gvc_me"); if(r0.data&&r0.data.role==="board"){
+    // board.js may not have loaded yet - wait for it rather than falling through to the full app (audit, Dec 8: the TV showed Kyle's Home)
+    for(let i=0;i<100&&!window.gvcBoardMode;i++) await new Promise(r=>setTimeout(r,100));
+    window.ME=r0.data; db=sb; if(window.gvcBoardMode){ window.gvcBoardMode(); return; }
+    showLogin("The shop board didn't load - reload the page.",true); return; } }catch(e){}
   // Dec 2: only sign out when the server really says "not on the list" - a wifi blip / phone waking up used to
   // fail this call and sign the person out (Colton kept getting kicked). Anything else: retry, never sign out.
   let key=null, error=null;
@@ -1899,9 +1916,9 @@ function autoTodosCore(){
   const items=crewItems().filter(x=>x.a.status!=="done");
   const idle=CREW.filter(c=>c!=="Kyle"&&!items.some(x=>whoList(x.a).includes(c)));
   // "pcs sitting flat could be bent" left the To do (Kyle, Nov 10) - it's on Inventory > Bend list
-  if(idle.length) add(`Give work to ${idle.join(", ")}`,"var(--orange)",{view:"crew"});
+  if(idle.length) add(`Give work to ${idle.join(", ")}`,"var(--orange)",{view:"sboard"});
   const un=items.filter(x=>!whoList(x.a).length&&!finalLocked(x.j,x.a));
-  if(un.length) add(`Assign ${un.length} assembl${un.length>1?"ies":"y"} (${[...new Set(un.map(x=>x.j.name))].join(", ")})`,"var(--orange)",{view:"crew"});
+  if(un.length) add(`Give out ${un.length} task${un.length>1?"s":""} on the board`,"var(--orange)",{view:"sboard"});   // Dec 8: no job names in the title (they got stripped to "(, , )"); the board shows which
   const hidden=new Set(todos.filter(t=>t.source==="auto").map(t=>t.text));
   // "Review Russel's quote #N" is left out while an open to-do already talks about quote N (Nov 10: it showed twice)
   const openTx=todos.filter(t=>t.source!=="auto"&&!t.done_at).map(t=>String(t.text||""));
@@ -2057,7 +2074,7 @@ function todoRow(o){
   if(o.ncr&&o.job) btns.push(`<button class="btn sm" type="button" data-tdn="${esc(o.job)}">Open NCR</button>`);
   else if(act.startsWith("NCR")&&j0) btns.push(`<button class="btn sm" type="button" data-tdn="${esc(j0.id)}">Open NCRs</button>`);
   if(act==="Bend"&&o.job) btns.push(`<button class="btn sm" type="button" data-tdt="${esc(o.job)}">Open tasks</button>`);
-  if(o.view) btns.push(`<button class="btn sm" type="button" data-view="${esc(o.view)}">Open ${esc(o.view)}</button>`);
+  if(o.view) btns.push(`<button class="btn sm" type="button" data-view="${esc(o.view)}">Open ${esc(({sboard:"the shop board",crew:"the week plan"})[o.view]||o.view)}</button>`);
   js.forEach(j=>btns.push(`<button class="btn sm ghost" type="button" data-job="${esc(j.id)}">Open ${esc(window.jobNum&&window.jobNum(j.name)||j.name)}</button>`));
   return `<div class="ti tx${open?" open":""}" style="--c:${o.c}"><button class="ck" type="button" ${o.done} title="${o.auto?"Done / hide":"Mark done"}" aria-label="Done: ${esc(o.text)}">✓</button><span class="bar"></span>
     <div class="body"><button type="button" class="txh" data-tdk="${esc(o.key)}" aria-expanded="${open}">

@@ -466,7 +466,7 @@ function moreMenu(){
   /* crew More (Dec 8, Kyle - simplify): the three ways to report something + their supply requests + sign out.
      The board, Drawings and Time are tabs; counting lives on the task; NCR / revision lists, inventory, messages and finished jobs are Kyle's. */
   const CREWOK=["rprob","supplies","ridea","requests","signout"];
-  const PARTSOK=["porders","msgs","inv","staging","archive","theme","soon","signout"];   // Robin: no time clock, My time, Count or requests (Kyle, Nov 6)
+  const PARTSOK=["porders","msgs","inv","archive","theme","signout"];   // Staging kits + Coming later hidden until they work (audit, Dec 8)   // Robin: no time clock, My time, Count or requests (Kyle, Nov 6)
   const role=window.ME&&ME.role;
   const items2=role==="crew"?items.filter(x=>CREWOK.includes(x[0])):role==="parts"?PARTSOK.map(k=>items.find(x=>x[0]===k)).filter(Boolean):items.filter(x=>!["mytime","staging","soon","pos","porders","requests","rprob","ridea","board"].includes(x[0]));   // Kyle: the shop board is the Board tab now (Dec 8); the week plan moved here   // Kyle: those three are tabs inside Purchasing now
   /* grouped (redesign stage 6, Kyle Nov 14): everyday work first, then purchasing, then tools & settings.

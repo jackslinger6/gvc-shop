@@ -163,12 +163,12 @@ const colorOf=jid=>{ const C=window.JOB_COLORS||["#2f8ff0","#ff8a2a","#3ad06b","
 
 /* ---------- one change to one task ---------- */
 function applyLocal(a,action,who){ const now=new Date().toISOString();
-  if(action==="take"){ a.who=who; if(a.status!=="bend") a.status="prog"; a.takenAt=now; }
+  if(action==="take"){ a.who=who; if(a.status!=="bend"&&a.status!=="prog") a.status="ready"; a.takenAt=now; }   // assigning never starts a clock (Dec 8)
   else if(action==="release"){ a.who=""; a.status=a.status==="bend"?"bend":"ready"; }
   else if(action==="finish"){ a.status="qc"; a.finishedBy=who||wl(a)[0]||""; a.finishedAt=now; }
   else if(action==="checked"){ a.status="done"; a.checkedAt=now; }
   else if(action==="redo"){ a.status="prog"; } }
-const logText=(a,action,who)=>({take:`${who} took "${a.name}"`,release:`"${a.name}" put back (open)`,finish:`${who||"?"} finished "${a.name}" - to check`,checked:`"${a.name}" checked - done`,redo:`"${a.name}" sent back - not finished`})[action]+" (shop board)";
+const logText=(a,action,who)=>({take:`${who} given "${a.name}"`,release:`"${a.name}" put back (open)`,finish:`${who||"?"} finished "${a.name}" - to check`,checked:`"${a.name}" checked - done`,redo:`"${a.name}" sent back - not finished`})[action]+" (shop board)";
 async function editTask(jid,tid,action,who){
   const r=await sb.rpc("gvc_board_task",{p_job:jid,p_task:tid,p_action:action,p_who:who||null});
   if(!r.error) return true;
@@ -184,7 +184,6 @@ async function editTask(jid,tid,action,who){
     if(u.error){ toast("Couldn't save: "+u.error.message); return false; }
     if(u.data&&u.data.length){
       try{ const jn=d.name||"";
-        if(action==="take") await sb.rpc("gvc_punch_in",{p_who:who,p_job:jid,p_task:tid,p_job_name:jn,p_task_name:a.name});
         if(action==="release"||action==="finish"){ for(const p of before){ const o=await sb.from("gvc_punches").select("id,task_id").eq("who",p).is("end_at",null).maybeSingle(); if(o.data&&o.data.task_id===tid) await sb.rpc("gvc_punch_out",{p_who:p}); } }
       }catch(e){}
       return true; }
@@ -268,7 +267,7 @@ window.gvcPhotoTask=async function(o={}){
       <div class="rw"><button type="button" id="ptPh">📷 Add photo</button><button type="button" id="ptTalk">🎤 Tell Claude what to do</button></div>
       <label class="l" for="ptDesc">What needs doing</label><textarea id="ptDesc" placeholder="e.g. Grind the weld flush on the driver side hinge, see photo">${E(f.desc)}</textarea>${f.heard?`<button type="button" id="ptHeard" class="hd">What you said ▾</button><div id="ptHeardTx" class="hdt" hidden>${E(f.heard)}</div>`:""}
       <label class="l" for="ptName">Short name on the board</label><input id="ptName" placeholder="${E(autoName()||"e.g. Grind hinge weld")}" value="${E(f.name)}" autocomplete="off">
-      <label class="l">Who (optional - leave open so anyone can take it)</label><div class="who">${people().map(p=>`<button type="button" data-w="${E(p)}" class="${f.who.includes(p)?"on":""}" aria-pressed="${f.who.includes(p)}">${E(p)}</button>`).join("")}</div>
+      <label class="l">Who (optional - leave it blank and give it out on the board later)</label><div class="who">${people().map(p=>`<button type="button" data-w="${E(p)}" class="${f.who.includes(p)?"on":""}" aria-pressed="${f.who.includes(p)}">${E(p)}</button>`).join("")}</div>
       <div class="msg" id="ptMsg"></div>
       <div class="bcfa"><button type="button" class="go" id="ptMore">Save &amp; add another</button><button type="button" id="ptSave">Save &amp; close</button><button type="button" data-x>Cancel</button></div></div>`;
     const q=s=>sh.querySelector(s);
