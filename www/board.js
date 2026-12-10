@@ -226,6 +226,15 @@ async function mutateJob(jid,fn,logText){
     if(u.data&&u.data.length) return true; }
   toast("Couldn't save - the job kept changing. Try again."); return false;
 }
+window.mutateJob=mutateJob;   // the bend list's Report a problem saves through this (it lives inside this file's closure - Dec 10 fix)
+/* how much of a bend task is still unbent - for the Done check (Kyle, Dec 10: Aaron tapped Done twice with the bending half done) */
+async function bendLeft(a){
+  const P=(a&&a.parts)||[]; if(!P.length) return null;
+  const r=await sb.from("gvc_job_parts").select("job_no,part_no,qty,bent_qty").in("job_no",[...new Set(P.map(p=>p.job_no))]); if(r.error) return null;
+  const by={}; (r.data||[]).forEach(x=>by[x.job_no+"|"+x.part_no]=x);
+  let total=0, done=0; P.forEach(p=>{ const x=by[p.job_no+"|"+p.part_no]; if(!x) return; const q=+x.qty||0; total+=q; done+=Math.min(q,+x.bent_qty||0); });
+  return total?{total,done}:null;
+}
 async function deleteTask(jid,tid){
   let gone=null, pos=0;
   const ok=await mutateJob(jid,d=>{ const i=(d.assemblies||[]).findIndex(x=>x.id===tid); if(i<0) return false; pos=i; gone=d.assemblies[i]; d.assemblies=d.assemblies.filter((_,k)=>k!==i); },"Deleted a task (shop board)");
@@ -547,7 +556,9 @@ window.gvcBoard=async function(opt){
     s.querySelectorAll("[data-ph]").forEach(im=>im.onclick=e=>{ e.stopPropagation(); im.classList.toggle("full"); });
     s.querySelectorAll("[data-take]").forEach(b=>b.onclick=()=>{ const p=b.dataset.take; if(who.length===1&&who[0]===p){ s.remove(); return; } act("take",p); });
     const q=x=>s.querySelector(x);
-    if(q("[data-fin]")) q("[data-fin]").onclick=()=>act("finish",who[0]);
+    if(q("[data-fin]")) q("[data-fin]").onclick=async()=>{ let b=null; try{ b=await bendLeft(a); }catch(e){}
+      const txt=(b&&b.done<b.total?`Only ${b.done} of ${b.total} pieces are ticked bent. `:"")+"It goes to Kyle to check and comes off your list.";
+      if(!await confirmIn(`Is "${a.name}" all done?`,txt,"Yes, it's done","Not yet")) return; act("finish",who[0]); };
     if(q("[data-ok]")) q("[data-ok]").onclick=()=>act("checked",null);
     if(q("[data-redo]")) q("[data-redo]").onclick=()=>act("redo",null);
     if(q("[data-rel]")) q("[data-rel]").onclick=()=>act("release",null);
