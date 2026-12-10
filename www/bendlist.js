@@ -40,7 +40,7 @@ css.textContent=`
 .gbl .gbempty{margin-top:12px;padding:14px;border-radius:10px;border:1px dashed #3a3e45;text-align:center;color:var(--muted,#9aa0a8);font-weight:600}.gbl .gblink{background:none;border:0;color:#ff8a2a;font:inherit;text-decoration:underline;cursor:pointer;padding:0}
 body.light .gbl .gbq{background:#fff}body.light .gbl .gbsplit b{color:#14161a}
 .gbl .gbx2b{margin-top:6px}.gbl .gbx2b .dw{margin-left:0}.gbl .gbx2b .dw.pr{border-color:#7a4a1a;color:#ffb36b}.gbl .gbprob{font:700 12px Arial,sans-serif;color:#ffb36b}
-.gbpov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10200;display:flex;align-items:flex-end;justify-content:center}
+.gbpov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10250;display:flex;align-items:flex-end;justify-content:center}
 .gbpbox{background:#1b1f24;color:#e9ebee;width:min(560px,100%);border-radius:14px 14px 0 0;padding:14px;box-sizing:border-box}
 .gbph{display:flex;justify-content:space-between;align-items:center;font-size:17px}.gbpp{font:700 16px Arial,sans-serif;margin:8px 0}.gbpp small{display:block;font-weight:400;color:#9aa0a8;font-size:12.5px}
 .gbpq{display:flex;flex-wrap:wrap;gap:6px}.gbpq button{min-height:40px;border-radius:999px;border:1px solid #3a3e45;background:transparent;color:inherit;font:600 13.5px Arial,sans-serif;padding:0 12px;cursor:pointer}.gbpq button.on{background:#ff8a2a;border-color:#ff8a2a;color:#1b0f05}
@@ -132,7 +132,9 @@ function problemSheet(g,a){
     <div class="gbpf"><span class="gbpm" aria-live="polite"></span><button type="button" class="dw" data-px>Cancel</button><button type="button" class="gbscan" data-psend>Send</button></div></div>`;
   document.body.appendChild(ov);
   const ta=ov.querySelector("#gbpTxt"), msg=ov.querySelector(".gbpm");
-  ov.addEventListener("click",async e=>{ const b=e.target.closest("button"); if(e.target===ov||(b&&b.hasAttribute("data-px"))){ ov.remove(); return; }
+  // keep every tap inside the report sheet (Dec 10: tapping the text box also hit Done on the task sheet behind it)
+  ["pointerdown","pointerup","mousedown","mouseup","touchstart","touchend"].forEach(t=>ov.addEventListener(t,e=>e.stopPropagation()));
+  ov.addEventListener("click",async e=>{ e.stopPropagation(); const b=e.target.closest("button"); if(e.target===ov||(b&&b.hasAttribute("data-px"))){ ov.remove(); return; }
     if(b&&b.dataset.pq){ b.classList.toggle("on"); return; }
     if(b&&b.hasAttribute("data-psend")){
       const picks=[...ov.querySelectorAll("[data-pq].on")].map(x=>x.dataset.pq), note=ta.value.trim();
