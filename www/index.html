@@ -14,6 +14,10 @@ try{ if(/Android/i.test(navigator.userAgent)&&location.hostname==="localhost"){ 
 <meta name="apple-mobile-web-app-title" content="GVC Vault">
 <link rel="apple-touch-icon" id="appIcon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
+<!-- Chrome "Install" for the web version (Dec 10): manifest + a do-nothing service worker. Skipped inside the Android app. -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0e1012">
+<script>try{ if("serviceWorker" in navigator && location.hostname!=="localhost") navigator.serviceWorker.register("sw.js"); }catch(e){}</script>
 <script>try{ if(new URLSearchParams(location.search).get("for")==="robin"){ localStorage.setItem("gvc_for","robin"); if(localStorage.getItem("gvc_theme")===null) localStorage.setItem("gvc_theme","girly"); }
   if(localStorage.getItem("gvc_for")==="robin") document.getElementById("appIcon").href="icon-girly-180.png"; }catch(e){}</script>
 <script>
