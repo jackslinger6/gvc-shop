@@ -20,9 +20,8 @@ async function latest(jobNo){ const r=await sb.from("gvc_inspections").select("*
 window.gvcInspect=async function(jobNo){
   const D=await window.gvcAsmData(jobNo);
   if(!D.path){ alert(`There's no whole-truck 3D for ${jobNo} yet, so the inspection can't show the parts.`); return; }
-  const su=await sb.storage.from("gvc-parts").createSignedUrl(D.path,3600); if(!su.data){ alert("Couldn't open the 3D model"); return; }
   const rec=await latest(jobNo);   // open one: carry on; finished one: show its results first, with "Start a new inspection"
-  openAsm3D(su.data.signedUrl,`${jobNo} · Pre-paint inspection`,Object.assign({up:"y",onReady:api=>run(api,jobNo,D,rec)},D.opts));
+  openAsm3D(null,`${jobNo} · Pre-paint inspection`,Object.assign({up:"y",path:D.path,onReady:api=>run(api,jobNo,D,rec)},D.opts));   // Dec 10: device copy (modelcache.js)
 };
 
 function run(api,jobNo,D,rec){

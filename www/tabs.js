@@ -138,6 +138,33 @@ function card(no,name,jid,c){
   return `<button class="dj jgrad ${c?"":"none"}" type="button" style="--c:${col};${jid&&window.jobGrad?jobGrad([jid]):""}" data-dj="${esc(no)}" data-dn="${esc(name||no)}"><span class="dn">${esc(no)}</span>
     <span style="min-width:0"><div class="dt">${esc(rest(name||no))}</div><div class="ds">${c?"Drawings ›":"No drawings loaded yet"}</div></span></button>`;   // Nov 28 review: part counts live inside the job's drawings
 }
+/* ---- 3D models at the top of Drawings (Kyle, Dec 10): every job with a whole-truck 3D, one tap to open it.
+   "On this device" = already saved by modelcache.js, so it opens without downloading. ---- */
+let m3={jobs:null,at:0,saved:new Set(),busy:false};
+function load3D(nums){
+  if(m3.busy||(m3.jobs&&Date.now()-m3.at<120e3)||!window.gvcAsmPath) return;
+  m3.busy=true;
+  Promise.all(nums.map(no=>window.gvcAsmPath(no).then(p=>p?{no,path:p}:null).catch(()=>null)))
+    .then(async r=>{ m3.jobs=r.filter(Boolean); m3.at=Date.now();
+      try{ const info=window.gvcModelCacheInfo?await window.gvcModelCacheInfo():[]; m3.saved=new Set(info.map(x=>x.path)); }catch(e){}
+    }).finally(()=>{ m3.busy=false; if(cur==="drawings") renderDrawings(); });
+}
+function models3DHtml(live,hit){
+  const num=j=>window.jobNum?window.jobNum(j.name):"";
+  load3D([...new Set(live.map(num).filter(Boolean))]);
+  if(!m3.jobs) return `<h4><span>3D MODELS</span><span>LOADING…</span></h4>`;
+  const L=m3.jobs.map(m=>({m,j:live.find(j=>num(j)===m.no)})).filter(x=>x.j&&hit(x.j.name+" 3d model"));
+  if(!L.length) return "";
+  return `<h4><span>3D MODELS</span><span>${L.length}</span></h4><div class="m3g">`+L.map(({m,j})=>{ const col=window.jobColor?window.jobColor(j.id):"#6c727a";
+    return `<button class="m3" type="button" style="--c:${col}" data-m3="${esc(m.no)}"><span class="m3i">${M3I}</span><span style="min-width:0"><div class="dt">${esc(m.no)}</div><div class="ds">${esc(rest(j.name))}</div><div class="m3s">${m3.saved.has(m.path)?"✓ On this device":"Downloads once"}</div></span></button>`; }).join("")+`</div>`;
+}
+const M3I='<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l8.5 4.8v9.4L12 21.5l-8.5-4.8V7.3z"/><path d="M3.5 7.3L12 12l8.5-4.7M12 12v9.5"/></svg>';
+const m3css=document.createElement("style");
+m3css.textContent=`.dw .m3g{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.dw .m3{display:flex;gap:10px;align-items:center;text-align:left;background:linear-gradient(135deg,color-mix(in srgb,var(--c) 22%,#17191d),#15171a 70%);border:1px solid #2a2e34;border-left:4px solid var(--c);border-radius:12px;padding:10px 12px;color:var(--text);font:inherit;cursor:pointer;min-height:64px}
+.dw .m3:active{transform:scale(.985)} .dw .m3 .m3i{color:var(--c);flex:none} .dw .m3 .dt{font:600 15px var(--font-display);letter-spacing:.05em}
+.dw .m3 .m3s{font-size:11.5px;color:#9fd3a9;margin-top:2px}`;
+document.head.appendChild(m3css);
 function renderDrawings(){
   loadCounts(false);
   const B=$("#board"); B.className="home"; B.style.gridTemplateColumns="";
@@ -169,6 +196,7 @@ function renderDrawings(){
   B.innerHTML=`<div class="dw shanim">
     <input type="search" id="dwQ" placeholder="Find a job or a part number…" value="${esc(dwQ)}" autocapitalize="characters">
     ${partHitsHtml()}
+    ${models3DHtml(live,hit)}
     ${html||(searching&&!done&&!(ptHits.q===dwQ.trim()&&ptHits.rows.length)?`<div class="empty2">No job matches "${esc(dwQ)}".</div>`:"")}
     ${searching&&!done?"":""}<button class="fold ${showFin||searching?"open":""}" type="button" id="dwFin" ${searching&&!done?"hidden":""}><span>FINISHED JOBS (${(done.match(/data-dj=/g)||[]).length})</span><span>▶</span></button>
     ${showFin||searching?(done||(searching?"":`<div class="empty2">No finished jobs.</div>`)):""}
@@ -177,6 +205,9 @@ function renderDrawings(){
   const qi=$("#dwQ"); qi.oninput=()=>{ dwQ=qi.value; const p=qi.selectionStart; renderDrawings(); const n=$("#dwQ"); n.focus(); n.setSelectionRange(p,p); };
   B.querySelectorAll("[data-dwn]").forEach(b=>b.onclick=()=>{ const k=b.dataset.dwn; showNone.has(k)?showNone.delete(k):showNone.add(k); renderDrawings(); });
   $("#dwFin").onclick=()=>{ showFin=!showFin; renderDrawings(); };
+  B.querySelectorAll("[data-m3]").forEach(b=>b.onclick=async()=>{ const no=b.dataset.m3; b.disabled=true;
+    try{ await window.gvcOpenTruck3D(no); }finally{ b.disabled=false; }
+    setTimeout(()=>{ m3.at=0; },1000); });   // refresh the "On this device" marks next time
   B.querySelectorAll("[data-dj]").forEach(b=>b.onclick=()=>{ if(window.jpFresh) window.jpFresh(); if(b.dataset.dp&&window.jpSetQ) window.jpSetQ(b.dataset.dp); openJobParts(b.dataset.dj,b.dataset.dn,"drawings"); });
 }
 function renderMyTodo(){

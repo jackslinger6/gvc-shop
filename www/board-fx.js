@@ -376,9 +376,8 @@ async function showModel(){
   if(!M||M.no!==no){
     disposeModel();
     S.sl.innerHTML=`<div class="t1">${E(no)} · ${E(jrest(j.name))}</div><div class="t2">Loading the 3D model…</div><div class="ld">Loading the 3D model…</div>`;
-    let url; try{ const r=await sb.storage.from("gvc-parts").createSignedUrl(`jobs/${no}/model/_assembly.glb`,60*60*12); if(r.error||!r.data) throw r.error||new Error("no model"); url=r.data.signedUrl; }
-    catch(e){ noModel.set(no,Date.now()); return false; }
-    let L, gltf; try{ L=await loadLibs(); gltf=await new Promise((ok,no2)=>L.loader.load(url,ok,undefined,no2)); }catch(e){ noModel.set(no,Date.now()); return false; }
+    // Dec 10: the TV keeps each truck on the device and only downloads it again when a new version is uploaded (modelcache.js)
+    let L, gltf; try{ L=await loadLibs(); const buf=await window.gvcModelBytes(`jobs/${no}/model/_assembly.glb`); gltf=await L.loader.parseAsync(buf.slice(0),""); }catch(e){ noModel.set(no,Date.now()); return false; }
     if(!S) return false;
     const {THREE}=L;
     let renderer; try{ renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:"high-performance"}); }catch(e){ return false; }

@@ -525,8 +525,7 @@ function draw(jobNo,jobName,allRows){
     const r=await sb.storage.from("gvc-parts").createSignedUrl(p.model_path,60*60); if(r.data&&r.data.signedUrl) open3D(r.data.signedUrl,p.part_no+" · 3D",{part:p}); };
   asmPath(jobNo).then(path=>{ if(path) D.querySelectorAll("[data-ot]").forEach(el=>{ el.hidden=false; el.onclick=e=>{ e.stopPropagation(); window.gvcShowOnTruck(jobNo,[el.dataset.ot],el.dataset.ot); }; }); });
   asmPath(jobNo).then(path=>{ const b=$("#jpAsm"); if(!b||!path) return; b.hidden=false;
-    b.onclick=async()=>{ b.disabled=true; const r=await sb.storage.from("gvc-parts").createSignedUrl(path,60*60); b.disabled=false;
-      if(r.data&&r.data.signedUrl) openAsm3D(r.data.signedUrl,jobNo+" · whole assembly",Object.assign({up:"y"},asmOpts(jobNo,rows))); }; });
+    b.onclick=()=>openAsm3D(null,jobNo+" · whole assembly",Object.assign({up:"y",path},asmOpts(jobNo,rows))); });   // Dec 10: opens from the device copy (modelcache.js)
   D.querySelectorAll("[data-j3]").forEach(el=>el.onclick=async()=>{ const p=rows.find(x=>x.id===el.dataset.j3); if(!p||!p.model_path) return;
     el.disabled=true; const r=await sb.storage.from("gvc-parts").createSignedUrl(p.model_path,60*60); el.disabled=false;
     if(!r.data||!r.data.signedUrl){ alert("Couldn't open the 3D model"); return; }
@@ -557,9 +556,14 @@ function asmOpts(jobNo,rows){
    Used by the parts list and by to-dos that carry info.show = {job, pns, bodies, label}. */
 window.gvcShowOnTruck=async function(jobNo,pns,label,bodies){
   const path=await asmPath(jobNo); if(!path){ alert("There's no whole-truck 3D for "+jobNo+" yet."); return; }
-  const r=await sb.storage.from("gvc-parts").createSignedUrl(path,60*60); if(!r.data||!r.data.signedUrl){ alert("Couldn't open the 3D model"); return; }
   let rows=[]; try{ rows=await load(jobNo); }catch(e){}
-  openAsm3D(r.data.signedUrl,jobNo+" · "+(label||"whole truck"),Object.assign({up:"y",focus:{pns:pns||[],bodies:bodies||[],label:label||""}},asmOpts(jobNo,rows||[])));
+  openAsm3D(null,jobNo+" · "+(label||"whole truck"),Object.assign({up:"y",path,focus:{pns:pns||[],bodies:bodies||[],label:label||""}},asmOpts(jobNo,rows||[])));
+};
+/* whole truck, nothing highlighted - the 3D MODELS list on the Drawings tab (Dec 10) */
+window.gvcOpenTruck3D=async function(jobNo){
+  const path=await asmPath(jobNo); if(!path){ alert("There's no whole-truck 3D for "+jobNo+" yet."); return; }
+  let rows=[]; try{ rows=await load(jobNo); }catch(e){}
+  openAsm3D(null,jobNo+" · whole truck",Object.assign({up:"y",path},asmOpts(jobNo,rows||[])));
 };
 /* for the pre-paint inspection (inspect.js): the job's whole-truck file + parts list + the drawing hooks */
 window.gvcAsmPath=jobNo=>asmPath(jobNo);

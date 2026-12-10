@@ -379,7 +379,14 @@ window.openAsm3D=async function(url,title,opts){
   if(!webglOK()) return fail("3D graphics aren't available here","This browser or device couldn't start WebGL, which the 3D view needs. Try Chrome, turn on hardware acceleration in the browser's settings, or use the phone app. The drawings still work.",true);
   let L, gltf;
   try{ L=await loadLibs(); if(disposed) return; say("Downloading the model…","0%");
+    if(opts&&opts.path&&window.gvcModelBytes){   // Dec 10: kept on the device, only downloaded when a new version is uploaded (modelcache.js)
+      say("Opening the model…","");
+      const buf=await window.gvcModelBytes(opts.path,(got,tot,mine)=>{ if(disposed) return; if(mine) say("Opening the saved model…",(got/1048576).toFixed(1)+" MB on this device"); else say("Downloading the model…",tot?Math.round(got/tot*100)+"% of "+(tot/1048576).toFixed(1)+" MB - saved after this":(got/1048576).toFixed(1)+" MB"); });
+      if(disposed) return; say("Preparing the parts…","");
+      gltf=await L.loader.parseAsync(buf.slice(0),""); if(disposed) return;
+    } else {
     gltf=await new Promise((ok,no)=>L.loader.load(url,ok,ev=>{ if(ev.total) say("Downloading the model…",Math.round(ev.loaded/ev.total*100)+"% of "+(ev.total/1048576).toFixed(1)+" MB"); },no)); if(disposed) return;
+    }
   }catch(e){ const m=String(e&&e.message||e||""); return fail("The model didn't load",(navigator.onLine===false?"You're offline. ":"")+(/\b(404|not found)\b/i.test(m)?"The 3D file isn't in storage any more - it may have been replaced. Close and open it again from the drawings.":/\b(401|403)\b/.test(m)?"The download link ran out. Close and open it again from the drawings.":"The 3D file couldn't be downloaded or read. Check the connection and try again."),true,m); }
   const {THREE}=L;
   try{ renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"}); }catch(e){ return fail("3D graphics couldn't start","The device refused to start WebGL ("+(e&&e.message||e)+"). Close other 3D apps or tabs and retry.",true); }
