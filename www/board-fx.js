@@ -9,7 +9,7 @@
        and the outside temperature in Grande Prairie (open-meteo.com, no key)
      - bottom ticker: parts arrived / ready for pickup / on order, jobs coming up, tasks done today, job progress, safety tip
      - TV mode (always on the shop login; 📺 button on Kyle's board): Board 90 s → spinning 3D of the job on the floor
-       (jobs/<job>/model/_assembly.glb, assemblies with open tasks in orange) 40 s → Progress 25 s → Board.
+       (jobs/<job>/model/_assembly.glb, assemblies with open tasks in orange) 40 s → Board. (Progress screen dropped Dec 10.)
        If the job has a rendered orbit video (jobs/<job>/model/_orbit.mp4, e.g. the Blender orbit of 1087WT), that plays instead.
        Any tap goes back to the board and holds the rotation for 3 minutes. Never rotates with a task card open.
      - burn-in guard: the whole board shifts by a pixel or two every few minutes */
@@ -150,7 +150,7 @@ const tipOfDay=k=>{ const d=new Date(); const n=Math.floor((d-new Date(d.getFull
 
 /* ---------- state ---------- */
 let S=null;
-const SCREENS=[{k:"board",s:90},{k:"model",s:40},{k:"prog",s:25}];
+const SCREENS=[{k:"board",s:90},{k:"model",s:40}];   // Dec 10: Progress (status bars) screen dropped from the rotation - Kyle only wants the board + 3D model
 const tvOn=()=>!!S&&(S.kiosk||(()=>{ try{ return localStorage.getItem("gvcBoardTV")==="1"; }catch(e){ return false; } })());
 
 function start(ov,api){
