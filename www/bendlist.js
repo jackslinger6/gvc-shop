@@ -140,11 +140,11 @@ function problemSheet(g,a){
       if(preview()){ msg.textContent="Preview - nothing is saved."; return; }
       const byJob={}; g.m.forEach(x=>{ (byJob[x.p.job_no]=byJob[x.p.job_no]||[]).push(x.p.part_no); });
       b.disabled=true; b.textContent="Sending…"; let ok=true;
-      for(const [jno,list] of Object.entries(byJob)){ const j=jobByNo(jno); if(!j||typeof mutateJob!=="function"){ ok=false; continue; }
+      for(const [jno,list] of Object.entries(byJob)){ const j=jobByNo(jno); if(!j||typeof window.mutateJob!=="function"){ ok=false; continue; }
         const n=jobsArr().reduce((mx,jj)=>Math.max(mx,...(jj.ncrs||[]).map(x=>x.n||0)),0)+1;
         const what=(picks[0]||note).slice(0,90)+" - "+list.join(", ");
         const details=[picks.join("; "),note,`Reported by ${me()||"shop"} from the bend list${a&&a.name?" (task: "+a.name+")":""}.`].filter(Boolean).join("\n");
-        const r_=await mutateJob(j.id,d=>{ d.ncrs=d.ncrs||[]; d.ncrs.push({n,what,part:list.join(", "),details,type:"Design / drawing",fix:"Deciding",mat:0,photos:[],closed:false,at:new Date().toISOString(),by:me()||""}); },`NCR-${n} reported from the bend list: ${what}`);
+        const r_=await window.mutateJob(j.id,d=>{ d.ncrs=d.ncrs||[]; d.ncrs.push({n,what,part:list.join(", "),details,type:"Design / drawing",fix:"Deciding",mat:0,photos:[],closed:false,at:new Date().toISOString(),by:me()||""}); },`NCR-${n} reported from the bend list: ${what}`);
         if(!r_) ok=false; }
       if(ok){ ov.remove(); toast("Sent - Kyle will see it in the NCR log."); const box=document.querySelector(".gbl:not(.gcb)"); if(box&&box.__a) redraw(box.dataset.gj,box.dataset.gt,box.__a); }
       else { b.disabled=false; b.textContent="Send"; msg.textContent="Couldn't save - try again."; } } });
