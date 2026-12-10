@@ -361,7 +361,10 @@ async function showModel(){
   const J=(ctx.jobs||[]).filter(live).filter(j=>FAB().includes(j.stage)&&jnum(j.name)&&!(noModel.get(jnum(j.name))>Date.now()-36e5))
     .sort((a,b)=>(b.assemblies||[]).filter(x=>x.status!=="done").length-(a.assemblies||[]).filter(x=>x.status!=="done").length);
   if(!J.length) return false;
-  const j=J[modelTurn++%J.length], no=jnum(j.name);
+  let j=J[modelTurn++%J.length];
+  // a job's video plays all the way through before the next job's: the 3D turn shows whichever one is playing
+  if(S.vid){ const cur=J.find(x=>jnum(x.name)===S.vid.no); if(cur) j=cur; }
+  const no=jnum(j.name);
   const open=(j.assemblies||[]).filter(a=>a.status!=="done"&&a.status!=="qc");
   const active=new Map();   // group name -> people on it
   open.forEach(a=>{ const g=a.group&&(j.groups||[]).find(x=>x.id===a.group); if(!g) return; const s=active.get(g.name)||new Set(); wl(a).forEach(p=>s.add(p)); active.set(g.name,s); });
@@ -415,29 +418,48 @@ async function showModel(){
 }
 /* rendered orbit video (jobs/<job>/model/_orbit.mp4) of a job on the floor: plays faint and blurred behind the board,
    comes into full focus on the 3D screen (the board fades out), and fades back behind the tasks on a tap */
+const noVid=new Map();   // job no -> time we found it has no orbit video
+async function loadVideo(no){
+  if(noVid.get(no)>Date.now()-36e5) return null;
+  let url; try{ const r=await sb.storage.from("gvc-parts").createSignedUrl(`jobs/${no}/model/_orbit.mp4`,60*60*24); if(r.error||!r.data) throw 0; url=r.data.signedUrl; }catch(e){ noVid.set(no,Date.now()); return null; }
+  const el=document.createElement("video"); el.className="fxbgv"; el.muted=true; el.loop=true; el.playsInline=true; el.autoplay=true; el.preload="auto";
+  el.setAttribute("muted",""); el.setAttribute("playsinline",""); el.setAttribute("aria-hidden","true"); el.style.opacity="0"; el.src=url;
+  const ok=await new Promise(res=>{ const t=setTimeout(()=>res(el.readyState>=2),20000); el.addEventListener("loadeddata",()=>{ clearTimeout(t); res(true); },{once:true}); el.addEventListener("error",()=>{ clearTimeout(t); res(false); },{once:true}); });
+  if(!ok){ try{ el.removeAttribute("src"); el.load(); }catch(e){} noVid.set(no,Date.now()); return null; }
+  return el;
+}
+/* put a job's video behind the board, cross-fading out the one that was there (two jobs on the floor take turns) */
+function useVideo(no,el){
+  if(!S) return; const old=S.vid;
+  const bg=S.ov.querySelector(".fxbg"); if(bg) bg.after(el); else S.ov.prepend(el);
+  S.vid={no,el}; S.ov.classList.add("fxhasv");
+  el.loop=false; el.addEventListener("ended",()=>nextVideo(no),{once:true});
+  try{ el.playbackRate=vidSpeed(el.duration,S.ov.classList.contains("fxvidfocus")); }catch(e){}
+  try{ const pr=el.play(); if(pr&&pr.catch) pr.catch(()=>{}); }catch(e){}
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{ el.style.opacity=""; }));
+  if(old&&old.el!==el){ old.el.style.opacity="0"; setTimeout(()=>{ try{ old.el.pause(); old.el.removeAttribute("src"); old.el.load(); old.el.remove(); }catch(e){} },1600); }
+}
+/* when a job's video ends, the next job on the floor with a video takes over; with only one, it starts again */
+const floorJobs=()=>((S&&S.ctx||{}).jobs||[]).filter(live).filter(j=>FAB().includes(j.stage)&&jnum(j.name))
+  .sort((a,b)=>(b.assemblies||[]).filter(x=>x.status!=="done").length-(a.assemblies||[]).filter(x=>x.status!=="done").length);
+async function nextVideo(no){
+  if(!S||!S.vid||S.vid.no!==no) return;
+  const J=floorJobs(), i=J.findIndex(x=>jnum(x.name)===no);
+  for(let k=1;k<=J.length;k++){ const j=J[((i<0?0:i)+k)%J.length], n=jnum(j.name); if(n===no) break;
+    const el=await loadVideo(n); if(!S||!S.vid||S.vid.no!==no) return;
+    if(el){ useVideo(n,el); const t1=S.ov.classList.contains("fxvidfocus")&&S.sl.querySelector(".t1"); if(t1) t1.textContent=`${n} · ${jrest(j.name)}`; return; } }
+  const v=S.vid; try{ v.el.currentTime=0; v.el.addEventListener("ended",()=>nextVideo(no),{once:true}); const pr=v.el.play(); if(pr&&pr.catch) pr.catch(()=>{}); }catch(e){}
+}
 async function ensureBgVideo(){
   if(!S||S.vid||!tvOn()||typeof sb==="undefined") return;
   if(S.vidTried&&Date.now()-S.vidTried<36e5) return; S.vidTried=Date.now();
   const J=((S.ctx||{}).jobs||[]).filter(live).filter(j=>FAB().includes(j.stage)&&jnum(j.name))
     .sort((a,b)=>(b.assemblies||[]).filter(x=>x.status!=="done").length-(a.assemblies||[]).filter(x=>x.status!=="done").length);
-  for(const j of J){
-    const no=jnum(j.name); let url;
-    try{ const r=await sb.storage.from("gvc-parts").createSignedUrl(`jobs/${no}/model/_orbit.mp4`,60*60*24); if(r.error||!r.data) continue; url=r.data.signedUrl; }catch(e){ continue; }
-    if(!S) return;
-    const el=document.createElement("video"); el.className="fxbgv"; el.muted=true; el.loop=true; el.playsInline=true; el.autoplay=true; el.preload="auto";
-    el.setAttribute("muted",""); el.setAttribute("playsinline",""); el.setAttribute("aria-hidden","true"); el.src=url;
-    const ok=await new Promise(res=>{ const t=setTimeout(()=>res(el.readyState>=2),20000); el.addEventListener("loadeddata",()=>{ clearTimeout(t); res(true); },{once:true}); el.addEventListener("error",()=>{ clearTimeout(t); res(false); },{once:true}); });
-    if(!S) return;
-    if(!ok){ try{ el.removeAttribute("src"); el.load(); }catch(e){} continue; }
-    const bg=S.ov.querySelector(".fxbg"); if(bg) bg.after(el); else S.ov.prepend(el);
-    S.vid={no,el}; S.ov.classList.add("fxhasv");
-    try{ el.playbackRate=vidSpeed(el.duration,false); }catch(e){}
-    try{ const pr=el.play(); if(pr&&pr.catch) pr.catch(()=>{}); }catch(e){}
-    return;
-  }
+  for(const j of J){ const no=jnum(j.name); const el=await loadVideo(no); if(!S) return; if(el){ useVideo(no,el); return; } }
 }
 async function showVideo(j,no,active){
   await ensureBgVideo();
+  if(S&&(!S.vid||S.vid.no!==no)){ const el=await loadVideo(no); if(!S) return false; if(!el) return null; useVideo(no,el); }
   const v=S&&S.vid; if(!v||v.no!==no) return null;
   S.sl.innerHTML=`<div class="t1">${E(no)} · ${E(jrest(j.name))}</div><div class="t2">${active.size?"Being worked on now":""}</div>
     <div class="lg vid">${[...active.entries()].map(([n,p])=>`<div>${E(n)}${p.size?`<i>${E([...p].join(", "))}</i>`:""}</div>`).join("")}</div>`;
