@@ -39,6 +39,14 @@ css.textContent=`
 .gbl .gbplus{color:var(--muted,#9aa0a8);font-weight:400}.gbl .gbsplit{font-size:12.5px;color:#9fd3ff;margin-top:3px}.gbl .gbsplit b{color:#e9ebee}.gbl .gbsplit b.ok{color:#3ad06b}
 .gbl .gbempty{margin-top:12px;padding:14px;border-radius:10px;border:1px dashed #3a3e45;text-align:center;color:var(--muted,#9aa0a8);font-weight:600}.gbl .gblink{background:none;border:0;color:#ff8a2a;font:inherit;text-decoration:underline;cursor:pointer;padding:0}
 body.light .gbl .gbq{background:#fff}body.light .gbl .gbsplit b{color:#14161a}
+.gbl .gbx2b{margin-top:6px}.gbl .gbx2b .dw{margin-left:0}.gbl .gbx2b .dw.pr{border-color:#7a4a1a;color:#ffb36b}.gbl .gbprob{font:700 12px Arial,sans-serif;color:#ffb36b}
+.gbpov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10200;display:flex;align-items:flex-end;justify-content:center}
+.gbpbox{background:#1b1f24;color:#e9ebee;width:min(560px,100%);border-radius:14px 14px 0 0;padding:14px;box-sizing:border-box}
+.gbph{display:flex;justify-content:space-between;align-items:center;font-size:17px}.gbpp{font:700 16px Arial,sans-serif;margin:8px 0}.gbpp small{display:block;font-weight:400;color:#9aa0a8;font-size:12.5px}
+.gbpq{display:flex;flex-wrap:wrap;gap:6px}.gbpq button{min-height:40px;border-radius:999px;border:1px solid #3a3e45;background:transparent;color:inherit;font:600 13.5px Arial,sans-serif;padding:0 12px;cursor:pointer}.gbpq button.on{background:#ff8a2a;border-color:#ff8a2a;color:#1b0f05}
+.gbpbox textarea{width:100%;box-sizing:border-box;margin-top:10px;border-radius:10px;border:1px solid #3a3e45;background:rgba(0,0,0,.3);color:inherit;font:16px Arial,sans-serif;padding:10px}
+.gbpf{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:10px}.gbpm{flex:1;color:#ffd28a;font-size:13px}
+body.light .gbpbox{background:#fff;color:#14161a}
 body.light .gbl .gbi{background:#f7f8f9}body.light .gbl .gbh b{color:#14161a}
 @media (max-width:520px){ .gbl .gbi{grid-template-columns:72px 1fr} .gbl .gbt{width:72px;height:54px} }`;
 document.head.appendChild(css);
@@ -107,6 +115,41 @@ function groups(a){
 }
 const hay=g=>cn(g.m.map(x=>[x.p.part_no,sfx(x.p.part_no),x.p.b,x.p.note,x.r&&x.r.name,x.r&&x.r.material,x.r&&matLabel(x.r)].join(" ")).join(" "));
 const matOf=g=>g.r?matLabel(g.r):"";
+/* ---------- See in model + Report a problem on each part (Kyle, Dec 9) ----------
+   See in model: the job's whole-truck 3D (jobparts.js gvcShowOnTruck) with this part in orange.
+   Report a problem: a small sheet with quick picks ("No gauge dimension from an edge"...) and a note; saved as an NCR on the
+   part's job (type Design / drawing, fix Deciding) with the part number filled in, so it shows in the office's NCR log. */
+const jobByNo=no=>jobsArr().find(j=>window.jobNum&&window.jobNum(j.name)===no);
+const probFor=m=>{ const out=[]; m.forEach(x=>{ const j=jobByNo(x.p.job_no); ((j&&j.ncrs)||[]).forEach(n=>{ if(!n.closed&&String(n.part||"").split(/[ ,]+/).includes(x.p.part_no)) out.push(n); }); }); return out; };
+const QUICK=["No gauge dimension from an edge","Dimension doesn't match the part","Bend direction looks wrong","Drawing missing / won't open","Part doesn't fit","Part missing or short"];
+function problemSheet(g,a){
+  const pns=g.m.map(x=>x.p.part_no), r=g.r||{};
+  const ov=document.createElement("div"); ov.className="gbpov";
+  ov.innerHTML=`<div class="gbpbox" role="dialog" aria-label="Report a problem"><div class="gbph"><b>⚠ Report a problem</b><button type="button" class="dw" data-px>✕</button></div>
+    <div class="gbpp">${E(pns.join(" + "))}<small>${E([r.name&&r.name!==r.part_no?r.name:"",r.material].filter(Boolean).join(" · "))}</small></div>
+    <div class="gbpq">${QUICK.map(q=>`<button type="button" data-pq="${E(q)}">${E(q)}</button>`).join("")}</div>
+    <textarea id="gbpTxt" rows="3" placeholder="What's wrong? e.g. no dims from the end for B2"></textarea>
+    <div class="gbpf"><span class="gbpm" aria-live="polite"></span><button type="button" class="dw" data-px>Cancel</button><button type="button" class="gbscan" data-psend>Send</button></div></div>`;
+  document.body.appendChild(ov);
+  const ta=ov.querySelector("#gbpTxt"), msg=ov.querySelector(".gbpm");
+  ov.addEventListener("click",async e=>{ const b=e.target.closest("button"); if(e.target===ov||(b&&b.hasAttribute("data-px"))){ ov.remove(); return; }
+    if(b&&b.dataset.pq){ b.classList.toggle("on"); return; }
+    if(b&&b.hasAttribute("data-psend")){
+      const picks=[...ov.querySelectorAll("[data-pq].on")].map(x=>x.dataset.pq), note=ta.value.trim();
+      if(!picks.length&&!note){ msg.textContent="Pick one or type what's wrong."; return; }
+      if(preview()){ msg.textContent="Preview - nothing is saved."; return; }
+      const byJob={}; g.m.forEach(x=>{ (byJob[x.p.job_no]=byJob[x.p.job_no]||[]).push(x.p.part_no); });
+      b.disabled=true; b.textContent="Sending…"; let ok=true;
+      for(const [jno,list] of Object.entries(byJob)){ const j=jobByNo(jno); if(!j||typeof mutateJob!=="function"){ ok=false; continue; }
+        const n=jobsArr().reduce((mx,jj)=>Math.max(mx,...(jj.ncrs||[]).map(x=>x.n||0)),0)+1;
+        const what=(picks[0]||note).slice(0,90)+" - "+list.join(", ");
+        const details=[picks.join("; "),note,`Reported by ${me()||"shop"} from the bend list${a&&a.name?" (task: "+a.name+")":""}.`].filter(Boolean).join("\n");
+        const r_=await mutateJob(j.id,d=>{ d.ncrs=d.ncrs||[]; d.ncrs.push({n,what,part:list.join(", "),details,type:"Design / drawing",fix:"Deciding",mat:0,photos:[],closed:false,at:new Date().toISOString(),by:me()||""}); },`NCR-${n} reported from the bend list: ${what}`);
+        if(!r_) ok=false; }
+      if(ok){ ov.remove(); toast("Sent - Kyle will see it in the NCR log."); const box=document.querySelector(".gbl:not(.gcb)"); if(box&&box.__a) redraw(box.dataset.gj,box.dataset.gt,box.__a); }
+      else { b.disabled=false; b.textContent="Send"; msg.textContent="Couldn't save - try again."; } } });
+  setTimeout(()=>ta.focus(),50);
+}
 function row(g,gi,a){
   const m=g.m, r=g.r, p0=m[0].p;
   if(!r) return `<div class="gbi"><div class="gbt">no data</div><div><div class="gbn"><span>${p0.b?`<span class="gbb">${E(p0.b)}</span>`:""}${E(p0.part_no)}</span></div><div class="gbno">Not in ${E(p0.job_no)}'s parts list</div></div></div>`;
@@ -125,6 +168,7 @@ function row(g,gi,a){
       ${notes.map(n=>`<div class="gbno">${E(n)}</div>`).join("")}
       <div class="gbx">${q<=24?Array.from({length:q},(_,k)=>`<button type="button" class="pc ${k<gg?"on":""}" data-pc="${gi}|${k}" ${canA(a)?"":"disabled"} aria-label="Piece ${k+1} bent">✓</button>`).join(""):(canA(a)?`<button type="button" class="dw" data-pm="${gi}|-1">−</button><button type="button" class="dw" data-pm="${gi}|1">+ 1 bent</button>`:"")}
         ${pdf?`<button type="button" class="dw" data-pdf="${gi}">Bend drawing</button>`:""}</div>
+      <div class="gbx gbx2b"><button type="button" class="dw ml" data-s3d="${gi}">🧊 See in model</button><button type="button" class="dw pr" data-prob="${gi}">⚠ Report a problem</button>${probFor(m).length?`<span class="gbprob">⚠ ${probFor(m).length} open problem${probFor(m).length>1?"s":""} reported</span>`:""}</div>
       ${last?`<div class="gbby">Last: ${E(last.bent_by)} ${last.bent_at?E(new Date(last.bent_at).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})):""}</div>`:""}
     </div></div>`;
 }
@@ -207,13 +251,17 @@ document.addEventListener("input",e=>{ const i=e.target; if(!i.classList||!i.cla
   const {jid,tid,a}=boxOf(i); if(!a) return; fs(a).q=i.value; delete STICK[a.id]; redraw(jid,tid,a); },true);
 document.addEventListener("keydown",e=>{ if(e.key==="Enter"&&e.target.classList&&e.target.classList.contains("gbq")){ e.preventDefault(); e.target.blur(); } },true);   // Enter = hide the keyboard so the list shows
 document.addEventListener("click",async e=>{
-  const t=e.target.closest&&e.target.closest(".gbl:not(.gcb) [data-pc],.gbl:not(.gcb) [data-pm],.gbl:not(.gcb) [data-fv],.gbl:not(.gcb) [data-pdf],.gbl:not(.gcb) [data-scan],.gbl:not(.gcb) [data-fs],.gbl:not(.gcb) [data-fm],.gbl:not(.gcb) [data-fclr]"); if(!t||t.disabled) return;
+  const t=e.target.closest&&e.target.closest(".gbl:not(.gcb) [data-pc],.gbl:not(.gcb) [data-pm],.gbl:not(.gcb) [data-fv],.gbl:not(.gcb) [data-pdf],.gbl:not(.gcb) [data-scan],.gbl:not(.gcb) [data-fs],.gbl:not(.gcb) [data-fm],.gbl:not(.gcb) [data-fclr],.gbl:not(.gcb) [data-s3d],.gbl:not(.gcb) [data-prob]"); if(!t||t.disabled) return;
   const {box,jid,tid,a}=boxOf(t); if(!a) return;
   e.preventDefault(); e.stopPropagation();
   if(t.dataset.fs){ fs(a).show=t.dataset.fs; delete STICK[a.id]; redraw(jid,tid,a); return; }
   if(t.dataset.fm!=null){ fs(a).mat=t.dataset.fm; delete STICK[a.id]; redraw(jid,tid,a); return; }
   if(t.dataset.fclr){ const f=fs(a); f.q=""; if(t.dataset.fclr!=="q"){ f.show="all"; f.mat=""; } delete STICK[a.id]; box.querySelectorAll(".gbq").forEach(i=>i.value=""); redraw(jid,tid,a); return; }
   const G=groups(a);
+  if(t.dataset.s3d!=null){ const g=G[+t.dataset.s3d]; if(!g) return; const x=g.m[0];
+    if(window.gvcShowOnTruck) window.gvcShowOnTruck(x.p.job_no,g.m.filter(y=>y.p.job_no===x.p.job_no).map(y=>y.p.part_no),x.p.part_no); else toast("The 3D viewer isn't loaded - restart the app.");
+    return; }
+  if(t.dataset.prob!=null){ const g=G[+t.dataset.prob]; if(g) problemSheet(g,a); return; }
   if(t.dataset.scan){   // same camera scanner as the count sheet (it has "⌨ Type it" for numbers it can't read): +1 bent on that line
     const L=G.map((g,gi)=>({g,gi})).filter(x=>x.g.r);
     window.gvcScan({title:"Scan a part you bent",
